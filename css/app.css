@@ -2451,3 +2451,219 @@ sokh-skyline {
     grid-column: span 2;
   }
 }
+
+/* ---------- Ус хэрэглээ (js/water.js) ---------- */
+:root {
+  --w-cold: #1f6fc4;
+  --w-hot: #d46a26;
+  --w-elec: #7c4ddb;
+  --u-water: var(--w-cold);
+  --u-heat: var(--w-hot);
+  --u-elec: var(--w-elec);
+}
+.dark {
+  --w-cold: #3d8ad6;
+  --w-hot: #d46a26;
+  --w-elec: #9270e8;
+}
+.w-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.w-key.cold {
+  background: var(--w-cold);
+}
+.w-key.hot {
+  background: var(--w-hot);
+}
+.w-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 200px;
+  padding-top: 8px;
+}
+.w-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  border-radius: 10px;
+  padding: 4px 2px 0;
+  font: inherit;
+  color: inherit;
+}
+.w-col:hover,
+.w-col:focus-visible,
+.w-col.sel {
+  background: var(--surface2);
+  outline: none;
+}
+.w-stack {
+  width: min(100%, 36px);
+  min-height: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.w-stack i {
+  display: block;
+  min-height: 2px;
+}
+.w-stack i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.w-stack i.hot,
+.w-stack i.gcal,
+.w-key.gcal {
+  background: var(--w-hot);
+}
+.w-stack i.cold {
+  background: var(--w-cold);
+}
+.w-stack i.kwh,
+.w-key.kwh {
+  background: var(--w-elec);
+}
+.u-pick {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: box-shadow 0.15s;
+}
+.u-pick.on {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--sh-card);
+}
+.u-ic.water {
+  background: color-mix(in srgb, var(--w-cold) 16%, transparent);
+  color: var(--w-cold);
+}
+.u-ic.heat {
+  background: color-mix(in srgb, var(--w-hot) 16%, transparent);
+  color: var(--w-hot);
+}
+.u-ic.elec {
+  background: color-mix(in srgb, var(--w-elec) 16%, transparent);
+  color: var(--w-elec);
+}
+.w-col.part .w-stack i {
+  opacity: 0.55;
+}
+.w-val {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.w-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.w-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.w-col:first-child .w-tip {
+  left: 0;
+  transform: none;
+}
+.w-col:last-child .w-tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.w-col:hover .w-tip,
+.w-col:focus-visible .w-tip {
+  opacity: 1;
+}
+/* айлын хэрэглээний heatmap (нэг өнгө: бага → их) */
+.unit.wq0 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 18%, var(--surface));
+  color: var(--ink);
+}
+.unit.wq1 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 38%, var(--surface));
+  color: var(--ink);
+}
+.unit.wq2 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 60%, var(--surface));
+}
+.unit.wq3 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 80%, var(--surface));
+}
+.unit.wq4 {
+  background: var(--u-c, var(--w-cold));
+}
+/* хэт их хэрэглээ: аль ч өнгөн дээр тод харагдах хоёр давхар хүрээ */
+.unit.whigh {
+  box-shadow:
+    inset 0 0 0 2px var(--bad-solid),
+    inset 0 0 0 4px var(--ink);
+}
+.unit.whigh.sel {
+  box-shadow:
+    inset 0 0 0 2px var(--bad-solid),
+    inset 0 0 0 4px var(--ink),
+    0 0 0 2px var(--surface2),
+    0 0 0 4px var(--accent);
+}
+.w-meter {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.w-td {
+  width: 84px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.w-sw {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.w-sw.wq0 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 18%, var(--surface));
+}
+.w-sw.wq1 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 38%, var(--surface));
+}
+.w-sw.wq2 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 60%, var(--surface));
+}
+.w-sw.wq3 {
+  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 80%, var(--surface));
+}
+.w-sw.wq4 {
+  background: var(--u-c, var(--w-cold));
+}
+.w-sw.whigh {
+  box-shadow:
+    inset 0 0 0 2px var(--bad-solid),
+    inset 0 0 0 4px var(--ink);
+}

@@ -22,6 +22,11 @@
     payTab: 'debt',
     sla: SLA_DEF,
     repM: D.CUR_MONTH,
+    // ус, дулаан, цахилгаан: байр, сар (өмнөх бүтэн сар), сонгосон тоот
+    wb: Math.min(5, NB),
+    wm: D.UTIL.months[D.UTIL.months.length - 2],
+    uk: 'water', // ус · дулаан · цахилгаан
+    wu: null,
     exp: { cat: 'Засвар', t: '', amt: '', v: '' },
     wk: { cat: 'Засвар', t: '', where: '' },
     // Бүртгэл: оршин суугчийн хүсэлт, ажилтны бүртгэл (js/accounts.js)
@@ -1133,6 +1138,224 @@
               )}`
           : html`<p class="muted">Тоот сонгоно уу</p>`}
       </aside>
+    </div>`;
+  }
+
+  /* ------------------------------ Ус · дулаан · цахилгаан ------------------------------ */
+  function water() {
+    const kind = ui.uk;
+    const K = D.UTIL[kind];
+    const m = ui.wm;
+    const W = S.utilBld(kind, ui.wb, m);
+    const all = S.utilAll(kind, m);
+    const M = W.month;
+    const BB = BUILDINGS[ui.wb - 1];
+    const nf0 = Math.ceil(BB.units / BB.per);
+    const floors = Array.from({ length: nf0 }, (_, i) => nf0 - i);
+    const fm = (x, d) => Util.fmt(kind, x, d);
+    // heatmap: айлын хэрэглээг байрны дундажтай харьцуулж 5 түвшинд (бага → их)
+    const q = (t) => {
+      if (!W.avg) return 0;
+      const x = t / W.avg;
+      return x < 0.6 ? 0 : x < 0.85 ? 1 : x < 1.15 ? 2 : x < 1.5 ? 3 : 4;
+    };
+    const sel = ui.wu ? S.util(kind, ui.wb, ui.wu) : null;
+    const selRow = sel && W.rows[ui.wu - 1];
+    const U = sel && S.units[ui.wb - 1][ui.wu - 1];
+    const part = D.UTIL.months.indexOf(m) === D.UTIL.months.length - 1;
+    const tot = all.reduce(
+      (a, x) => ({ tot: a.tot + x.tot, cost: a.cost + x.cost, high: a.high + x.high }),
+      { tot: 0, cost: 0, high: 0 },
+    );
+    return html`<div class="col g4" style="${'--u-c: var(--u-' + kind + ')'}">
+      <div class="flex wrap g2 jb ic">
+        ${Util.tabs(kind, 'utK')}
+        ${seg(
+          D.UTIL.months
+            .slice(-3)
+            .map((x, i, a) => [x, Util.mLabel(x) + (i === a.length - 1 ? ' · одоо' : '')]),
+          m,
+          'waterM',
+        )}
+      </div>
+      ${seg(
+        BN.map((n) => [n, n + '-р байр']),
+        ui.wb,
+        'waterB',
+      )}
+      <div class="cols gs c2 lg-c4">
+        <sokh-stat
+          label="${ui.wb + '-р байр · ' + K.gen + ' хэрэглээ'}"
+          value="${fm(M.tot, 0)}"
+          sub="${K.parts.length > 1
+            ? K.parts.map((p) => p.label + ' ' + fm(M[p.k], 0)).join(' · ')
+            : Util.mLabel(m)}"
+        ></sokh-stat>
+        <sokh-stat
+          label="${K.label + ' · төлбөр'}"
+          value="${money(M.cost)}"
+          sub="${part ? 'Явагдаж буй сар · шууд' : Util.mLabel(m) + ' · ' + K.short}"
+        ></sokh-stat>
+        <sokh-stat
+          label="Айлын дундаж"
+          value="${fm(W.avg)}"
+          sub="${BB.units + ' айл · ' + money(M.cost / BB.units)}"
+        ></sokh-stat>
+        <sokh-stat
+          label="Хэт их хэрэглээтэй айл"
+          value="${W.high.length}"
+          sub="${'Дунджаас ' + D.UTIL.high + '× их · ' + K.high}"
+          tone="${W.high.length ? 'badc' : 'okc'}"
+        ></sokh-stat>
+      </div>
+      <div class="cols c1 xl-side" style="--sw:360px">
+        <div class="col g4">
+          <section class="card pad col g3">
+            <div class="flex jb ic wrap g2">
+              <h2 class="h2">${ui.wb}-р байр · ${K.gen} хэрэглээ сараар</h2>
+              ${Util.legend(kind)}
+            </div>
+            ${Util.chart(kind, W.months, { d: 0, sel: m, act: 'waterM' })}
+          </section>
+          <section class="card pad col g3">
+            <div class="flex jb ic wrap g2">
+              <h2 class="h2">Айл бүрийн ${K.gen} хэрэглээ · ${Util.mLabel(m)}</h2>
+              <div class="flex ic g1 t12 muted">
+                Бага${[0, 1, 2, 3, 4].map((i) => html`<i class="${'w-sw wq' + i}"></i>`)}Их
+                <i class="w-sw wq0 whigh" style="margin-left:8px"></i>Хэт их
+              </div>
+            </div>
+            ${W.avg
+              ? html`<div class="ovx">
+                  <div class="floors" style="${'--per:' + BB.per}">
+                    ${floors.map(
+                      (f) =>
+                        html`<div class="flex ic g2">
+                          <span class="fl-n num">${f}</span>
+                          <div class="fl-row">
+                            ${W.rows
+                              .filter((r) => Math.ceil(r.n / BB.per) === f)
+                              .map(
+                                (r) =>
+                                  html`<button
+                                    class="${cx(
+                                      'unit',
+                                      'wq' + q(r.tot),
+                                      r.high && 'whigh',
+                                      ui.wu === r.n && 'sel',
+                                    )}"
+                                    data-act="waterU"
+                                    data-arg="${r.n}"
+                                    title="${r.n + ' тоот · ' + fm(r.tot) + ' · ' + money(r.cost)}"
+                                  >
+                                    ${r.n}
+                                  </button>`,
+                              )}
+                          </div>
+                        </div>`,
+                    )}
+                  </div>
+                </div>`
+              : html`<p class="muted t13 soft-box p3">
+                  ${Util.mLabel(m)}-д ${K.gen} хэрэглээ гараагүй (улирлын бус).
+                </p>`}
+          </section>
+          <section class="card pad col g2">
+            <h2 class="h2 mb2">Хотхон · байраар (${K.label}, ${Util.mLabel(m)})</h2>
+            <div class="flex g2 py2 t12 b muted">
+              <span class="grow">Байр</span><span class="w-td">Нийт</span
+              ><span class="w-td">Айлын дундаж</span><span class="w-td">Төлбөр</span
+              ><span class="w-td">Хэт их</span>
+            </div>
+            ${all.map(
+              (x) =>
+                html`<button
+                  class="${cx('trow flex g2 p2 t13', x.b === ui.wb && 'soft-box')}"
+                  data-key="${'wb' + x.b}"
+                  data-act="waterB"
+                  data-arg="${x.b}"
+                >
+                  <b class="grow" style="text-align:left">${x.b}-р байр</b
+                  ><span class="w-td num">${fm(x.tot, 0)}</span
+                  ><span class="w-td num">${fm(x.avg)}</span><b class="w-td num">${money(x.cost)}</b
+                  ><span class="${cx('w-td num b', x.high ? 'badc' : 'muted')}">${x.high}</span>
+                </button>`,
+            )}
+            <div class="flex g2 p2 t13 bt">
+              <b class="grow">Нийт</b><span class="w-td num">${fm(tot.tot, 0)}</span
+              ><span class="w-td"></span><b class="w-td num">${money(tot.cost)}</b
+              ><b class="w-td num">${tot.high}</b>
+            </div>
+          </section>
+        </div>
+        <aside class="col g4 xl-sticky">
+          <section class="card p5 col g3">
+            ${sel
+              ? html`<span class="th">${ui.wb}-р байр · ${Math.ceil(ui.wu / BB.per)}-р давхар</span
+                  ><b class="t24">${ui.wu} тоот</b> ${selRow.high
+                    ? html`<span class="chip c-bad self-start"
+                        >${ic('alert', 13)}Хэт их хэрэглээ · ${K.high}</span
+                      >`
+                    : html`<span class="chip c-ok self-start">${ic('ok', 13)}Хэвийн</span>`}
+                  ${[['Өмчлөгч', U.owner]]
+                    .concat(
+                      kind === 'heat' ? [['Талбай', sel.area + ' м²']] : [],
+                      K.parts.map((p) => [
+                        Util.mLabel(m) + ' · ' + p.label.toLowerCase(),
+                        fm(selRow[p.k], 2),
+                      ]),
+                      [[Util.mLabel(m) + ' · төлбөр', money(selRow.cost)]],
+                      K.parts.map((p) => [
+                        'Тоолуур' + (K.parts.length > 1 ? ' · ' + p.label.toLowerCase() : ''),
+                        sel.meter[p.k].toFixed(kind === 'elec' ? 1 : 2),
+                      ]),
+                    )
+                    .map(
+                      ([k, v]) =>
+                        html`<div class="flex jb t13 bb pb2">
+                          <span class="muted">${k}</span><b class="num">${v}</b>
+                        </div>`,
+                    )}
+                  ${Util.legend(kind)} ${Util.chart(kind, sel.hist, { sel: m })}
+                  ${selRow.high
+                    ? html`<button
+                        class="btn p"
+                        data-act="task"
+                        data-arg="${K.worker +
+                        ' · ' +
+                        ui.wb +
+                        '-р байр ' +
+                        ui.wu +
+                        ' тоот · ' +
+                        K.gen +
+                        ' хэрэглээ шалгах'}"
+                      >
+                        ${ic('wrench', 15)}${K.worker} илгээх
+                      </button>`
+                    : ''}`
+              : html`<p class="muted">Айлын хэрэглээг харахын тулд тоот сонгоно уу</p>`}
+          </section>
+          <section class="card p4 col g2">
+            <span class="th">Хэт их хэрэглээтэй айл · ${ui.wb}-р байр</span>
+            ${W.high.length
+              ? W.high.map(
+                  (r) =>
+                    html`<button
+                      class="trow flex jb ic p2 t13"
+                      data-act="waterU"
+                      data-arg="${r.n}"
+                      data-key="${'wh' + r.n}"
+                    >
+                      <b class="num">${r.n} тоот</b
+                      ><span class="num badc b"
+                        >${fm(r.tot)} · ${Math.round((r.tot / W.avg) * 10) / 10}×</span
+                      >
+                    </button>`,
+                )
+              : html`<span class="muted t13">Бүх айл хэвийн</span>`}
+          </section>
+        </aside>
+      </div>
     </div>`;
   }
 
@@ -2570,6 +2793,7 @@ ${y.text}</textarea
           badge: S.fund().short ? '!' : 0,
         },
         { h: 'residents', label: 'Орон сууц', icon: 'building' },
+        { h: 'water', label: 'Ус · Дулаан · Цахилгаан', icon: 'droplet' },
         { h: 'parking', label: 'Зогсоол', icon: 'car' },
         { h: 'layout', label: 'Хотхоны бүтэц', icon: 'pin' },
         {
@@ -2604,6 +2828,7 @@ ${y.text}</textarea
         view: report,
       },
       residents: { title: 'Байр ба оршин суугч', topics: ['pay'], view: residents },
+      water: { title: 'Ус · дулаан · цахилгаан · байраар', topics: ['water'], view: water },
       parking: { title: 'Зогсоол · 3D', topics: ['slots'], view: parking, after: parkAfter },
       layout: { title: 'Хотхоны бүтэц · map builder', view: layoutView, after: lyAfter },
       requests: { title: 'Хүсэлт ба SLA', topics: ['reqs', 'tick'], view: requests },
@@ -2676,6 +2901,10 @@ ${y.text}</textarea
         S.takeRequest(id, n);
       },
       repM: (m) => set({ repM: m }),
+      waterB: (n) => set({ wb: Number(n), wu: null }),
+      waterM: (m) => set({ wm: m }),
+      waterU: (n) => set({ wu: Number(n) }),
+      utK: (k) => set({ uk: k }),
       payOb: (id) => S.payObligation(id),
       pubReport: () => S.publishReport(ui.repM),
       addExp: () => {
