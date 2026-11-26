@@ -1,18 +1,22 @@
-/* СӨХ Platform — Нэвтрэх (login.html): 1) хотхон сонгох 2) эрх сонгоод нэвтрэх
+/* СӨХ Platform — Нэвтрэх (index.html): 1) хотхон сонгох 2) эрх сонгоод нэвтрэх
  * + оршин суугч бүртгүүлэх хүсэлт (СӨХ батална), шинэ СӨХ бүртгүүлэх. Ажилтныг админ үүсгэнэ. */
 (function () {
   const { html, cx, raw } = Nar;
   const ic = Nar.ic;
-  // хотхоны жагсаалт: js/layout.js-ийн бүртгэл (админ шинээр бүртгэсэн хотхонууд ч энд гарна)
-  const COMPLEXES = Layout.all().map((L) => ({
-    id: L.id,
-    n: L.n,
-    sokh: L.sokh,
-    d: L.d,
-    b: L.buildings.length,
-    u: Layout.units(L),
-    c: L.c,
-  }));
+  // хотхоны жагсаалт: js/layout.js-ийн бүртгэл (админ шинээр бүртгэсэн хотхонууд ч энд гарна).
+  // Server-тэй үед зөвхөн DB-д байгаа хотхонууд (кодонд байгаа демо хотхонууд нэвтрэх боломжгүй тул)
+  const ON_SERVER = Api.serverComplexIds();
+  const COMPLEXES = Layout.all()
+    .filter((L) => !ON_SERVER || ON_SERVER.includes(L.id))
+    .map((L) => ({
+      id: L.id,
+      n: L.n,
+      sokh: L.sokh,
+      d: L.d,
+      b: L.buildings.length,
+      u: Layout.units(L),
+      c: L.c,
+    }));
   const ROLES = {
     admin: {
       l: 'Админ',
@@ -42,7 +46,7 @@
       long: 'Төлбөр, хүсэлт, зогсоол',
     },
   };
-  // index.html-ээс ирсэн систем: login.html?role=admin|staff|resident
+  // Холбоосоор ирсэн систем: ?role=admin|staff|resident (байхгүй бол admin)
   const qRole = new URLSearchParams(location.search).get('role');
   const DISTRICTS = [
     'Баянгол',
@@ -252,15 +256,12 @@
     const c = C();
     const q = s.q.toLowerCase();
     const list = COMPLEXES.filter((x) => !q || (x.n + x.sokh + x.d).toLowerCase().includes(q));
-    const head = html`<a class="lg-home" href="index.html"
-        >${ic('arrow-right', 14, 'flip')}Нүүр хуудас</a
-      >
-      <div class="lg-steps">
-        <span class="${cx('ls-n', s.step === 'cx' ? 'on' : 'ok')}"
-          >${s.step === 'cx' ? '1' : ic('check', 13)}</span
-        >Хотхон<span class="${cx('ls-line', s.step === 'login' && 'on')}"></span
-        ><span class="${cx('ls-n', s.step === 'login' && 'on')}">2</span>Нэвтрэх
-      </div>`;
+    const head = html`<div class="lg-steps">
+      <span class="${cx('ls-n', s.step === 'cx' ? 'on' : 'ok')}"
+        >${s.step === 'cx' ? '1' : ic('check', 13)}</span
+      >Хотхон<span class="${cx('ls-line', s.step === 'login' && 'on')}"></span
+      ><span class="${cx('ls-n', s.step === 'login' && 'on')}">2</span>Нэвтрэх
+    </div>`;
     if (s.step === 'cx')
       return html`${head}
         <div>
@@ -379,7 +380,7 @@
     const st = JSON.parse(localStorage.getItem('sokh-v1') || 'null');
     if (st && st.theme) document.documentElement.classList.toggle('dark', st.theme === 'dark');
   } catch (e) {}
-  // бүтэц (#hero, #card) нь login.html-д бичигдсэн
+  // бүтэц (#hero, #card) нь index.html-д бичигдсэн
   app = Nar.app({
     regions: [
       { el: '#hero', render: hero, topics: ['ui'] },
@@ -423,7 +424,9 @@
           setTimeout(() => (location.href = R.go), 650);
         };
         set({ err: '', info: '', busy: true });
-        if (s.id.trim() === R.demo[0] && s.pw === R.demo[1]) return enter(s.id.trim());
+        // server-гүй (файлаар нээсэн) демо горимд л шууд оруулна; server байвал DB-ийн бүртгэлээр шалгана
+        if (!Api.online() && s.id.trim() === R.demo[0] && s.pw === R.demo[1])
+          return enter(s.id.trim());
         // бүртгүүлсэн хэрэглэгч (js/accounts.js): хүлээгдэж буй хүсэлт бол мэдээлэл харуулна
         const r = await Api.accounts.signIn(s.role, s.cx, s.id, s.pw);
         if (r.ok) return enter(r.acc.login, r.acc.name);
@@ -451,10 +454,7 @@
         if (!(fl >= 2 && fl <= 30)) return set({ err: 'Давхар 2–30 байна' });
         const id = 'cx-' + Date.now().toString(36);
         set({ busy: true, err: '' });
-        const r = await Api.accounts.register({ ...f, role: 'admin', cx: id });
-        if (!r.ok) return set({ busy: false, err: r.msg });
-        // админаар нэвтрээд (server map хадгалахдаа эрх шалгана) хотхоны анхны map-ыг үүсгэнэ
-        Api.login('admin', id, r.acc.login, r.acc.name);
+        // хотхоны анхны map — server бүртгэл, хотхон, map-ыг нэг гүйлгээнд хадгална
         const L = Object.assign(
           Layout.generate({
             buildings: nb,
@@ -470,7 +470,10 @@
             c: COLORS[COMPLEXES.length % COLORS.length],
           },
         );
-        const saved = await Layout.save(L);
+        const r = await Api.accounts.register({ ...f, role: 'admin', cx: id, layout: L });
+        if (!r.ok) return set({ busy: false, err: r.msg });
+        Api.login('admin', id, r.acc.login, r.acc.name);
+        const saved = await Layout.save(L); // browser-ийн хуулбар (server дээр аль хэдийн хадгалагдсан)
         if (!saved.ok) {
           Api.logout();
           return set({ busy: false, err: saved.msg });

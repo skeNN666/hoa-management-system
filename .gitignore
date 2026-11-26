@@ -1,2 +1,13 @@
 server/data/
+<<<<<<< HEAD
 .vercel
+=======
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.wrangler/
+.dev.vars*
+worker/migrations.gen.js
+>>>>>>> 3e62b39f5860d23f167b027ea45732f20578ae42

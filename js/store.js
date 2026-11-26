@@ -6,6 +6,7 @@
  * Backend холбохдоо action-уудыг fetch('/api/...')-аар, tick()-ийг WebSocket/SSE-ээр солино.
  */
 (function () {
+  if (window.S) return; // server-тэй үед js/remote.js store-ыг үүсгэсэн
   const KEY = 'sokh-v1',
     LEAD = 'sokh-leader';
   const ROOMS = ['Угаалгын өрөө', 'Гал тогоо', 'Бойлер'];
@@ -702,6 +703,7 @@
       S.toast('Тайлан нийтлэгдлээ', '1,248 айлд мэдэгдэл очлоо', 'ok');
     },
 
+    setSla() {},
     setInvoice(p) {
       Object.assign(st.invoice, p);
       emit(['invoice']);
@@ -855,6 +857,12 @@
   };
   window.S = S;
 
+  // Server-тэй (production) үед демо симуляц огт ажиллахгүй: энд ирсэн бол /api/boot амжилтгүй
+  // болсон гэсэн үг → хуурамч өөрчлөлт үүсгэхгүй, хэрэглэгчид дахин ачаалахыг сануулна.
+  if (window.Api && Api.online()) {
+    setTimeout(() => Nar.toast('Сервертэй холбогдож чадсангүй', 'Хуудсаа дахин ачаална уу', 'bad'), 300);
+    return;
+  }
   // олон таб нээлттэй үед "шууд" симуляцыг зөвхөн нэг таб ажиллуулна
   Nar.leader(LEAD, () => S.tick(), 1000);
 })();
