@@ -1,7 +1,16 @@
 /*
- * СӨХ Platform — Хотхоны бүтцийн model (layout).
- * Хотхон бүр өөрийн map-тай: байр, зам, талбай, зогсоол, гэрэл, мод бүгд нэг JSON-д байна.
- * 3D map (scenes.js), зогсоол, айлын жагсаалт, гэрэл бүгд энэ model-оос уншина.
+ * СӨХ Platform — хотхоны бүтэц (layout).
+ * Хотхон бүрийн газрын зураг нэг JSON-д байна: байр, зам, талбай, зогсоол, гэрэл, мод.
+ * 3D зураг (scenes.js), зогсоол, айлын жагсаалт, гэрэл бүгд үүнээс уншина.
+ *
+ * Файлын бүтэц:
+ *   1. Анхны хотхонууд (Нарны хотхон, жишээнүүд)
+ *   2. parse    — текстээс хотхоны тодорхойлолт (spec) гаргах
+ *   3. generate — spec-ээс бүрэн зураг үүсгэх, гэрэл, мод тавих
+ *   4. normalize, route — гаднаас ирсэн JSON шалгах, явган замын зам олох
+ *   5. Хэсэгчилсэн засвар — зогсоол, байр, давхар, талбай
+ *   6. Builder — объектыг зөөх, нэмэх, эргүүлэх, устгах, зам, дэвсгэр зураг
+ *   7. Хадгалах, ачаалах, 2D зураг (svg)
  *
  *   Layout.current()              → одоо сонгосон хотхоны layout
  *   Layout.parse('8 байр, 12-20 давхар, 60 зогсоол, тоглоомын талбай')  → spec
@@ -163,7 +172,7 @@
       [520, 300, 1],
     ].map(([x, y, p]) => [...P(x, y), p]),
     spec: {
-      text: 'Гараар зурсан анхны map',
+      text: 'Гараар зурсан анхны зураг',
       manual: true,
       buildings: 6,
       floors: [9, 22],
@@ -616,8 +625,8 @@
      Гаднаас оруулсан / хадгалсан layout-ыг шалгах
      ====================================================================== */
   function normalize(j) {
-    if (!j || typeof j !== 'object') throw new Error('JSON биш байна');
-    if (!Array.isArray(j.buildings) || !j.buildings.length) throw new Error('buildings хоосон');
+    if (!j || typeof j !== 'object') throw new Error('Файл JSON биш байна');
+    if (!Array.isArray(j.buildings) || !j.buildings.length) throw new Error('Байр алга байна');
     const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
     const L = {
       id: String(j.id || 'cx-' + Date.now().toString(36)).replace(/[^\w-]/g, ''),
@@ -832,11 +841,11 @@
     L.roads
       .filter(isH)
       .reduce((m, rd) => (!m || Math.abs(rd.z1 - z) < Math.abs(m.z1 - z) ? rd : m), null);
-  /** Шинэ тэгш өнцөгтийг одоо байгаа зүйлсийн хажууд, төвд хамгийн ойр чөлөөтэй газар байрлуулна */
-  /** r-ийг багтаахад map-ын талбай хэр болох (бага нь сайн — map аль болох томрохгүй) */
+  /** r-ийг багтаахад зургийн талбай хэр болох (бага нь сайн — зураг аль болох томрохгүй) */
   const grownArea = (L, r) =>
     Math.max(L.size[0], 2 * Math.max(Math.abs(r.x), Math.abs(r.x + r.w)) + 10) *
     Math.max(L.size[1], 2 * Math.max(Math.abs(r.z), Math.abs(r.z + r.d)) + 10);
+  /** Шинэ тэгш өнцөгтийг одоо байгаа зүйлсийн хажууд, төвд хамгийн ойр чөлөөтэй газар байрлуулна */
   function placeRect(L, w, d, roadOnly) {
     const cands = [];
     const anchors = L.buildings.concat(L.parks).concat(L.lots.map(lotRect));
@@ -996,27 +1005,25 @@
         const sc = grownArea(L, { ...c, ...sz });
         if (!best || sc < best.sc) best = { a, cols, sz, c, sc };
       }
-      {
-        const { a, cols, sz, c } = best;
-        const v = c.road || L.roads.find((x) => !isH(x));
-        const entry = v && c.x + sz.w / 2 < v.x1 ? 'e' : 'w';
-        const nl = {
-          id: 'p',
-          x: c.x,
-          z: c.z,
-          cols,
-          aisles: a,
-          n,
-          entry,
-          lane: v ? r1(v.x1 + (entry === 'w' ? 1.5 : -1.5)) : r1(c.x - 2.6),
-          gate: r1(L.size[1] / 2 - 1),
-        };
-        L.lots.push(nl);
-        clearUnder(L, lotRect(nl));
-        lotLights(L, nl);
-        fitBounds(L);
-        return { ok: true, msg: n + ' зогсоолтой талбай нэмлээ' };
-      }
+      const { a, cols, sz, c } = best;
+      const v = c.road || L.roads.find((x) => !isH(x));
+      const entry = v && c.x + sz.w / 2 < v.x1 ? 'e' : 'w';
+      const nl = {
+        id: 'p',
+        x: c.x,
+        z: c.z,
+        cols,
+        aisles: a,
+        n,
+        entry,
+        lane: v ? r1(v.x1 + (entry === 'w' ? 1.5 : -1.5)) : r1(c.x - 2.6),
+        gate: r1(L.size[1] / 2 - 1),
+      };
+      L.lots.push(nl);
+      clearUnder(L, lotRect(nl));
+      lotLights(L, nl);
+      fitBounds(L);
+      return { ok: true, msg: n + ' зогсоолтой талбай нэмлээ' };
     }
     const old = lotRect(l);
     const rd = nearestH(L, old.z + old.d / 2);
@@ -1055,7 +1062,7 @@
     fitBounds(L);
     return ok
       ? { ok, msg: n + ' зогсоол · ' + pick.a + ' эгнээ × ' + pick.cols + ' багана' }
-      : { ok, msg: 'Зай хүрэлцэхгүй тул хажуугийн объекттой давхцаж байна — тоог багасгана уу' };
+      : { ok, msg: 'Зай хүрэлцэхгүй байна. Зогсоолын тоог багасгана уу.' };
   }
 
   /** Байрны тоо: шинэ байр чөлөөтэй газарт нэмэгдэж, хасахад сүүлийнх нь хасагдана */
@@ -1191,7 +1198,7 @@
     z = snap(z);
     const nr = { x, z, w: o.r.w, d: o.r.d };
     if (!isFree(L, nr, o.it))
-      return { ok: false, msg: 'Энд байрлуулах боломжгүй — өөр объект эсвэл зам давхцаж байна' };
+      return { ok: false, msg: 'Энд байрлуулах боломжгүй. Өөр байр, зам давхцаж байна.' };
     const dx = x - o.r.x,
       dz = z - o.r.z;
     // зогсоол, талбайн гэрэл объекттойгоо хамт зөөгдөнө
@@ -1230,7 +1237,7 @@
     let r;
     if (x != null) {
       r = { x: snap(x - w / 2), z: snap(z - d / 2), w, d };
-      if (!isFree(L, r)) return { ok: false, msg: 'Энд зай алга — хоосон газар руу чирнэ үү' };
+      if (!isFree(L, r)) return { ok: false, msg: 'Энд зай алга. Хоосон газар руу чирнэ үү.' };
     } else r = placeRect(L, w, d, kind === 'lot');
     let key;
     if (kind === 'b') {
@@ -1372,7 +1379,7 @@
       // L, U хэлбэрт хангалттай том талбай хэрэгтэй — эхлээд томруулна, болохгүй бол хэвээр
       const r = resizeItem(L, key, Math.max(o.it.w, 12), Math.max(o.it.d, 12));
       if (!r.ok)
-        return { ok: false, msg: 'L / U хэлбэрт зай хүрэлцэхгүй — байрыг чөлөөтэй газар зөөнө үү' };
+        return { ok: false, msg: 'L, U хэлбэрт зай хүрэлцэхгүй. Байрыг чөлөөтэй газар зөөнө үү.' };
     }
     o.it.shape = shape;
     o.it.rot = o.it.rot || 0;
@@ -1474,8 +1481,7 @@
     const rd = h
       ? { x1: -W / 2, z1: pos, x2: W / 2, z2: pos, w: RW }
       : { x1: pos, z1: -Dp / 2, x2: pos, z2: Dp / 2, w: VW };
-    if (!roadFree(L, rd))
-      return { ok: false, msg: 'Зам байр, талбай эсвэл өөр замтай давхцаж байна' };
+    if (!roadFree(L, rd)) return { ok: false, msg: 'Зам өөр байр, талбай, замтай давхцаж байна' };
     L.roads.push(rd);
     afterRoads(L);
     roadLights(L, rd);
@@ -1494,7 +1500,7 @@
     const old = h ? rd.z1 : rd.x1;
     const nr = h ? { ...rd, z1: pos, z2: pos } : { ...rd, x1: pos, x2: pos };
     if (!roadFree(L, nr, rd))
-      return { ok: false, msg: 'Зам объект эсвэл өөр замтай давхцаж байна' };
+      return { ok: false, msg: 'Зам өөр байр, талбай, замтай давхцаж байна' };
     // замын гэрэл замтайгаа хамт
     const band = roadRect(rd);
     L.lights.forEach((l) => {
@@ -1614,14 +1620,14 @@
       list.push(L);
       localStorage.setItem(KEY, JSON.stringify(list));
     };
-    if (!window.Api) return local(), Promise.resolve({ ok: true });
+    if (!window.Api) return (local(), Promise.resolve({ ok: true }));
     return window.Api.saveLayout(L).then((r) => (r.ok && local(), r));
   }
   /** Засварыг устгаж анхны map руу буцаана */
   function reset(id) {
     const local = () =>
       localStorage.setItem(KEY, JSON.stringify(readCustom().filter((x) => x.id !== id)));
-    if (!window.Api) return local(), Promise.resolve({ ok: true });
+    if (!window.Api) return (local(), Promise.resolve({ ok: true }));
     return window.Api.resetLayout(id).then((r) => (r.ok && local(), r));
   }
   const isEdited = (id) => !!original(id) && readCustom().some((x) => x.id === id);
@@ -1636,175 +1642,92 @@
      ====================================================================== */
   function svg(L, o = {}) {
     const [W, Dp] = L.size;
-    const e = (s) =>
-      String(s).replace(
+    const esc = (t) =>
+      String(t).replace(
         /[&<>"]/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
       );
-    const R = (q, cls, rx = 0.4) =>
-      '<rect class="' +
-      cls +
-      '" x="' +
-      q.x +
-      '" y="' +
-      q.z +
-      '" width="' +
-      q.w +
-      '" height="' +
-      q.d +
-      '" rx="' +
-      rx +
-      '"/>';
+    const rect = (q, cls, rx = 0.4) =>
+      `<rect class="${cls}" x="${q.x}" y="${q.z}" width="${q.w}" height="${q.d}" rx="${rx}"/>`;
+    const text = (cls, x, y, t) => `<text class="${cls}" x="${x}" y="${y}">${t}</text>`;
+    // o.drag → builder: объект бүрийг чирж зөөнө, дарж сонгоно (data-drag="b:0", "p:1", "l:0", "r:0")
+    const group = (key, cls = '') =>
+      o.drag ? `<g class="ly-dr${cls}${o.sel === key ? ' on' : ''}" data-drag="${key}">` : '<g>';
+    const sel = (key) => (o.sel === key ? ' sel' : '');
     const vb = o.vb || { x: -W / 2, z: -Dp / 2, w: W, d: Dp }; // томруулах / гүйлгэх
-    let s =
-      '<svg class="ly-svg' +
-      (L.bg ? ' has-bg' : '') + // дэвсгэр зурагтай үед талбай тунгалаг
-      '" viewBox="' +
-      vb.x +
-      ' ' +
-      vb.z +
-      ' ' +
-      vb.w +
-      ' ' +
-      vb.d +
-      '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
-      e(L.n) +
-      ' map">';
-    s +=
-      '<rect class="ly-lawn" x="' +
-      -W / 2 +
-      '" y="' +
-      -Dp / 2 +
-      '" width="' +
-      W +
-      '" height="' +
-      Dp +
-      '"/>';
+    const out = [];
+
+    out.push(
+      `<svg class="ly-svg${L.bg ? ' has-bg' : ''}" viewBox="${vb.x} ${vb.z} ${vb.w} ${vb.d}"` +
+        ` xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(L.n)} газрын зураг">`,
+      `<rect class="ly-lawn" x="${-W / 2}" y="${-Dp / 2}" width="${W}" height="${Dp}"/>`,
+    );
     if (L.bg)
-      s +=
-        '<image class="ly-bg" href="' +
-        e(L.bg.src) +
-        '" x="' +
-        L.bg.x +
-        '" y="' +
-        L.bg.z +
-        '" width="' +
-        L.bg.w +
-        '" height="' +
-        L.bg.d +
-        '" opacity="' +
-        L.bg.op +
-        '" preserveAspectRatio="none"/>';
-    L.pads.forEach((p) => (s += R(p, 'ly-pad', 0.6)));
-    // o.drag → builder: объект бүрийг чирж зөөх, дарж сонгох (data-drag="b:0", "p:1", "l:0", "r:0")
-    const G = (key, cls = '') =>
-      o.drag
-        ? '<g class="ly-dr' + cls + (o.sel === key ? ' on' : '') + '" data-drag="' + key + '">'
-        : '<g>';
-    const on = (key) => (o.sel === key ? ' sel' : '');
-    L.roads.forEach((rd, ri) => {
-      s += G('r:' + ri, isH(rd) ? ' rh' : ' rv');
-      const h = isH(rd);
-      const q = h
-        ? { x: Math.min(rd.x1, rd.x2), z: rd.z1 - rd.w / 2, w: Math.abs(rd.x2 - rd.x1), d: rd.w }
-        : { x: rd.x1 - rd.w / 2, z: Math.min(rd.z1, rd.z2), w: rd.w, d: Math.abs(rd.z2 - rd.z1) };
-      s += R(q, 'ly-road' + on('r:' + ri), 0);
-      s += h
-        ? '<line class="ly-dash" x1="' +
-          rd.x1 +
-          '" y1="' +
-          rd.z1 +
-          '" x2="' +
-          rd.x2 +
-          '" y2="' +
-          rd.z2 +
-          '"/>'
-        : '<line class="ly-dash" x1="' +
-          rd.x1 +
-          '" y1="' +
-          rd.z1 +
-          '" x2="' +
-          rd.x2 +
-          '" y2="' +
-          rd.z2 +
-          '"/>';
-      s += '</g>';
+      out.push(
+        `<image class="ly-bg" href="${esc(L.bg.src)}" x="${L.bg.x}" y="${L.bg.z}"` +
+          ` width="${L.bg.w}" height="${L.bg.d}" opacity="${L.bg.op}" preserveAspectRatio="none"/>`,
+      );
+    L.pads.forEach((p) => out.push(rect(p, 'ly-pad', 0.6)));
+
+    L.roads.forEach((rd, i) => {
+      const key = 'r:' + i;
+      out.push(
+        group(key, isH(rd) ? ' rh' : ' rv'),
+        rect(roadRect(rd), 'ly-road' + sel(key), 0),
+        `<line class="ly-dash" x1="${rd.x1}" y1="${rd.z1}" x2="${rd.x2}" y2="${rd.z2}"/>`,
+        '</g>',
+      );
     });
-    L.trees.forEach(
-      (t) =>
-        (s +=
-          '<circle class="ly-tree" cx="' +
-          t[0] +
-          '" cy="' +
-          t[1] +
-          '" r="' +
-          (t[2] ? 0.9 : 1.1) +
-          '"/>'),
+    L.trees.forEach((t) =>
+      out.push(`<circle class="ly-tree" cx="${t[0]}" cy="${t[1]}" r="${t[2] ? 0.9 : 1.1}"/>`),
     );
-    L.lights.forEach(
-      (l) => (s += '<circle class="ly-light" cx="' + l.x + '" cy="' + l.z + '" r="0.45"/>'),
+    L.lights.forEach((l) =>
+      out.push(`<circle class="ly-light" cx="${l.x}" cy="${l.z}" r="0.45"/>`),
     );
+
     L.parks.forEach((p, i) => {
-      s += G('p:' + i) + R(p, (p.kind === 'play' ? 'ly-play' : 'ly-sport') + on('p:' + i), 1);
-      s +=
-        '<text class="ly-t sm" x="' +
-        (p.x + p.w / 2) +
-        '" y="' +
-        (p.z + p.d / 2 + 0.8) +
-        '">' +
-        (p.kind === 'play' ? 'Тоглоом' : 'Спорт') +
-        '</text></g>';
+      const key = 'p:' + i;
+      const play = p.kind === 'play';
+      out.push(
+        group(key),
+        rect(p, (play ? 'ly-play' : 'ly-sport') + sel(key), 1),
+        text('ly-t sm', p.x + p.w / 2, p.z + p.d / 2 + 0.8, play ? 'Тоглоом' : 'Спорт'),
+        '</g>',
+      );
     });
     L.lots.forEach((l, i) => {
+      const key = 'l:' + i;
       const { w, d } = lotSize(l);
-      s += G('l:' + i) + R({ x: l.x, z: l.z, w, d }, 'ly-lot' + on('l:' + i), 0.4);
-      lotSpots(l).forEach(
-        (p) =>
-          (s +=
-            '<rect class="ly-spot" x="' +
-            (p.x - 1.05) +
-            '" y="' +
-            (p.z - 1) +
-            '" width="2.1" height="2"/>'),
+      out.push(group(key), rect({ x: l.x, z: l.z, w, d }, 'ly-lot' + sel(key), 0.4));
+      lotSpots(l).forEach((p) =>
+        out.push(`<rect class="ly-spot" x="${p.x - 1.05}" y="${p.z - 1}" width="2.1" height="2"/>`),
       );
-      s +=
-        '<text class="ly-t lot" x="' +
-        (l.x + w / 2) +
-        '" y="' +
-        (l.z + d / 2 + 0.6) +
-        '">P · ' +
-        l.n +
-        '</text></g>';
+      out.push(text('ly-t lot', l.x + w / 2, l.z + d / 2 + 0.6, 'P · ' + l.n), '</g>');
     });
     L.buildings.forEach((b, i) => {
+      const key = 'b:' + i;
       const dr = doorOf(b);
-      s += G('b:' + i);
-      partsOf(b).forEach((q) => (s += R(q, 'ly-b' + on('b:' + i), 0.5)));
-      doorsOf(b).forEach(
-        (q) => (s += '<circle class="ly-door" cx="' + q.x + '" cy="' + q.z + '" r="0.55"/>'),
+      out.push(group(key));
+      partsOf(b).forEach((q) => out.push(rect(q, 'ly-b' + sel(key), 0.5)));
+      doorsOf(b).forEach((q) =>
+        out.push(`<circle class="ly-door" cx="${q.x}" cy="${q.z}" r="0.55"/>`),
       );
-      s += '<text class="ly-t" x="' + dr.cx + '" y="' + (dr.cz + 0.6) + '">' + b.n + '</text>';
-      s +=
-        '<text class="ly-t sm fl" x="' +
-        dr.cx +
-        '" y="' +
-        (dr.cz + 2.4) +
-        '">' +
-        b.fl +
-        'д</text></g>';
+      out.push(
+        text('ly-t', dr.cx, dr.cz + 0.6, b.n),
+        text('ly-t sm fl', dr.cx, dr.cz + 2.4, b.fl + 'д'),
+        '</g>',
+      );
     });
+
     // сонгосон байр / талбайн баруун-урд буланд хэмжээ өөрчлөх бариул
     const so = o.drag && o.sel && itemOf(L, o.sel);
     if (so && (so.t === 'b' || so.t === 'p'))
-      s +=
-        '<rect class="ly-rz" data-resize="' +
-        o.sel +
-        '" x="' +
-        (so.r.x + so.r.w - 0.9) +
-        '" y="' +
-        (so.r.z + so.r.d - 0.9) +
-        '" width="1.8" height="1.8" rx="0.3"/>';
-    return s + '</svg>';
+      out.push(
+        `<rect class="ly-rz" data-resize="${o.sel}" x="${so.r.x + so.r.w - 0.9}"` +
+          ` y="${so.r.z + so.r.d - 0.9}" width="1.8" height="1.8" rx="0.3"/>`,
+      );
+    out.push('</svg>');
+    return out.join('');
   }
 
   window.Layout = {

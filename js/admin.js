@@ -8,7 +8,7 @@
   const NB = BUILDINGS.length;
   const BN = BUILDINGS.map((b) => b.n);
   const ui = {
-    leakB: Math.min(5, NB),
+    leakB: null, // ус алдалт: шүүсэн байр (null = бүгд)
     mode: 'light',
     night: false,
     selB: null,
@@ -26,6 +26,10 @@
     wk: { cat: 'Засвар', t: '', where: '' },
     // Бүртгэл: оршин суугчийн хүсэлт, ажилтны бүртгэл (js/accounts.js)
     acc: { tab: 'pending', list: [], f: {}, made: null, busy: false },
+    expOpen: false, // тайлан: зарлага нэмэх маягт
+    wkOpen: false, // тайлан: хийсэн ажил нэмэх маягт
+    lyMore: false, // хотхоны бүтэц: нэмэлт тохиргоо
+    resF: 'all', // орон сууц: бүх айл | зөвхөн өртэй
   };
   const set = (p) => {
     Object.assign(ui, p);
@@ -35,230 +39,207 @@
   const debtorsOf = () => S.units.flat().filter((u) => u.st !== 0);
 
   /* ------------------------------ Dashboard ------------------------------ */
+  // Зөвхөн арга хэмжээ шаардсан зүйл харагдана. Тоо нь 0 бол тэр хэсэг огт гарахгүй.
+  const WD = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
+  const goBtn = (label, href, acc) =>
+    html`<a href="${href}" class="${cx('d-go', acc && 'acc')}"
+      >${label}<i>${ic('arrow-right', 16)}</i></a
+    >`;
   function dashboard() {
     const s = st();
     const now = Date.now();
     const SLA = SLA_DEF * 60000;
-    const debtors = debtorsOf().sort(
-      (a, b) => (b.st === 1) - (a.st === 1) || b.amt + b.prev - (a.amt + a.prev),
-    );
+
+    const debtors = debtorsOf();
     const overdue = debtors.filter((u) => u.st === 1);
     const debtSum = debtors.reduce((a, u) => a + u.amt + u.prev, 0);
+
     const open = s.reqs.filter((q) => q.st < 4);
     const isLate = (q) => q.st <= 1 && now - q.stAt >= SLA;
     const late = open.filter(isLate);
+    const unassigned = open.filter((q) => q.st === 0);
+
     const leaks = s.leaks.filter((x) => x.st !== 'fixed');
     const act = leaks.filter((x) => x.st === 'active');
+    const calm = leaks.filter((x) => x.st !== 'active'); // засвар явж байгаа
+
     const off = s.lights.filter((l) => l.st === 'off');
     const sOff = s.slots.filter((x) => x.sens === 'off');
     const sLow = s.slots.filter((x) => x.sens === 'low');
-    const tiles = [
-      {
-        n: debtors.length,
-        l: 'Өртэй айл',
-        sub: overdue.length + ' нь хугацаа хэтэрсэн · ' + money(debtSum),
-        icon: 'alert',
-        cta: 'Сануулга илгээх',
-        h: 'payments',
-        hot: overdue.length > 0,
-      },
-      {
-        n: open.length,
-        l: 'Шийдэгдээгүй хүсэлт',
-        sub: late.length ? late.length + ' нь SLA хэтэрсэн' : 'SLA хугацаанд байна',
-        icon: 'wrench',
-        cta: 'Хуваарилах',
-        h: 'requests',
-        hot: late.length > 0,
-      },
-      {
-        n: leaks.length,
-        l: 'Ус алдалт',
-        sub: act.length ? act.length + ' айлд яг одоо алдаж байна' : 'Засвар хийгдэж байна',
+
+    // 1. Яг одоо: ус алдаж байгаа, хугацаа хэтэрсэн хүсэлт, холбогдохгүй мэдрэгч
+    const urgent = [
+      ...act.map((x) => ({
+        key: x.id,
         icon: 'droplet',
-        cta: 'Харах',
-        h: 'leak',
-        hot: act.length > 0,
-      },
-      {
-        n: off.length,
-        l: 'Эвдэрсэн гэрэл',
-        sub: off.map((l) => l.id).join(', '),
-        icon: 'bulb',
-        cta: 'Засвар захиалах',
-        h: 'map',
-        hot: false,
-      },
-      {
-        n: sOff.length + sLow.length,
-        l: 'Мэдрэгч асуудалтай',
-        sub: sOff.length + ' холбогдохгүй · ' + sLow.length + ' цэнэг бага',
+        tag: 'Ус алдаж байна',
+        title: x.b + '-р байр, ' + x.u + ' тоот',
+        sub: x.room + ' · хавхлага автоматаар хаагдана',
+        cta: 'Хавхлага хаах',
+        act: 'closeLeak',
+        arg: x.id,
+      })),
+      ...late.map((q) => ({
+        key: q.id,
+        icon: 'wrench',
+        tag: 'Хугацаа хэтэрсэн · ' + ago(now - q.stAt) + ' хүлээгдэж байна',
+        title: q.title,
+        sub: D.where(q) + ' · ' + q.cat,
+        cta: 'Хүсэлтийг нээх',
+        act: 'openReq',
+        arg: q.id,
+      })),
+      ...sOff.map((x) => ({
+        key: 's' + x.id,
         icon: 'radio',
-        cta: 'Шалгах',
-        h: 'parking',
-        hot: sOff.length > 0,
-      },
+        tag: 'Мэдрэгч холбогдохгүй',
+        title: 'Зогсоолын мэдрэгч ' + x.id,
+        sub: 'Дохио ирэхгүй байна',
+        cta: 'Техникч илгээх',
+        act: 'task',
+        arg: x.id + ' шалгах',
+      })),
     ];
-    const kinds = tiles.filter((t) => t.n > 0).length;
-    const tone = (t) => (t.n ? (t.hot ? 'c-bad' : 'c-warn') : 'c-ok');
-    const alert = (key, t, icn, title, sub, cta, act, arg) =>
-      html`<div class="trow flex ic g3 p2" data-key="${key}">
-        <span class="${'chip icon c-' + t}">${ic(icn, 16)}</span>
-        <div class="grow">
-          <b class="t13 block">${title}</b><span class="muted t12">${sub}</span>
+
+    // 2. Өнөөдөр: тоо + нэг үйлдэл
+    const cards = [
+      open.length && {
+        key: 'c-req',
+        icon: 'wrench',
+        n: open.length,
+        l: 'нээлттэй хүсэлт',
+        sub: unassigned.length
+          ? unassigned.length + ' нь хариуцагчгүй'
+          : late.length
+            ? late.length + ' нь хугацаа хэтэрсэн'
+            : 'Бүгд хугацаандаа',
+        bad: late.length > 0,
+        href: '#/requests',
+        cta: 'Хуваарилах',
+      },
+      off.length && {
+        key: 'c-light',
+        icon: 'bulb',
+        n: off.length,
+        l: 'гэрэл унтарсан',
+        sub: off.map((l) => l.id).join(', '),
+        href: '#/map',
+        cta: 'Засвар захиалах',
+      },
+      sLow.length && {
+        key: 'c-sens',
+        icon: 'radio',
+        n: sLow.length,
+        l: 'мэдрэгчийн цэнэг бага',
+        sub: sLow.map((x) => x.id).join(', '),
+        href: '#/parking',
+        cta: 'Батарей солих',
+      },
+    ].filter(Boolean);
+
+    const todo = urgent.length + cards.length;
+    const d = new Date();
+    const hr = d.getHours();
+    const hello = hr < 12 ? 'Өглөөний мэнд' : hr < 18 ? 'Өдрийн мэнд' : 'Оройн мэнд';
+    const pct = debtors.length ? Math.round((overdue.length / debtors.length) * 100) : 0;
+
+    return html`<div class="dash">
+      <header class="d-head">
+        <div class="d-date">
+          <span class="d-day">${d.getDate()}</span>
+          <span class="d-date-t"
+            ><span>${WD[d.getDay()]},</span><span>${MN[d.getMonth()]}</span></span
+          >
         </div>
-        <button class="btn s no-shrink" data-act="${act}" data-arg="${arg}">${cta}</button>
-      </div>`;
-    return html`<div class="col g4">
-      <section class="card pad flex ic g4">
-        <span
-          class="${'chip icon xl ' +
-          (act.length || late.length ? 'c-bad' : kinds ? 'c-warn' : 'c-ok')}"
-          >${ic(kinds ? 'alert' : 'ok', 24)}</span
-        >
-        <div class="grow">
-          <h2 class="t20 b tight">
-            ${kinds
-              ? 'Өнөөдөр анхаарах ' + kinds + ' төрлийн асуудал байна'
-              : 'Бүх зүйл хэвийн байна'}
-          </h2>
-          <p class="muted t13 mt1">
-            Хэвийн ажиллаж буй зүйлсийг энд харуулахгүй — зөвхөн арга хэмжээ авах шаардлагатайг.
+        <div class="d-hello">
+          <h2 class="d-h1">${hello}.</h2>
+          <p class="d-h1 d-mu">
+            ${todo ? 'Өнөөдөр ' + todo + ' зүйл таныг хүлээж байна' : 'Өнөөдөр бүх зүйл хэвийн'}
           </p>
         </div>
-      </section>
-      <div class="cols gs c2 md-c3 xl-c5 st">
-        ${tiles.map(
-          (t) =>
-            html`<div class="${cx('card p4 col g2', t.hot && 'hot', !t.n && 'dim')}">
-              <div class="flex jb ic">
-                <span class="${'chip icon ' + tone(t)}">${ic(t.icon, 17)}</span
-                ><span class="${'chip ' + tone(t)}"
-                  >${t.n ? (t.hot ? 'Яаралтай' : 'Анхаарах') : 'Хэвийн'}</span
+      </header>
+
+      <div class="d-grid">
+        ${urgent.length
+          ? html`<section class="d-card d-full" aria-label="Яаралтай">
+              ${urgent.map(
+                (u, i) =>
+                  html`<div class="d-urow" data-key="${u.key}">
+                    <span class="d-ic bad">${ic(u.icon, 20)}</span>
+                    <div class="d-utext">
+                      <span class="d-tag">${u.tag}</span>
+                      <span class="d-title">${u.title}</span>
+                      <span class="d-sub">${u.sub}</span>
+                    </div>
+                    ${i === 0
+                      ? html`<button class="d-go acc" data-act="${u.act}" data-arg="${u.arg}">
+                          ${u.cta}<i>${ic('arrow-right', 16)}</i>
+                        </button>`
+                      : html`<button class="d-btn" data-act="${u.act}" data-arg="${u.arg}">
+                          ${u.cta}
+                        </button>`}
+                  </div>`,
+              )}
+            </section>`
+          : ''}
+        ${cards.map(
+          (c) =>
+            html`<section class="d-card" data-key="${c.key}">
+              <div class="d-top">
+                <span class="d-ic">${ic(c.icon, 18)}</span>
+                <span class="${cx('d-chip', c.bad && 'bad')}"
+                  ><i></i>${c.bad ? 'Яаралтай' : 'Өнөөдөр'}</span
                 >
               </div>
-              <b class="${cx('num t30 tight', !t.n && 'okc')}">${nf(t.n)}</b
-              ><b class="t13">${t.l}</b
-              ><span class="muted t12 tile-sub">${t.n ? t.sub : 'Асуудал алга'}</span>
-              <a href="#/${t.h}" class="${cx('btn s mt-auto', t.n && 'p')}"
-                >${t.n ? t.cta : 'Харах'}</a
-              >
-            </div>`,
+              <div>
+                <div class="d-big"><span class="d-n">${nf(c.n)}</span><span>${c.l}</span></div>
+                <span class="d-sub">${c.sub}</span>
+              </div>
+              ${goBtn(c.cta, c.href)}
+            </section>`,
         )}
-      </div>
-      <div class="cols c1 xl-split">
-        <section class="card pad col g1">
-          <div class="flex wrap g2 jb ic mb2">
-            <div>
-              <h2 class="h2">Өртэй айлууд</h2>
-              <p class="muted t12 num">${overdue.length} хугацаа хэтэрсэн · ${money(debtSum)}</p>
-            </div>
-            <button class="btn s p" data-act="remindAll">Бүгдэд сануулга илгээх</button>
+
+        <section class="d-card d-wide" aria-label="Төлбөр">
+          <div class="d-top">
+            <span class="d-ic">${ic('wallet', 18)}</span>
+            <span class="d-chip acc"><i></i>Хугацаа хэтэрсэн төлбөр</span>
           </div>
-          ${debtors.slice(0, 7).map((u) => {
-            const k = u.b + '-' + u.n;
-            const sent = s.reminded[k];
-            return html`<div class="trow debt-row" data-key="d${k}">
-              <b class="num">${k}</b><span class="trunc">${u.owner}</span
-              ><span class="${'chip sm-up ' + (u.st === 1 ? 'c-bad' : 'c-warn')}"
-                >${u.st === 1 ? '2+ сар' : 'Төлөөгүй'}</span
-              >
-              <b class="num right sm-up">${money(u.amt + u.prev)}</b
-              ><button
-                class="btn s"
-                data-act="remind"
-                data-arg="${k}"
-                ${sent ? Nar.raw('disabled') : ''}
-              >
-                ${sent ? '✓ Илгээсэн' : 'Сануулах'}
-              </button>
-            </div>`;
-          })}
-          <a href="#/payments" class="link mt1">Бүх өртэй айл (${nf(debtors.length)}) →</a>
+          ${debtors.length
+            ? html`<span class="d-n"
+                  ><span class="d-cur">₮</span>${money(debtSum).replace('₮', '')}</span
+                >
+                <div
+                  class="d-bar"
+                  role="img"
+                  aria-label="${nf(debtors.length) +
+                  ' өртэй айлын ' +
+                  nf(overdue.length) +
+                  ' нь 2+ сар хэтэрсэн'}"
+                >
+                  <i style="${'width:' + pct + '%'}"></i>
+                </div>
+                <div class="d-row">
+                  <span>${nf(overdue.length)} айл 2-оос дээш сар төлөөгүй</span>
+                  <span>нийт ${nf(debtors.length)} өртэй айл</span>
+                </div>`
+            : html`<span class="d-title">Өртэй айл алга</span>`}
+          ${goBtn('Жагсаалт ба сануулга', '#/payments')}
         </section>
-        <section class="card pad col g1">
-          <div class="flex jb ic mb2">
-            <div>
-              <h2 class="h2">Шийдэгдээгүй хүсэлтүүд</h2>
-              <p class="muted t12">${open.length} нээлттэй · ${late.length} SLA хэтэрсэн</p>
-            </div>
-            <a href="#/requests" class="btn s">Бүгд →</a>
-          </div>
-          ${open
-            .slice()
-            .sort((a, b) => isLate(b) - isLate(a))
-            .slice(0, 6)
-            .map(
-              (q) =>
-                html`<div class="trow flex ic g3 p2 t13" data-key="${q.id}">
-                  ${prio(q.p)}
-                  <div class="grow">
-                    <b class="block trunc">${q.title}</b
-                    ><span class="muted t12">${D.where(q)} · ${q.cat}</span>
-                  </div>
-                  <span
-                    class="${'chip sm-up ' +
-                    (isLate(q) ? 'c-bad' : q.st === 0 ? 'c-acc' : 'c-warn')}"
-                    >${isLate(q) ? 'SLA хэтэрсэн' : REQ_STATUS[q.st]}</span
-                  ><span class="num faint t11 age">${ago(now - q.createdAt)}</span>
-                </div>`,
-            )}
-        </section>
+
+        ${calm.length
+          ? html`<section class="d-card" aria-label="Ус алдалт">
+              <div class="d-top">
+                <span class="d-ic">${ic('droplet', 18)}</span>
+                <span class="d-chip acc"><i></i>Явцад</span>
+              </div>
+              <div>
+                <span class="d-title">${calm.length} айлд засвар хийгдэж байна</span>
+                <p class="d-sub">Танаас одоогоор арга хэмжээ шаардлагагүй.</p>
+              </div>
+              ${goBtn('Явцыг харах', '#/leak')}
+            </section>`
+          : ''}
       </div>
-      <section class="card pad col g1">
-        <h2 class="h2 mb2">Бусад анхааруулга</h2>
-        ${act.map((x) =>
-          alert(
-            x.id,
-            'bad',
-            'droplet',
-            'Ус алдаж байна · ' + x.b + '-р байр ' + x.u + ' тоот',
-            x.room + ' · хавхлага автоматаар хаагдана',
-            'Хавхлага хаах',
-            'closeLeak',
-            x.id,
-          ),
-        )}
-        ${off.map((l) =>
-          alert(
-            l.id,
-            'warn',
-            'bulb',
-            'Гадна гэрэл ' + l.id + ' унтарсан',
-            l.loc,
-            'Засвар захиалах',
-            'fixLight',
-            l.id,
-          ),
-        )}
-        ${sOff.map((x) =>
-          alert(
-            's' + x.id,
-            'bad',
-            'radio',
-            'Зогсоолын мэдрэгч ' + x.id + ' холбогдохгүй',
-            'Сүүлд 2 цагийн өмнө дохио өгсөн',
-            'Техникч илгээх',
-            'task',
-            x.id + ' шалгах · Б. Ганзориг',
-          ),
-        )}
-        ${sLow.length
-          ? alert(
-              'slow',
-              'warn',
-              'car',
-              sLow.length + ' мэдрэгчийн цэнэг бага',
-              sLow.map((x) => x.id).join(', '),
-              'Батарей солих',
-              'task',
-              'Батарей солих',
-            )
-          : ''}
-        ${!act.length && !off.length && !sOff.length && !sLow.length
-          ? html`<p class="okc b t13 p2">Бүгд хэвийн ✓</p>`
-          : ''}
-      </section>
     </div>`;
   }
 
@@ -280,110 +261,122 @@
   const LTONE = { active: 'c-bad', closed: 'c-acc', fixing: 'c-warn', fixed: 'c-ok' };
   function leak() {
     const leaks = st().leaks;
-    const b = ui.leakB;
-    const act = leaks.filter((x) => x.st === 'active');
-    const open = leaks.filter((x) => x.st !== 'fixed').sort((x) => (x.st === 'active' ? -1 : 1));
-    const storm = act.some((x) => x.b === b);
-    const stats = [
-      ['2,520 чип', '', '#3DDC84'],
-      ['Online', '2,516', '#3DDC84'],
-      ['Идэвхтэй алдалт', String(act.length), act.length ? '#FF5A4E' : '#64748B'],
-      ['Хаагдсан хавхлага', String(leaks.filter((x) => x.st === 'closed').length), '#5B7DA8'],
-      ['Дундаж хариу', '4 сек', '#F0B03E'],
-    ];
-    return html`<div class="cols c1 xl-side">
-      <section class="${cx('leak-panel', storm && 'storm')}">
-        ${storm ? html`<div class="leak-glow pulse2"></div>` : ''}
-        <div class="rel flex wrap g3 jb ic">
-          <div>
-            <h2 class="t18 b" style="color:#fff">Ус алдалтын хяналт · ${b}-р байр</h2>
-            <p class="t12" style="color:#9FB3C8">
-              Айл бүрийн угаалгын өрөө, гал тогоонд мэдрэгч чип · стояк дотор ус урсаж байна
-            </p>
-          </div>
-          <div class="flex wrap g2 ic">
-            <div class="seg dark-seg">
-              ${BN.map(
-                (n) =>
-                  html`<button class="${b === n ? 'on' : ''}" data-act="leakB" data-arg="${n}">
-                    ${n}-р${leaks.some((x) => x.b === n && x.st !== 'fixed')
-                      ? html`<span class="dot bad" style="margin-left:4px"></span>`
-                      : ''}
-                  </button>`,
+    const open = leaks.filter((x) => x.st !== 'fixed').sort((p, q) => SI[p.st] - SI[q.st]);
+    const fb = ui.leakB; // null = бүх байр
+    const shown = fb ? open.filter((x) => x.b === fb) : open;
+    const act = shown.filter((x) => x.st === 'active');
+    const rest = shown.filter((x) => x.st !== 'active');
+    const floorOf = (x) => Math.ceil(x.u / BUILDINGS[x.b - 1].per);
+    const cntB = (n) => open.filter((x) => x.b === n).length;
+    const addr = (x) => x.b + '-р байр, ' + x.u + ' тоот';
+    const steps = (x) =>
+      html`<div class="d-steps" role="img" aria-label="${SI[x.st] + 1 + '/5 алхам'}">
+        ${STEPS.map((l, i) => html`<i class="${i <= SI[x.st] ? 'on' : ''}"></i>`)}
+      </div>`;
+
+    return html`<div class="dash">
+      <header class="d-head">
+        <div>
+          <h2 class="d-h1">Ус алдалт</h2>
+          <p class="d-h1 d-mu">
+            ${act.length
+              ? 'Яг одоо ' + act.length + ' айлд ус алдаж байна'
+              : shown.length
+                ? shown.length + ' айлд засвар явагдаж байна'
+                : 'Бүх айл хэвийн'}
+          </p>
+        </div>
+        <div class="flex wrap g2">
+          <button class="d-btn" data-act="leakHist">${ic('history', 15)}Түүх</button
+          ><button class="d-btn" data-act="demoLeak">Туршилтын алдалт</button>
+        </div>
+      </header>
+
+      <div class="d-pills" role="tablist" aria-label="Байраар шүүх">
+        <button
+          role="tab"
+          aria-selected="${!fb}"
+          class="${cx('d-pill', !fb && 'on')}"
+          data-act="leakB"
+          data-arg=""
+        >
+          Бүх байр
+        </button>
+        ${BN.map(
+          (n) =>
+            html`<button
+              role="tab"
+              aria-selected="${fb === n}"
+              class="${cx('d-pill', fb === n && 'on')}"
+              data-act="leakB"
+              data-arg="${n}"
+            >
+              ${n}-р байр${cntB(n) ? html`<span class="d-pill-n">${cntB(n)}</span>` : ''}
+            </button>`,
+        )}
+      </div>
+
+      <div class="d-grid">
+        ${act.length
+          ? html`<section class="d-card d-full" aria-label="Яг одоо ус алдаж байна">
+              ${act.map(
+                (x, i) =>
+                  html`<div class="d-urow" data-key="${x.id}">
+                    <span class="d-ic bad">${ic('droplet', 20)}</span>
+                    <div class="d-utext">
+                      <span class="d-tag"
+                        >Ус алдаж байна${x.times[0] ? ' · ' + x.times[0] : ''}</span
+                      >
+                      <span class="d-title">${addr(x)}</span>
+                      <span class="d-sub"
+                        >${floorOf(x)}-р давхар · ${x.room} · айл, доод айл, сантехникчид
+                        мэдэгдсэн</span
+                      >
+                    </div>
+                    ${i === 0
+                      ? html`<button class="d-go acc" data-act="closeLeak" data-arg="${x.id}">
+                          Хавхлага хаах<i>${ic('arrow-right', 16)}</i>
+                        </button>`
+                      : html`<button class="d-btn" data-act="closeLeak" data-arg="${x.id}">
+                          Хавхлага хаах
+                        </button>`}
+                  </div>`,
               )}
-            </div>
-            <button class="btn s glass" data-act="leakHist">
-              ${ic('history', 14)}Сүүлийн алдалтууд</button
-            ><button class="btn s glass" data-act="demoLeak">Демо: алдалт</button>
-          </div>
-        </div>
-        <div class="rel flex wrap g2">
-          ${stats.map(
-            ([l, v, c]) =>
-              html`<span
-                class="${cx('lk-stat', l === 'Идэвхтэй алдалт' && act.length && 'hot pulse2')}"
-                ><i class="dot" style="${'background:' + c}"></i>${l}
-                ${v ? html`<b class="num" style="color:#fff">${v}</b>` : ''}</span
-              >`,
-          )}
-        </div>
-        <sokh-leak-building
-          b="${b}"
-          ${Nar.flag('storm', storm)}
-          data="${Nar.json(leaks.filter((x) => x.b === b && x.st !== 'fixed'))}"
-        ></sokh-leak-building>
-      </section>
-      <div class="col g4 xl-sticky">
-        ${open.slice(0, 2).map((x) => {
-          const si = SI[x.st];
-          const on = x.st === 'active';
-          return html`<section class="${cx('card p4 col g3', on && 'hot')}" data-key="${x.id}">
-            <div class="flex is g3">
-              <span class="${cx('lk-ic', 'lk-ic-' + x.st, on && 'pulse2')}"
-                >${ic('droplet', 20)}</span
-              >
-              <div class="grow">
-                <b class="block"
-                  >${x.b}-р байр · ${Math.ceil(x.u / BUILDINGS[x.b - 1].per)}-р давхар · ${x.u}
-                  тоот</b
-                ><span class="muted t12">${x.id} · ${x.room}</span>
+            </section>`
+          : ''}
+        ${rest.map(
+          (x) =>
+            html`<section class="d-card" data-key="${x.id}">
+              <div class="d-top">
+                <span class="d-ic">${ic('droplet', 18)}</span>
+                <span class="${cx('d-chip', x.st === 'closed' && 'acc')}"
+                  ><i></i>${LNAME[x.st]}</span
+                >
               </div>
-              <span class="${'chip ' + LTONE[x.st]}">${LNAME[x.st]}</span>
-            </div>
-            <ol class="steps">
-              ${STEPS.map(
-                (l, i) =>
-                  html`<li class="${cx(i <= si && 'done', on && i <= 1 && 'alarm')}">
-                    <span class="st-dot"></span
-                    ><span class="grow flex jb"
-                      >${l}<span class="num faint t11">${x.times[i]}</span></span
-                    >
-                  </li>`,
-              )}
-            </ol>
-            ${on
-              ? html`<div class="flex g2">
-                  <button
-                    class="btn danger grow"
-                    style="flex:2"
-                    data-act="closeLeak"
-                    data-arg="${x.id}"
-                  >
-                    Хавхлага алсаас хаах</button
-                  ><button class="btn grow" data-act="call" data-arg="${x.u}" aria-label="Залгах">
-                    ${ic('phone', 15)}
-                  </button>
-                </div>`
-              : ''}
-          </section>`;
-        })}
-        ${open.length
-          ? ''
-          : html`<section class="card p4 flex ic g3 ok-card">
-              <span class="chip icon m c-solid okbg">${ic('ok', 22)}</span>
               <div>
-                <b>Бүх айл хэвийн</b>
-                <p class="muted t12">2,520 чип онлайн</p>
+                <span class="d-title">${addr(x)}</span>
+                <p class="d-sub">${floorOf(x)}-р давхар · ${x.room}</p>
+              </div>
+              ${steps(x)}
+              <div class="d-row">
+                <span>${STEPS[SI[x.st]]}</span><span class="num">${x.times[SI[x.st]] || ''}</span>
+              </div>
+              <button class="d-btn d-self" data-act="call" data-arg="${x.b + '-' + x.u}">
+                ${ic('phone', 15)}Айл руу залгах
+              </button>
+            </section>`,
+        )}
+        ${shown.length
+          ? ''
+          : html`<section class="d-card d-full">
+              <div class="d-urow">
+                <span class="d-ic ok">${ic('ok', 20)}</span>
+                <div class="d-utext">
+                  <span class="d-title">Ус алдалт алга</span>
+                  <span class="d-sub"
+                    >Айл бүрийн угаалгын өрөө, гал тогоонд мэдрэгч ажиллаж байна</span
+                  >
+                </div>
               </div>
             </section>`}
       </div>
@@ -412,9 +405,12 @@
 
   /* ------------------------------ 3D map ------------------------------ */
   /** Сонгосон байрны айл бүр: давхар × давхартаа айл, төлбөр / ус алдалтын өнгөөр. Дарвал тэр айл руу */
+  const PAY_TONE = ['ok', 'bad', 'warn']; // st: 0 төлсөн, 1 хугацаа хэтэрсэн, 2 энэ сар төлөөгүй
   function unitGrid(B, BU, s) {
     const FL = Math.ceil(B.units / B.per);
     const wet = new Set(s.leaks.filter((x) => x.b === B.n && x.st !== 'fixed').map((x) => x.u));
+    const cnt = [0, 0, 0];
+    BU.forEach((u) => cnt[u.st]++);
     const rows = [];
     for (let f = FL; f >= 1; f--) {
       const cells = [];
@@ -424,10 +420,11 @@
         if (!u) break;
         cells.push(
           html`<button
-            class="${cx('mc-u', ['ok', 'warn', 'bad'][u.st], wet.has(n) && 'wet')}"
+            class="${cx('mc-u', PAY_TONE[u.st], wet.has(n) && 'wet')}"
             data-act="mcUnit"
             data-arg="${B.n + '-' + n}"
             title="${n + ' тоот · ' + u.owner + (wet.has(n) ? ' · ус алдалт' : '')}"
+            aria-label="${n + ' тоот'}"
           ></button>`,
         );
       }
@@ -438,13 +435,17 @@
         </div>`,
       );
     }
+    const lg = (cls, label, n) =>
+      n
+        ? html`<span><i class="${'mc-u ' + cls}"></i>${label} <span class="num">${n}</span></span>`
+        : '';
     return html`<div class="mc-units" style="${'--per:' + B.per}">
-      <div class="flex jb t11 b mc-mu">
-        <span>Айл бүр · дарж дэлгэрэнгүй</span>
-        <span class="flex g2"
-          ><i class="mc-u ok"></i>Төлсөн <i class="mc-u bad"></i>Өртэй
-          <i class="mc-u wet"></i>Ус</span
-        >
+      <div class="mc-legend">
+        ${lg('ok', 'Төлсөн', cnt[0])}${lg('bad', 'Хугацаа хэтэрсэн', cnt[1])}${lg(
+          'warn',
+          'Энэ сар төлөөгүй',
+          cnt[2],
+        )}${lg('wet', 'Ус алдалт', wet.size)}
       </div>
       <div class="mc-grid">${rows}</div>
     </div>`;
@@ -467,7 +468,7 @@
         <div class="map-title">
           <b class="${cx('t24 b9', ui.night && 'night')}">${D.LAYOUT.n}</b>
           <p class="t12 b sm-up" style="color:#7A7365">
-            Чирж эргүүлнэ · scroll-оор томруулна · байр дээр дарвал хөтөч тийш дагуулна
+            Чирж эргүүлнэ · байр дээр дарж дэлгэрэнгүйг харна
           </p>
         </div>
         <button class="map-night" data-act="night" aria-label="Өдөр / шөнө">
@@ -486,84 +487,80 @@
           )}
         </div>
         ${B
-          ? html`<div class="map-card view-in">
-              <div class="flex jb ic">
-                <span class="t11 b9 gold-t">СОНГОСОН БАЙР</span
-                ><button data-act="selB" data-arg="" aria-label="Хаах">${ic('x', 16)}</button>
+          ? html`<div class="map-card view-in" role="dialog" aria-label="${B.n + '-р байр'}">
+              <div class="flex jb is g3">
+                <div class="col">
+                  <span class="t20">${B.n}-р байр</span>
+                  <span class="muted t13">${B.fl} давхар · ${BU.length} айл</span>
+                  <button class="link self-start mt1" data-act="mcB" data-arg="${B.n}">
+                    Айлуудын жагсаалт →
+                  </button>
+                </div>
+                <button class="mc-x" data-act="selB" data-arg="" aria-label="Хаах">
+                  ${ic('x', 16)}
+                </button>
               </div>
-              <b class="t18"
-                >${B.n}-р байр
-                <span class="t12" style="color:#B9B2A2"
-                  >· ${B.fl} давхар · ${BU.length} айл</span
-                ></b
-              >
-              <div class="flex jb t13">
-                <span class="mc-mu">Төлбөр төлөлт</span
-                ><b class="num">${Math.round(paid * 100)}%</b>
-              </div>
-              <div class="bar dk">
-                <i
-                  style="${'width:' +
-                  paid * 100 +
-                  '%;background:' +
-                  (paid >= 0.85 ? '#2EAE68' : '#F0B03E')}"
-                ></i>
-              </div>
-              <div class="flex jb t13">
-                <span class="mc-mu">Нээлттэй хүсэлт</span
-                ><b>${s.reqs.filter((q) => q.b === B.n && q.st < 4).length}</b>
-              </div>
-              <div class="flex jb t13">
-                <span class="mc-mu">Ус алдалт</span
-                ><b>${s.leaks.filter((x) => x.b === B.n && x.st !== 'fixed').length || 'Хэвийн'}</b>
+              <div class="mc-stats">
+                <div>
+                  <span class="mc-n num">${Math.round(paid * 100)}%</span
+                  ><span class="mc-l">төлсөн</span>
+                </div>
+                <div>
+                  <span class="mc-n num"
+                    >${s.reqs.filter((q) => q.b === B.n && q.st < 4).length}</span
+                  ><span class="mc-l">хүсэлт</span>
+                </div>
+                <div>
+                  <span class="mc-n num"
+                    >${s.leaks.filter((x) => x.b === B.n && x.st !== 'fixed').length}</span
+                  ><span class="mc-l">ус алдалт</span>
+                </div>
               </div>
               ${unitGrid(B, BU, s)}
             </div>`
           : ''}
       </section>
-      <div class="cols c1 md-c2 xl-c3">
-        <section class="${cx('card p4 flex ic g3', off.length ? 'bad-card' : 'ok-card')}">
-          <span class="${'chip icon m ' + (off.length ? 'c-bad' : 'c-ok')}">${ic('bulb', 20)}</span>
-          <div>
-            <b>${off.length ? off.length + ' гэрэл асуудалтай' : 'Бүх гэрэл хэвийн'}</b>
-            <p class="muted t12">
-              ${s.lights.length - off.length}/${s.lights.length} гэрэл ажиллаж байна
-            </p>
-          </div>
-        </section>
-        <section class="card p4 col g3">
-          <div class="flex jb">
-            <span class="th">Сонгосон гэрэл</span
-            ><span class="${'chip ' + LT[L.st][0]}">${LT[L.st][1]}</span>
-          </div>
-          <b class="t24 num">${L.id}</b>
-          <p class="t13 muted">${L.loc} · LED 60W · 19:00–07:00</p>
-          ${L.st === 'off'
-            ? html`<button class="btn p" data-act="fixLight" data-arg="${L.id}">
-                ${ic('wrench', 16)}Засварын хүсэлт үүсгэх
-              </button>`
-            : ''}
-          ${L.st === 'on'
-            ? html`<button class="btn" data-act="breakLight" data-arg="${L.id}">
-                Эвдрэл бүртгэх
-              </button>`
-            : ''}
-          ${L.st === 'fixing' ? html`<p class="warnc t13 b">Н. Тунгалаг засварлаж байна…</p>` : ''}
-        </section>
+      <div class="cols c1 md-c2">
         <section class="card p4 col g1">
-          <span class="th mb1">Асуудалтай гэрэл</span> ${off.map(
+          <div class="flex jb ib mb1">
+            <span class="h2"
+              >${off.length ? off.length + ' гэрэл асуудалтай' : 'Бүх гэрэл хэвийн'}</span
+            ><span class="muted t12 num"
+              >${s.lights.length - off.length}/${s.lights.length} ажиллаж байна</span
+            >
+          </div>
+          ${off.map(
             (l) =>
               html`<button
-                class="trow flex ic g2 p2 t13"
+                class="${cx('trow flex ic g2 p2 t13', L.id === l.id && 'acc-soft')}"
                 data-act="selL"
                 data-arg="${l.id}"
                 data-key="${l.id}"
               >
-                <b class="num" style="width:40px">${l.id}</b><span class="grow muted">${l.loc}</span
+                <span class="num" style="width:40px">${l.id}</span
+                ><span class="grow muted">${l.loc}</span
                 ><span class="${'chip ' + LT[l.st][0]}">${LT[l.st][1]}</span>
               </button>`,
           )}
-          ${off.length ? '' : html`<p class="okc t13 b p2">Бүгд хэвийн ✓</p>`}
+        </section>
+        <section class="card p4 col g3">
+          <div class="flex jb ic">
+            <span class="th">Сонгосон гэрэл</span
+            ><span class="${'chip ' + LT[L.st][0]}">${LT[L.st][1]}</span>
+          </div>
+          <span class="t24 num">${L.id}</span>
+          <p class="t13 muted">${L.loc} · 19:00–07:00</p>
+          ${L.st === 'off'
+            ? html`<button class="btn p self-start" data-act="fixLight" data-arg="${L.id}">
+                Засвар захиалах
+              </button>`
+            : ''}
+          ${L.st === 'on'
+            ? html`<button class="btn self-start" data-act="breakLight" data-arg="${L.id}">
+                Эвдрэл бүртгэх
+              </button>`
+            : ''}
+          ${L.st === 'fixing' ? html`<p class="warnc t13">Засвар хийгдэж байна</p>` : ''}
         </section>
       </div>
     </div>`;
@@ -626,8 +623,7 @@
           <div>
             <h2 class="h2">Автомат нэхэмжлэл</h2>
             <p class="muted t12 max-xl">
-              Сар бүр тогтсон өдөр, цагт бүх айлд нэхэмжлэл автоматаар үүсч апп + SMS-ээр очно.
-              Админ гараар үүсгэх шаардлагагүй.
+              Сар бүр заасан өдөр бүх айлд апп болон SMS-ээр автоматаар очно.
             </p>
           </div>
           <label class="flex ic g3 t12 b"
@@ -693,7 +689,7 @@
       </section>
       <aside class="card p0 ovh xl-sticky">
         <div class="inv-head">
-          <span class="t12 b" style="opacity:.85">НЭХЭМЖЛЭЛИЙН ЗАГВАР · INV-2026-1024</span
+          <span class="t12">Нэхэмжлэлийн жишээ</span
           ><b class="block t18">2026 оны 10 сарын СӨХ төлбөр</b>
         </div>
         <div class="p5 col g3 t13">
@@ -722,19 +718,20 @@
     const debtors = debtorsOf().sort((a, b) => b.amt + b.prev - (a.amt + a.prev));
     const out = debtors.reduce((a, u) => a + u.amt + u.prev, 0);
     return html`<div class="col g4">
-      <div class="cols gs c2 lg-c4">
-        ${[
-          ['Өнөөдөр орсон', money(s.payments.reduce((a, p) => a + p.amt, 0)), 'okc'],
-          ['Өртэй айл', nf(debtors.length), 'badc'],
-          ['Нийт үлдэгдэл', money(out), 'badc'],
-          ['Хугацаа хэтэрсэн', nf(debtors.filter((u) => u.st === 1).length), 'warnc'],
-        ].map(
-          ([l, v, c]) =>
-            html`<div class="card p4">
-              <span class="muted t12 semi">${l}</span><b class="${'block num t24 ' + c}">${v}</b>
-            </div>`,
-        )}
-      </div>
+      <section class="card pad flex wrap ie jb g4">
+        <div class="col g1">
+          <span class="th">Нийт үлдэгдэл</span>
+          <span class="num t30">${money(out)}</span>
+          <span class="muted t13 num"
+            >${nf(debtors.length)} өртэй айл · ${nf(debtors.filter((u) => u.st === 1).length)} нь
+            хугацаа хэтэрсэн</span
+          >
+        </div>
+        <div class="col g1 right">
+          <span class="th">Өнөөдөр орсон</span>
+          <span class="num t20 okc">${money(s.payments.reduce((a, p) => a + p.amt, 0))}</span>
+        </div>
+      </section>
       ${seg(
         [
           ['debt', 'Өр төлбөр'],
@@ -746,9 +743,14 @@
       ${ui.payTab === 'debt'
         ? html`<section class="card pad ovx">
             <div class="tbl" style="min-width:560px">
-              <div class="flex jb ic mb2">
-                <h2 class="h2">Өртэй айлууд</h2>
-                <button class="btn s p" data-act="remindAll">Бүгдэд сануулга илгээх</button>
+              <div class="flex wrap jb ic g2 mb2">
+                <div>
+                  <h2 class="h2">Өртэй айлууд</h2>
+                  <p class="muted t12">Их өртэйгээс нь эхэлж харуулав</p>
+                </div>
+                <button class="btn s p" data-act="remindAll">
+                  ${nf(debtors.length)} айлд сануулга илгээх
+                </button>
               </div>
               <div class="rows">
                 <div class="r head th g-debt">
@@ -779,7 +781,7 @@
             <div style="min-width:620px">
               <div class="flex jb ic mb2">
                 <h2 class="h2">Орж ирсэн төлбөр</h2>
-                <span class="chip c-bad"><span class="dot bad pulse2"></span>LIVE</span>
+                <span class="chip c-ok"><span class="dot ok pulse2"></span>Шууд</span>
               </div>
               <div class="rows">
                 ${s.payments.map(
@@ -788,7 +790,7 @@
                       <span class="num muted">${p.time}</span><b class="num">${p.inv}</b
                       ><span>${p.unit} · ${p.name}</span><span class="muted">${p.ch}</span
                       ><b class="num okc right">+${money(p.amt)}</b
-                      ><span class="chip c-ok" style="justify-self:end">✓ Баталгаажсан</span>
+                      ><span class="okc t12" style="justify-self:end">Баталгаажсан</span>
                     </div>`,
                 )}
               </div>
@@ -961,9 +963,14 @@
             <b class="num badc">−${money(Report.sum(L))}</b>
           </div>
           <sokh-cat-bars data="${Nar.json(L)}"></sokh-cat-bars>
-          ${isCur
+          ${isCur && !ui.expOpen
+            ? html`<button class="btn s self-start" data-act="expOpen">
+                ${ic('plus', 15)}Зарлага нэмэх
+              </button>`
+            : ''}
+          ${isCur && ui.expOpen
             ? html`<div class="add-box col g2">
-                <span class="th">Шинэ зарлага нийтлэх</span>
+                <span class="th">Шинэ зарлага</span>
                 <div class="cols gs c1 sm-c2">
                   <label class="field"
                     >Ангилал<select class="inp" data-change="expCat">
@@ -986,7 +993,10 @@
                 <label class="field"
                   >Хэнд төлсөн<input class="inp" data-in="expV" placeholder="Байгууллагын нэр"
                 /></label>
-                <button class="btn p self-start" data-act="addExp">${ic('plus', 15)}Нийтлэх</button>
+                <div class="flex g2">
+                  <button class="btn p" data-act="addExp">Нийтлэх</button
+                  ><button class="btn" data-act="expOpen">Болих</button>
+                </div>
               </div>`
             : ''}
           <sokh-ledger data="${Nar.json(L)}"></sokh-ledger>
@@ -996,12 +1006,15 @@
             <h2 class="h2">Хийсэн ажил</h2>
             <span class="chip c-acc num">${Wk.length} ажил</span>
           </div>
-          <p class="muted t12 flex ic g2">
-            ${ic('info', 14)}Ажилтан ажлаа "шийдэгдсэн" гэж батлахад энд автоматаар нэмэгдэнэ.
-          </p>
-          ${isCur
+          <p class="muted t12">Ажилтны шийдсэн ажил энд автоматаар нэмэгдэнэ.</p>
+          ${isCur && !ui.wkOpen
+            ? html`<button class="btn s self-start" data-act="wkOpen">
+                ${ic('plus', 15)}Ажил нэмэх
+              </button>`
+            : ''}
+          ${isCur && ui.wkOpen
             ? html`<div class="add-box col g2">
-                <span class="th">Хийсэн ажил нэмэх</span>
+                <span class="th">Хийсэн ажил</span>
                 <div class="cols gs c1 sm-c2">
                   <label class="field"
                     >Төрөл<select class="inp" data-change="wkCat">
@@ -1017,7 +1030,10 @@
                     data-in="wkT"
                     placeholder="Жишээ: Подвалын гэрэлтүүлгийг шинэчилсэн"
                 /></label>
-                <button class="btn p self-start" data-act="addWork">${ic('plus', 15)}Нэмэх</button>
+                <div class="flex g2">
+                  <button class="btn p" data-act="addWork">Нэмэх</button
+                  ><button class="btn" data-act="wkOpen">Болих</button>
+                </div>
               </div>`
             : ''}
           <sokh-work-timeline data="${Nar.json(Wk)}"></sokh-work-timeline>
@@ -1037,8 +1053,12 @@
     document.querySelectorAll('[data-in^="' + prefix + '"]').forEach((el) => (el.value = ''));
 
   /* ------------------------------ Орон сууц ------------------------------ */
-  const DOT = ['okbg', 'warnbg', 'badbg'];
+  // st: 0 төлсөн · 1 хугацаа хэтэрсэн · 2 энэ сар төлөөгүй
+  const U_TONE = ['ok', 'bad', 'warn'];
+  const U_NAME = ['Төлсөн', 'Хугацаа хэтэрсэн', 'Энэ сар төлөөгүй'];
+  const U_CHIP = ['c-ok', 'c-bad', 'c-warn'];
   function residents() {
+    const s = st();
     const L = S.units[ui.b - 1];
     const u = ui.unit ? L[ui.unit - 1] : null;
     const q = ui.q.trim().toLowerCase();
@@ -1056,8 +1076,12 @@
     const BB = BUILDINGS[ui.b - 1];
     const nf0 = Math.ceil(BB.units / BB.per);
     const floors = Array.from({ length: nf0 }, (_, i) => nf0 - i);
+    const cnt = [0, 0, 0];
+    L.forEach((x) => cnt[x.st]++);
+    const debtOnly = ui.resF === 'debt';
+    const k = u ? ui.b + '-' + u.n : '';
     return html`<div class="cols c1 xl-side" style="--sw:360px">
-      <section class="card pad col g3">
+      <section class="card pad col g4">
         <div class="flex wrap g2 jb ic">
           ${seg(
             BN.map((n) => [n, n + '-р байр']),
@@ -1071,6 +1095,7 @@
               data-in="resQ"
               placeholder="Нэр, тоот, машины дугаар"
               value="${ui.q}"
+              aria-label="Айл хайх"
           /></label>
         </div>
         ${found.length
@@ -1082,14 +1107,33 @@
                     data-act="pickUnit"
                     data-arg="${x.b + '-' + x.n}"
                   >
-                    <b class="num" style="width:64px">${x.b}-${x.n}</b
+                    <span class="num" style="width:64px">${x.b}-${x.n}</span
                     ><span class="grow">${x.owner}</span><span class="num muted">${x.plate}</span>
                   </button>`,
               )}
             </div>`
           : ''}
+        <div class="flex wrap g3 jb ic">
+          <div class="u-legend">
+            ${[1, 2, 0].map(
+              (i) =>
+                html`<span
+                  ><i class="${'u-key ' + U_TONE[i]}"></i>${U_NAME[i]}
+                  <span class="num">${cnt[i]}</span></span
+                >`,
+            )}
+          </div>
+          ${seg(
+            [
+              ['all', 'Бүх айл'],
+              ['debt', 'Зөвхөн өртэй · ' + (cnt[1] + cnt[2])],
+            ],
+            debtOnly ? 'debt' : 'all',
+            'resF',
+          )}
+        </div>
         <div class="ovx">
-          <div class="floors" style="${'--per:' + BB.per}">
+          <div class="${cx('floors', debtOnly && 'debt-only')}" style="${'--per:' + BB.per}">
             ${floors.map(
               (f) =>
                 html`<div class="flex ic g2">
@@ -1098,10 +1142,11 @@
                     ${L.filter((x) => x.floor === f).map(
                       (x) =>
                         html`<button
-                          class="${cx('unit', DOT[x.st], ui.unit === x.n && 'sel')}"
+                          class="${cx('unit', U_TONE[x.st], ui.unit === x.n && 'sel')}"
                           data-act="unit"
                           data-arg="${x.n}"
-                          title="${x.n + ' тоот · ' + x.owner}"
+                          title="${x.n + ' тоот · ' + x.owner + ' · ' + U_NAME[x.st]}"
+                          aria-label="${x.n + ' тоот, ' + U_NAME[x.st]}"
                         >
                           ${x.n}
                         </button>`,
@@ -1111,20 +1156,12 @@
             )}
           </div>
         </div>
-        <div class="flex g4 t12 muted">
-          ${['Төлсөн', 'Хугацаа хэтэрсэн', 'Төлөөгүй'].map(
-            (l, i) =>
-              html`<span class="flex ic g1"><i class="${'lg-sq ' + DOT[i]}"></i>${l}</span>`,
-          )}
-        </div>
       </section>
       <aside class="card p5 col g3 xl-sticky">
         ${u
           ? html`<span class="th">${ui.b}-р байр · ${u.floor}-р давхар</span
-              ><b class="t24">${u.n} тоот</b>
-              <span class="${'chip self-start ' + ['c-ok', 'c-warn', 'c-bad'][u.st]}"
-                >${['Төлсөн', 'Хугацаа хэтэрсэн', 'Төлөөгүй'][u.st]}</span
-              >
+              ><span class="t24">${u.n} тоот</span>
+              <span class="${'chip self-start ' + U_CHIP[u.st]}">${U_NAME[u.st]}</span>
               ${[
                 ['Өмчлөгч', u.owner],
                 ['Түрээслэгч', u.tenant || '—'],
@@ -1135,10 +1172,26 @@
               ].map(
                 ([k, v]) =>
                   html`<div class="flex jb t13 bb pb2">
-                    <span class="muted">${k}</span><b class="num">${v}</b>
+                    <span class="muted">${k}</span><span class="num">${v}</span>
                   </div>`,
-              )}`
-          : html`<p class="muted">Тоот сонгоно уу</p>`}
+              )}
+              <div class="flex wrap g2 pt2">
+                ${u.st
+                  ? html`<button
+                      class="btn p s grow"
+                      data-act="remind"
+                      data-arg="${k}"
+                      ${s.reminded[k] ? Nar.raw('disabled') : ''}
+                    >
+                      ${s.reminded[k] ? 'Сануулга илгээсэн' : 'Сануулга илгээх'}
+                    </button>`
+                  : ''}
+                <button class="btn s grow" data-act="call" data-arg="${k}">
+                  ${ic('phone', 15)}Залгах
+                </button>
+              </div>`
+          : html`<span class="t15">Айл сонгоно уу</span>
+              <p class="muted t13">Тор дээрх тоот дээр дарж дэлгэрэнгүйг харна.</p>`}
       </aside>
     </div>`;
   }
@@ -1165,14 +1218,13 @@
           'zone',
         )}
         <div class="flex wrap g2">
-          ${SL.map(
-            (l, k) =>
-              html`<span class="${'chip lg ' + SLT[k]}">${l} · <b class="num">${n(k)}</b></span>`,
-          )}<span class="chip lg c-bad"
-            >Мэдрэгч асуудалтай · ${z.filter((s) => s.sens !== 'ok').length}</span
-          ><span class="chip lg rent-chip"
-            >Түрээс · ${rent.n} зогсоол · <b class="num">${money(rent.sum)}/сар</b></span
-          >
+          <span class="chip lg c-ok">Сул · <span class="num">${n(0)}</span></span
+          ><span class="chip lg c-mute">Эзэмшсэн · <span class="num">${n(1)}</span></span>
+          ${z.some((s) => s.sens !== 'ok')
+            ? html`<span class="chip lg c-bad"
+                >Мэдрэгч асуудалтай · ${z.filter((s) => s.sens !== 'ok').length}</span
+              >`
+            : ''}
         </div>
       </div>
       <div class="cols c1 xl-side" style="--sw:320px">
@@ -1237,13 +1289,9 @@
                           ${ic('check', 14)}Хуваарилах
                         </button>`}
                 </div>`
-            : html`<p class="muted t13">
-                3D зураг дээрх зогсоол дээр дарна уу. Чирж эргүүлэх, scroll-оор томруулж болно.
-                Сонгосон зогсоолыг айлд сар бүрийн төлбөртэй түрээслүүлж болно.
-              </p>`}
-          <p class="faint t12 bt pt3">
-            Зогсоол бүрийн доор мэдрэгч бий. Машин ирэх, гарахыг автоматаар бүртгэж, хүлээлгийн
-            жагсаалтын эхний хүнд мэдэгдэнэ.
+            : html`<p class="muted t13">Зураг дээрх зогсоол дээр дарж сонгоно уу.</p>`}
+          <p class="muted t12 bt pt3">
+            Түрээс · ${rent.n} зогсоол · <span class="num">${money(rent.sum)}</span> / сар
           </p>
         </section>
       </div>
@@ -1270,20 +1318,16 @@
     const now = Date.now();
     const late = (q) => q.st <= 1 && now - q.stAt >= ui.sla * 60000;
     return html`<div class="col g4">
-      <section class="card p4 flex wrap ic g3">
-        <span class="chip icon c-acc">${ic('clock', 17)}</span>
-        <div class="grow" style="min-width:200px">
-          <b class="t13">SLA · хүлээн авах хугацаа</b>
-          <p class="muted t12">
-            Хугацаандаа хүлээн аваагүй бол ангиллын бүх ажилтанд автомат сануулга очно
-          </p>
-        </div>
+      <div class="flex wrap ic jb g3">
+        <span class="muted t13">
+          Хүлээн авах хугацаа — хэтэрвэл тухайн ажилтнуудад сануулга очно
+        </span>
         ${seg(
           [15, 30, 60, 120].map((m) => [m, m < 60 ? m + ' мин' : m / 60 + ' цаг']),
           ui.sla,
           'sla',
         )}
-      </section>
+      </div>
       <div class="cols gs c1 sm-c2 xl-c5">
         ${REQ_STATUS.map((l, k) => {
           const items = s.reqs.filter((x) => x.st === k);
@@ -1308,7 +1352,7 @@
                   <div class="flex jb t11">
                     <span class="muted">${x.by || 'Хуваарилаагүй'}</span
                     ><span class="${cx('num b', late(x) ? 'badc' : 'faint')}"
-                      >${late(x) ? 'SLA хэтэрсэн · ' : ''}${ago(now - x.stAt)}</span
+                      >${late(x) ? 'Хугацаа хэтэрсэн · ' : ''}${ago(now - x.stAt)}</span
                     >
                   </div>
                 </button>`,
@@ -1601,7 +1645,7 @@
     set({});
     const r = await Api.accounts[fn](f);
     ui.acc.busy = false;
-    if (!r.ok) return set({}), S.toast('Бүртгэл үүссэнгүй', r.msg, 'warn');
+    if (!r.ok) return (set({}), S.toast('Бүртгэл үүссэнгүй', r.msg, 'warn'));
     ui.acc.made = { name: r.acc.name, login: r.acc.login, pw: f.pw };
     ui.acc.f = f.b ? { b: f.b } : {}; // сонгосон байр select-д харагдсаар үлдэнэ
     clearInputs('accF');
@@ -1624,7 +1668,7 @@
         <span class="muted t13 ml-auto"
           >${Api.online()
             ? 'Сервертэй холбогдсон'
-            : 'Энэ browser-т хадгалагдана (server-гүй)'}</span
+            : 'Зөвхөн энэ төхөөрөмжид хадгалагдаж байна'}</span
         >
       </div>
       ${ui.acc.tab === 'pending'
@@ -1949,7 +1993,7 @@
     if (!r.ok) return S.toast('Нэмэх боломжгүй', r.msg, 'warn');
     y.sel = r.key;
     set({});
-    S.toast('Map засагдлаа', r.msg, 'ok');
+    S.toast('Зураг засагдлаа', r.msg, 'ok');
   }
   /** Сонгосон объект дээр builder үйлдэл (эргүүлэх, устгах, зогсоолын тоо) */
   function lyItem(fn) {
@@ -2041,7 +2085,7 @@
     y.sel = null;
     y.saved = false;
     set({});
-    if (r && r.msg) S.toast(r.ok ? 'Map засагдлаа' : 'Анхааруулга', r.msg, r.ok ? 'ok' : 'warn');
+    if (r && r.msg) S.toast(r.ok ? 'Зураг засагдлаа' : 'Анхааруулга', r.msg, r.ok ? 'ok' : 'warn');
   }
   function layoutView() {
     const y = lyState();
@@ -2079,7 +2123,7 @@
               <b class="t20 b9">${L.n}</b>
               <p class="muted t12">
                 ${L.d ? L.d + ' дүүрэг · ' : ''}${L.size[0] * 10}×${L.size[1] * 10} м ·
-                ${manual ? 'гараар зурсан map' : 'model үүсгэсэн map'}
+                ${manual ? 'гараар зурсан' : 'автоматаар үүсгэсэн'}
                 ${y.saved ? '' : ' · хадгалаагүй өөрчлөлттэй'}
               </p>
             </div>
@@ -2099,7 +2143,7 @@
                     data-add="${k}"
                     data-act="lyAdd"
                     data-arg="${k}"
-                    title="Map руу чирж тавина, эсвэл дарахад хоосон газар автоматаар нэмэгдэнэ"
+                    title="Зураг руу чирж тавина, эсвэл дарахад хоосон газар нэмэгдэнэ"
                   >
                     ${ic(icn, 15)}${l}
                   </button>`,
@@ -2262,20 +2306,13 @@
                   <button class="btn s grow" data-act="lyDel">${ic('x', 14)}Устгах</button>
                 </div>
               </div>`
-            : html`<p class="faint t12">
-                Объектыг чирж зөөнө · дарж сонгоод давхар, хэлбэр, орц, зогсоолын тоог засна ·
-                сонгосон объектын буланд байгаа шар бариулаар хэмжээг өөрчилнө · дээрх жагсаалтаас
-                map руу чирж шинээр нэмнэ · хоосон газар чирж гүйлгэж, дугуйгаар (утсанд хоёр
-                хуруугаар) томруулна. Улаан болвол тэнд тавих боломжгүй. Ctrl+Z буцаах, Delete
-                устгах.
+            : html`<p class="muted t12">
+                Чирж зөөнө · дарж сонгоод засна · буланг чирж хэмжээг өөрчилнө · Ctrl+Z буцаана
               </p>`}
         </section>
         <aside class="card p5 col g3 xl-sticky">
-          <span class="th">${L.n} · map үүсгэгч</span>
-          <p class="muted t12">
-            Хотхоноо энгийн үгээр тайлбарла. Model нь байр, зам, орц, зогсоолын эгнээ, машин орох
-            зам, гэрэл, модыг өөрөө зохион байгуулна. Өөрчлөлт зөвхөн энэ хотхонд хамаарна.
-          </p>
+          <span class="h2">Үгээр зурах</span>
+          <p class="muted t12">Хотхоноо энгийн үгээр бичвэл зураг автоматаар үүснэ.</p>
           <textarea
             class="inp ly-txt"
             rows="3"
@@ -2292,7 +2329,7 @@ ${y.text}</textarea
                 </button>`,
             )}
           </div>
-          <button class="btn p" data-act="lyGen">${ic('map', 16)}Map үүсгэх</button>
+          <button class="btn p" data-act="lyGen">Зураг үүсгэх</button>
           ${y.got.length
             ? html`<div class="flex wrap g1 ic t12">
                 <span class="muted">Ойлгосон:</span>${y.got.map(
@@ -2300,62 +2337,65 @@ ${y.text}</textarea
                 )}
               </div>`
             : ''}
-          <div class="bt pt3 col g2">
-            <span class="th">Нарийн тохируулга</span>
-            <p class="faint t12">
-              Зөвхөн өөрчилсөн хэсэг нь өөрчлөгдөнө — бусад байр, зам, талбай байрандаа үлдэнэ.
-            </p>
-            <div class="cols gs c2">
-              ${num('buildings', L.buildings.length, 1, 24, 'Байрны тоо')}
-              ${num('per', sp.per, 0, 24, 'Давхартаа айл (0=авто)')}
-              ${num('f0', sp.floors[0], 2, 40, 'Давхар · доод')}
-              ${num('f1', sp.floors[1], 2, 40, 'Давхар · дээд')}
-              ${num('slots', Layout.slots(L), 0, 160, 'Гадна зогсоол')}
-              ${num('garage', L.garage, 0, 120, 'Газар доорх гараж')}
-            </div>
-            <div class="flex jb ic t13">
-              Тоглоомын талбай ${switchBtn(hasPark('play'), 'lyTgl', 'play', 'Тоглоомын талбай')}
-            </div>
-            <div class="flex jb ic t13">
-              Спорт талбай ${switchBtn(hasPark('sport'), 'lyTgl', 'sport', 'Спорт талбай')}
-            </div>
-          </div>
-          <div class="bt pt3 col g2">
-            <span class="th">Бүхэлд нь шинээр үүсгэх</span>
-            <p class="faint t12">Бүх байр, зам, зогсоолын байрлал шинээр зохиогдоно.</p>
-            ${seg(
-              [
-                ['grid', 'Замын хоёр талд'],
-                ['row', 'Нэг эгнээ'],
-              ],
-              sp.style,
-              'lyStyle',
-            )}
-            <button class="btn" data-act="lySeed">
-              ${ic('history', 16)}Map-ыг бүхэлд нь шинээр үүсгэх
-            </button>
-          </div>
+          <button class="btn s self-start" data-act="lyMore">
+            ${ui.lyMore ? 'Нэмэлт тохиргоог хаах' : 'Нэмэлт тохиргоо'}
+          </button>
+          ${ui.lyMore
+            ? html`<div class="bt pt3 col g2">
+                  <span class="th">Нарийн тохируулга</span>
+                  <p class="faint t12">
+                    Зөвхөн өөрчилсөн хэсэг нь өөрчлөгдөнө — бусад байр, зам, талбай байрандаа
+                    үлдэнэ.
+                  </p>
+                  <div class="cols gs c2">
+                    ${num('buildings', L.buildings.length, 1, 24, 'Байрны тоо')}
+                    ${num('per', sp.per, 0, 24, 'Давхартаа айл (0=авто)')}
+                    ${num('f0', sp.floors[0], 2, 40, 'Давхар · доод')}
+                    ${num('f1', sp.floors[1], 2, 40, 'Давхар · дээд')}
+                    ${num('slots', Layout.slots(L), 0, 160, 'Гадна зогсоол')}
+                    ${num('garage', L.garage, 0, 120, 'Газар доорх гараж')}
+                  </div>
+                  <div class="flex jb ic t13">
+                    Тоглоомын талбай
+                    ${switchBtn(hasPark('play'), 'lyTgl', 'play', 'Тоглоомын талбай')}
+                  </div>
+                  <div class="flex jb ic t13">
+                    Спорт талбай ${switchBtn(hasPark('sport'), 'lyTgl', 'sport', 'Спорт талбай')}
+                  </div>
+                </div>
+                <div class="bt pt3 col g2">
+                  <span class="th">Бүхэлд нь шинээр үүсгэх</span>
+                  <p class="faint t12">Бүх байр, зам, зогсоолын байрлал шинээр зохиогдоно.</p>
+                  ${seg(
+                    [
+                      ['grid', 'Замын хоёр талд'],
+                      ['row', 'Нэг эгнээ'],
+                    ],
+                    sp.style,
+                    'lyStyle',
+                  )}
+                  <button class="btn" data-act="lySeed">Бүхэлд нь шинээр үүсгэх</button>
+                  <div class="flex g2">
+                    <button class="btn s grow" data-act="lyDl">${ic('file', 14)}JSON татах</button>
+                    <label class="btn s grow ly-file"
+                      >${ic('plus', 14)}JSON оруулах<input
+                        type="file"
+                        accept=".json,application/json"
+                        data-change="lyFile"
+                    /></label>
+                  </div>
+                </div>`
+            : ''}
           <div class="bt pt3 col g2">
             <button class="btn p" data-act="lySave" ${y.saved ? Nar.raw('disabled') : ''}>
-              ${ic('check', 16)}${y.saved ? 'Хадгалагдсан' : 'Хадгалж map-аа шинэчлэх'}
+              ${y.saved ? 'Хадгалагдсан' : 'Хадгалах'}
             </button>
             ${y.saved
               ? ''
               : html`<button class="btn" data-act="lyDiscard">Өөрчлөлтийг болих</button>`}
             ${edited && y.saved
-              ? html`<button class="btn" data-act="lyReset">
-                  ${ic('history', 16)}Анхны map руу буцаах
-                </button>`
+              ? html`<button class="btn" data-act="lyReset">Анхны зураг руу буцаах</button>`
               : ''}
-            <div class="flex g2">
-              <button class="btn s grow" data-act="lyDl">${ic('file', 14)}JSON татах</button>
-              <label class="btn s grow ly-file"
-                >${ic('plus', 14)}JSON оруулах<input
-                  type="file"
-                  accept=".json,application/json"
-                  data-change="lyFile"
-              /></label>
-            </div>
           </div>
         </aside>
       </div>
@@ -2383,7 +2423,7 @@ ${y.text}</textarea
       y.sel = null;
       y.saved = false;
       set({});
-      S.toast('Map үүслээ', sp.got.length ? sp.got.join(' · ') : 'Анхны тохиргоогоор', 'ok');
+      S.toast('Зураг үүслээ', sp.got.length ? sp.got.join(' · ') : 'Анхны тохиргоогоор', 'ok');
     },
     lySeed: () => lyRegen({ seed: (lySpec().seed || 1) + 1 }),
     lyTgl: (k) => lyEditMap((L) => Layout.setPark(L, k, !L.parks.some((p) => p.kind === k))),
@@ -2444,10 +2484,8 @@ ${y.text}</textarea
       Layout.save(own(lyState().L)).then((r) =>
         r.ok
           ? lyReload(
-              'Map шинэчлэгдлээ',
-              D.LAYOUT.n +
-                (Api.online() ? ' · серверт хадгалагдлаа' : '') +
-                ' · map, зогсоол, айлын мэдээлэл шинэчлэгдэж байна…',
+              'Зураг шинэчлэгдлээ',
+              D.LAYOUT.n + (Api.online() ? ' · серверт хадгалагдлаа' : '') + ' · шинэчилж байна…',
             )
           : S.toast('Хадгалж чадсангүй', r.msg, 'bad'),
       ),
@@ -2458,7 +2496,7 @@ ${y.text}</textarea
     lyReset: () =>
       Layout.reset(D.LAYOUT.id).then((r) =>
         r.ok
-          ? lyReload('Анхны map сэргээгдлээ', D.LAYOUT.n)
+          ? lyReload('Анхны зураг сэргээгдлээ', D.LAYOUT.n)
           : S.toast('Сэргээж чадсангүй', r.msg, 'bad'),
       ),
     lyDl: () => {
@@ -2529,7 +2567,7 @@ ${y.text}</textarea
           y.hist.push(JSON.stringify(y.L));
           Object.assign(y, { L, fut: [], sel: null, saved: false });
           set({});
-          S.toast('Map оруулагдлаа', L.n + ' · ' + L.buildings.length + ' байр', 'ok');
+          S.toast('Зураг оруулагдлаа', L.n + ' · ' + L.buildings.length + ' байр', 'ok');
         } catch (e) {
           S.toast('Файл буруу байна', e.message, 'bad');
         }
@@ -2547,7 +2585,13 @@ ${y.text}</textarea
     nav: () => {
       const s = st();
       return [
-        { h: '', label: 'Dashboard', icon: 'dashboard' },
+        { h: '', label: 'Хянах самбар', icon: 'dashboard' },
+        {
+          h: 'requests',
+          label: 'Хүсэлт',
+          icon: 'wrench',
+          badge: s.reqs.filter((q) => q.st === 0).length,
+        },
         {
           h: 'leak',
           label: 'Ус алдалт',
@@ -2555,67 +2599,67 @@ ${y.text}</textarea
           badge: s.leaks.filter((x) => x.st !== 'fixed').length,
         },
         {
-          h: 'map',
-          label: 'Хотхоны map',
-          icon: 'map',
-          badge: s.lights.filter((l) => l.st === 'off').length,
-        },
-        {
-          h: 'invoices',
+          h: 'payments',
           label: 'Санхүү',
           icon: 'wallet',
+          badge: S.fund().short ? '!' : 0,
           kids: [
+            { h: 'payments', label: 'Төлбөр ба өр' },
             { h: 'invoices', label: 'Нэхэмжлэл' },
-            { h: 'payments', label: 'Төлбөр · өр' },
-            { h: 'finance', label: 'Орлого · Зарлага' },
+            { h: 'finance', label: 'Орлого, зарлага' },
+            { h: 'report', label: 'Ил тод тайлан' },
           ],
         },
         {
-          h: 'report',
-          label: 'Ил тод тайлан',
-          icon: 'chart',
-          badge: S.fund().short ? '!' : 0,
+          h: 'map',
+          label: 'Хотхон',
+          icon: 'map',
+          kids: [
+            { h: 'map', label: 'Газрын зураг' },
+            { h: 'residents', label: 'Орон сууц' },
+            { h: 'parking', label: 'Зогсоол' },
+            { h: 'layout', label: 'Бүтэц засах' },
+          ],
         },
-        { h: 'residents', label: 'Орон сууц', icon: 'building' },
-        { h: 'parking', label: 'Зогсоол', icon: 'car' },
-        { h: 'layout', label: 'Хотхоны бүтэц', icon: 'pin' },
         {
-          h: 'requests',
-          label: 'Хүсэлт',
-          icon: 'wrench',
-          badge: s.reqs.filter((q) => q.st === 0).length,
+          h: 'staff',
+          label: 'Хүмүүс',
+          icon: 'users',
+          badge: pendingN(),
+          kids: [
+            { h: 'staff', label: 'Ажилтан' },
+            { h: 'accounts', label: 'Бүртгэл' },
+          ],
         },
-        { h: 'staff', label: 'Ажилтан', icon: 'users' },
-        { h: 'accounts', label: 'Бүртгэл', icon: 'user', badge: pendingN() },
       ];
     },
     routes: {
       '': {
-        title: 'Удирдлагын самбар',
+        title: 'Хянах самбар',
         topics: ['reqs', 'leaks', 'lights', 'slots', 'remind', 'pay'],
         view: dashboard,
       },
       leak: { title: 'Ус алдалтын хяналт', topics: ['leaks'], view: leak },
       map: {
-        title: 'Хотхоны 3D map',
+        title: 'Хотхоны зураг',
         topics: ['lights', 'leaks', 'pay', 'reqs', 'slots'],
         view: mapView,
         after: mapAfter,
       },
       invoices: { title: 'Автомат нэхэмжлэл', topics: ['invoice'], view: invoices },
       payments: { title: 'Төлбөр ба өр', topics: ['payments', 'remind', 'pay'], view: payments },
-      finance: { title: 'Орлого · Зарлага', view: finance },
+      finance: { title: 'Орлого, зарлага', view: finance },
       report: {
         title: 'Ил тод тайлан',
         topics: ['ledger', 'works', 'fund', 'pay', 'payments'],
         view: report,
       },
       residents: { title: 'Байр ба оршин суугч', topics: ['pay'], view: residents },
-      parking: { title: 'Зогсоол · 3D', topics: ['slots'], view: parking, after: parkAfter },
-      layout: { title: 'Хотхоны бүтэц · map builder', view: layoutView, after: lyAfter },
-      requests: { title: 'Хүсэлт ба SLA', topics: ['reqs', 'tick'], view: requests },
+      parking: { title: 'Зогсоол', topics: ['slots'], view: parking, after: parkAfter },
+      layout: { title: 'Хотхоны бүтэц', view: layoutView, after: lyAfter },
+      requests: { title: 'Хүсэлт', topics: ['reqs', 'tick'], view: requests },
       staff: { title: 'Ажилтан', topics: ['reqs'], view: staffView },
-      accounts: { title: 'Бүртгэл · хүсэлт', view: accountsView },
+      accounts: { title: 'Бүртгэл', view: accountsView },
     },
     actions: {
       ...lyActions,
@@ -2638,13 +2682,15 @@ ${y.text}</textarea
       fixLight: (id) => S.fixLight(id),
       breakLight: (id) => S.breakLight(id),
       task: (t) => S.toast('Даалгавар үүслээ', t),
-      leakB: (n) => set({ leakB: Number(n) }),
+      leakB: (n) => set({ leakB: n ? Number(n) : null }),
       demoLeak: () => {
-        const B = BUILDINGS[ui.leakB - 1];
-        S.newLeak(ui.leakB, Math.min(B.units, B.per * 8 + 6), 'Угаалгын өрөө');
+        const bn = ui.leakB || BN[0];
+        const B = BUILDINGS[bn - 1];
+        S.newLeak(bn, Math.min(B.units, B.per * 8 + 6), 'Угаалгын өрөө');
       },
       leakHist: () => Nar.modal.open(leakHistory, { cls: 'wide' }),
-      call: (u) => S.toast('Айл руу залгаж байна…', u + ' тоот', 'acc'),
+      call: (k) =>
+        S.toast('Айл руу залгаж байна…', String(k).replace('-', '-р байр, ') + ' тоот', 'acc'),
       night: () => set({ night: !ui.night }),
       mode: (m) => set({ mode: m }),
       selB: () => set({ selB: null }),
@@ -2653,12 +2699,17 @@ ${y.text}</textarea
       runInv: () => S.runInvoices(),
       payTab: (t) => set({ payTab: t }),
       resB: (n) => set({ b: Number(n), unit: null }),
+      resF: (f) => set({ resF: f }),
       unit: (n) => set({ unit: Number(n) }),
       pickUnit: (k) => {
         const [b, n] = k.split('-').map(Number);
         set({ b, unit: n, q: '' });
       },
       zone: (z) => set({ zone: z, selSlot: null }),
+      mcB: (n) => {
+        set({ b: Number(n), unit: null, q: '' });
+        Nar.router.go('residents');
+      },
       mcUnit: (k) => {
         const [b, n] = k.split('-').map(Number);
         set({ b, unit: n, q: '' });
@@ -2686,6 +2737,9 @@ ${y.text}</textarea
         S.takeRequest(id, n);
       },
       repM: (m) => set({ repM: m }),
+      expOpen: () => set({ expOpen: !ui.expOpen }),
+      wkOpen: () => set({ wkOpen: !ui.wkOpen }),
+      lyMore: () => set({ lyMore: !ui.lyMore }),
       payOb: (id) => S.payObligation(id),
       pubReport: () => S.publishReport(ui.repM),
       addExp: () => {
@@ -2696,6 +2750,7 @@ ${y.text}</textarea
         S.addExpense({ cat: e.cat, t: e.t.trim(), amt, vendor: e.v.trim() });
         Object.assign(e, { t: '', amt: '', v: '' });
         clearInputs('exp');
+        set({ expOpen: false });
       },
       addWork: () => {
         const w = ui.wk;
@@ -2703,6 +2758,7 @@ ${y.text}</textarea
         S.addWork({ cat: w.cat, t: w.t.trim(), where: w.where.trim() });
         Object.assign(w, { t: '', where: '' });
         clearInputs('wk');
+        set({ wkOpen: false });
       },
     },
     banner: fundBanner,

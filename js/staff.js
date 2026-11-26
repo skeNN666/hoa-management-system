@@ -61,8 +61,7 @@
                 >
               </div>
               <span class="num faint t12 b">#${next.id} · ${next.cat}</span
-              ><b class="t24 tight">${next.title}</b
-              ><span class="muted t14">${D.where(next)}</span>
+              ><b class="t24 tight">${next.title}</b><span class="muted t14">${D.where(next)}</span>
               ${kind
                 ? html`<sokh-worker-scene class="max-xl" kind="${kind}"></sokh-worker-scene>`
                 : ''}${kind ? workNote(kind) : ''}
@@ -158,8 +157,7 @@
               <div class="flex jb"><span class="num faint t12 b">#${q.id}</span>${prio(q.p)}</div>
               <b class="t14">${q.title}</b>
               <div class="flex jb ic t12 muted">
-                <span>${D.where(q)}</span
-                ><span class="chip c-acc">${REQ_STATUS[q.st]}</span>
+                <span>${D.where(q)}</span><span class="chip c-acc">${REQ_STATUS[q.st]}</span>
               </div>
             </button>`,
         )}
@@ -320,12 +318,7 @@
           icon: 'inbox',
           badge: s.reqs.filter((q) => q.st === 0).length,
         },
-        {
-          h: 'notifications',
-          label: 'Мэдэгдэл',
-          icon: 'bell',
-          badge: s.notifs.staff.filter((n) => n.unread).length,
-        },
+        // Мэдэгдэл: дээд мөрний хонхоор нээгдэнэ
       ];
     },
     routes: {

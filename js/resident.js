@@ -50,157 +50,85 @@
   };
 
   /* ------------------------------ Нүүр ------------------------------ */
+  // Нэг харахад: төлбөр → сан → хүсэлт → зогсоол. Ус алдвал хамгийн дээр гарна.
+  const LEAK_NAME = {
+    active: 'Ус алдаж байна',
+    closed: 'Хавхлага хаагдсан',
+    fixing: 'Засварлаж байна',
+  };
   function home() {
     const s = st();
     const mine = s.reqs.filter((q) => q.b === ME.b && q.u === ME.n);
     const cur =
       mine.find((q) => q.st < 4) || mine.find((q) => q.st === 4 && Date.now() - q.stAt < 45000);
-    const kind = cur ? W.kindOf(cur.cat, cur.st) : null;
-    const pslots = s.slots.filter((x) => x.zone === 'p');
-    const free = pslots.filter((x) => x.st === 0).length;
-    // жижиг зогсоол нь хотхоны map дээрх зогсоолтой ижил баганатай
-    const lotCols = (D.LAYOUT.lots[0] || { cols: 12 }).cols;
+    const free = s.slots.filter((x) => x.zone === 'p' && x.st === 0).length;
     const myLeak = s.leaks.find((x) => x.b === ME.b && x.u === ME.n && x.st !== 'fixed');
-    const life = Math.round((1 - (s.paid ? 0 : s.wilt)) * 100);
     const park = s.park;
     const rentSlot = S.slotOf(ME.b, ME.n); // СӨХ-өөс айлд хуваарилсан түрээсийн зогсоол
     const curMsg = cur
       ? [
-          `Хүсэлт СӨХ-д илгээгдлээ, хүлээн авахыг хүлээж байна`,
-          `${cur.by} хүлээн авч, танай байр руу явж байна`,
+          'СӨХ хүлээн авахыг хүлээж байна',
+          `${cur.by} хүлээн авч, танай руу явж байна`,
           `${cur.by} засвар хийж байна`,
           'Материал хүлээж байна',
-          `${cur.by} шийдвэрлэв · зурагтай`,
+          `${cur.by} засаж дууслаа`,
         ][cur.st]
       : '';
-    return html`<div class="cols c1 xl-side" style="--sw:380px">
+    const parkText =
+      park.stage === 'parked'
+        ? park.slot + '-д зогссон'
+        : park.stage === 'reserved'
+          ? park.slot + ' танд хадгалагдаж байна'
+          : free
+            ? free + ' сул зогсоол байна'
+            : 'Сул зогсоол алга';
+    return html`<div class="cols c1 xl-side" style="--sw:360px">
       <div class="col g4">
-        <section class="card pad-l col g3">
-          <div class="flex ie g3">
-            <div class="grow col g2 self-center">
-              <span class="muted t13 b">Таны төлөх дүн · ${bill().label}</span>
-              <span class="${'chip self-start ' + (s.paid ? 'c-ok' : 'c-bad')}"
-                ><span class="${cx('dot', s.paid ? 'ok' : 'bad pulse2')}"></span>${s.paid
-                  ? 'Төлөгдсөн'
-                  : 'Төлөгдөөгүй'}</span
+        ${myLeak
+          ? html`<section
+              class="${cx('card p4 flex wrap ic g3', myLeak.st === 'active' && 'hot')}"
+              role="alert"
+            >
+              <span class="${'chip icon m ' + (myLeak.st === 'active' ? 'c-bad' : 'c-warn')}"
+                >${ic('droplet', 20)}</span
               >
-              <b class="${cx('num t40 tight', s.paid && 'okc')}">${amt()}</b
-              ><span class="muted t13"
-                >${s.paid
-                  ? 'Баярлалаа! eBarimt имэйлээр очсон.'
-                  : dueLine()}</span
-              >
-            </div>
-            <sokh-flower wilt="${s.wilt}" ${Nar.flag('paid', s.paid)} size="130"></sokh-flower>
-          </div>
-          <div class="flex ic g3">
-            <span class="t12 b muted nowrap">Цэцгийн амь</span>
-            <div class="bar grow">
-              <i
-                class="${life > 60 ? 'okbg' : life > 30 ? 'warnbg' : 'badbg'}"
-                style="${'width:' + life + '%'}"
-              ></i>
-            </div>
-            <b class="num t12 right" style="width:36px">${life}%</b>
-          </div>
-          ${s.paid
-            ? ''
-            : html`<p class="t13 semi muted">
-                  Төлбөрөө төлөөгүй хугацаанд цэцэг тань аажмаар хатна
-                </p>
-                <button class="btn p lg shine" data-act="pay">
+              <div class="grow col">
+                <span class="t15">${LEAK_NAME[myLeak.st]} · ${myLeak.room}</span>
+                <span class="muted t13"
+                  >${myLeak.st === 'active'
+                    ? 'Хавхлага автоматаар хаагдана. СӨХ, сантехникчид мэдэгдсэн.'
+                    : 'Сантехникч удахгүй засна. Танаас юу ч шаардлагагүй.'}</span
+                >
+              </div>
+            </section>`
+          : ''}
+        <section class="card pad-l flex ic g4">
+          <div class="grow col g2">
+            <span class="muted t13">${bill().label}ын төлбөр</span>
+            <span class="${cx('num t40 tight', s.paid && 'okc')}">${amt()}</span>
+            <span class="muted t13">${s.paid ? 'Төлөгдсөн. Баярлалаа!' : dueLine()}</span>
+            ${s.paid
+              ? ''
+              : html`<button class="btn p lg self-start mt1" data-act="pay">
                   Төлөх ${ic('arrow-right', 16)}
                 </button>`}
+          </div>
+          <sokh-flower wilt="${s.wilt}" ${Nar.flag('paid', s.paid)} size="120"></sokh-flower>
         </section>
         ${fundCard(s)}
-        <div class="cols c1 md-c2 st">
-          <a href="#/parking" class="card p4 col g3 jb"
-            ><div class="flex jb">
-              <span class="th">Зогсоол · шууд</span><span class="link">3D зураг →</span>
-            </div>
-            <div class="flex ic g3">
-              <span class="${cx('free-box', free ? 'ok' : 'bad')}"
-                ><b class="num t24">${free}</b><span class="t11 b">сул</span></span
-              >
-              <div class="mini-lot grow" style="${'--cols:' + lotCols}">
-                ${pslots.map(
-                  (x, i) =>
-                    html`<i
-                      class="${(Math.floor(i / lotCols) % 2 ? 'dn ' : '') +
-                      (x.mine ? 'accbg' : x.st === 0 ? 'okbg' : x.st === 2 ? 'warnbg' : 'occ')}"
-                    ></i>`,
-                )}
-              </div>
-            </div>
-            <b class="t14"
-              >${park.stage === 'parked'
-                ? park.slot + '-д зогссон'
-                : park.stage === 'reserved'
-                  ? park.slot + ' танд хадгалагдаж байна'
-                  : free
-                    ? free + ' сул зогсоол байна'
-                    : 'Сул зогсоол алга'}</b
-            >${rentSlot
-              ? html`<span class="chip rent-chip self-start"
-                  >Таны түрээсийн зогсоол · <b class="num">${rentSlot.id}</b> ·
-                  ${D.money(rentSlot.fee || 0)}/сар</span
-                >`
-              : ''}</a
-          >
-          <section class="${cx('card p4 col g3 jb', myLeak && myLeak.st === 'active' && 'hot')}">
-            <div class="flex jb ic">
-              <span class="flex ic g2 b t14"
-                ><span class="chip icon s c-acc">${ic('droplet', 15)}</span>Ус мэдрэгч чип</span
-              >
-              <span
-                class="${'chip ' +
-                (myLeak ? (myLeak.st === 'active' ? 'c-bad' : 'c-warn') : 'c-ok')}"
-                >${myLeak
-                  ? myLeak.st === 'active'
-                    ? 'Ус алдаж байна'
-                    : myLeak.st === 'closed'
-                      ? 'Хавхлага хаалттай'
-                      : 'Засварлаж байна'
-                  : 'Хэвийн'}</span
-              >
-            </div>
-            <div class="cols gs c3">
-              ${ROOMS.map((r) => {
-                const wet = myLeak && myLeak.room === r;
-                const a = wet && myLeak.st === 'active';
-                return html`<div class="${cx('room', wet && (a ? 'wet-a' : 'wet'))}">
-                  ${r}${wet ? html`<span class="room-water pulse2"></span>` : ''}<i
-                    class="${cx('room-dot', wet ? (a ? 'badbg ping-dot' : 'warnbg') : 'okbg')}"
-                  ></i>
-                </div>`;
-              })}
-            </div>
-            <div class="flex jb ic g2">
-              <span class="muted t12">Ус мэдэрмэгц 1 секундэд мэдэгдэж, хавхлагыг хаана</span
-              ><button class="txt-btn" data-act="demoLeak">Демо</button>
-            </div>
-          </section>
-        </div>
       </div>
       <aside class="col g4">
         ${cur
           ? html`<section class="card p4 col g3">
               <div class="flex jb ic">
-                <span class="th">Миний хүсэлт · шууд</span
+                <span class="th">Миний хүсэлт</span
                 ><span
                   class="${'chip ' + (cur.st === 4 ? 'c-ok' : cur.st === 2 ? 'c-warn' : 'c-acc')}"
                   >${REQ_STATUS[cur.st]}</span
                 >
               </div>
-              <b>#${cur.id} ${cur.title}</b>
-              ${kind
-                ? html`<sokh-worker-scene kind="${kind}"></sokh-worker-scene>`
-                : html`<div class="wscene ph">
-                    ${cur.st === 4
-                      ? html`<b class="okc t18">✓ Шийдэгдлээ</b>`
-                      : html`<span class="bob accc">${ic('wrench', 26)}</span>`}
-                  </div>`}
-              <span class="t13 b">${curMsg}</span>
+              <span class="t15">${cur.title}</span>
+              <span class="muted t13">${curMsg}</span>
               <div class="track">
                 ${[0, 1, 2, 4].map(
                   (k, i) =>
@@ -209,44 +137,46 @@
                         : ''}`,
                 )}
               </div>
-              <div class="flex jb t10 b muted">
+              <div class="flex jb t11 muted">
                 <span>Илгээсэн</span><span>Хүлээн авсан</span><span>Хийгдэж байна</span
-                ><span>Шийдэгдсэн</span>
+                ><span>Дууссан</span>
               </div>
             </section>`
-          : html`<section class="card p4 col g1">
-              <div class="flex jb ic mb1">
-                <span class="th">Мэдэгдэл</span><a href="#/notifications" class="link">Бүгд →</a>
-              </div>
-              <div class="list">
-                ${s.notifs.resident
-                  .slice(0, 4)
-                  .map(
-                    (n) =>
-                      html`<div class="py2" data-key="${'n' + n.id}">
-                        <b class="t13 block">${n.t}</b><span class="muted t12">${n.s}</span>
-                      </div>`,
-                  )}
-              </div>
-            </section>`}
+          : ''}
         <button class="btn p" data-act="req">${ic('plus', 17)}Хүсэлт гаргах</button>
-        <div class="card p3 cols gs c4 quick">
-          ${[
-            ['Төлөх', 'card', 'pay'],
-            ['Хүсэлт', 'plus', 'req'],
-            ['Зогсоол', 'car', 'go:parking'],
-            ['Нэхэмжлэл', 'file', 'go:pay'],
-          ].map(
-            ([l, i, a]) =>
-              html`<button
-                class="col ic g1 p2"
-                data-act="${a.startsWith('go:') ? 'go' : a}"
-                data-arg="${a.slice(3)}"
-              >
-                <span class="q-ic">${ic(i, 21)}</span><span class="t11 b">${l}</span>
-              </button>`,
-          )}
-        </div>
+        <a href="#/parking" class="card p4 flex ic g3">
+          <span class="${cx('free-box', free ? 'ok' : 'bad')}"
+            ><span class="num t24">${free}</span><span class="t11">сул</span></span
+          >
+          <div class="grow col">
+            <span class="t14">${parkText}</span>
+            <span class="muted t12"
+              >${rentSlot ? 'Таны түрээсийн зогсоол: ' + rentSlot.id : 'Гадна зогсоол'}</span
+            >
+          </div>
+          ${ic('arrow-right', 16)}
+        </a>
+        <section class="card p4 col g1">
+          <div class="flex jb ic mb1">
+            <span class="th">Мэдэгдэл</span><a href="#/notifications" class="link">Бүгд →</a>
+          </div>
+          <div class="list">
+            ${s.notifs.resident
+              .slice(0, 3)
+              .map(
+                (n) =>
+                  html`<div class="py2" data-key="${'n' + n.id}">
+                    <span class="t13 block">${n.t}</span><span class="muted t12">${n.s}</span>
+                  </div>`,
+              )}
+          </div>
+        </section>
+        ${myLeak
+          ? ''
+          : html`<div class="flex ic jb g2 t12 muted">
+              <span class="flex ic g2">${ic('droplet', 14)}Ус мэдрэгч хэвийн</span
+              ><button class="txt-btn" data-act="demoLeak">Туршилт</button>
+            </div>`}
       </aside>
     </div>`;
   }
@@ -262,7 +192,7 @@
         ><b class="${cx('num t40', s.paid && 'okc')}">${amt()}</b>
         ${s.paid
           ? html`<span class="chip lg c-ok">${ic('ok', 15)}Төлөгдсөн · баярлалаа!</span>`
-          : html`<button class="btn p lg w100 shine" data-act="pay">Одоо төлөх</button>`}
+          : html`<button class="btn p lg w100" data-act="pay">Одоо төлөх</button>`}
         <div class="w100 col g2 t13 bt pt3" style="text-align:left">
           ${b.items.map(
             ([l, v]) =>
@@ -275,7 +205,7 @@
           <h2 class="h2">Таны ${amt()} юунд зарцуулагдах вэ</h2>
           <a href="#/report" class="link t12">Тайлан →</a>
         </div>
-        <p class="muted t12">Энэ сарын нийтлэгдсэн зарлагын бүтцээр тооцов (ойролцоогоор).</p>
+        <p class="muted t12">Энэ сарын зарлагаар ойролцоогоор тооцов.</p>
         <sokh-bill-share
           bill="${ME.bill}"
           data="${Nar.json(s.ledger.filter((x) => x.month === D.CUR_MONTH))}"
@@ -303,22 +233,13 @@
   function fundCard(s) {
     const f = S.fund();
     const pct = Math.round(f.cover * 100);
-    return html`<section
-      class="${cx('card p4 flex ic g4 fund-home', !s.paid && f.short && 'nudge')}"
-    >
-      <sokh-fund-jar cover="${f.cover}" ${Nar.flag('paid', s.paid)} size="96"></sokh-fund-jar>
+    return html`<a href="#/report" class="card p4 flex ic g4">
+      <sokh-fund-jar cover="${f.cover}" ${Nar.flag('paid', s.paid)} size="72"></sokh-fund-jar>
       <div class="grow col g2">
         <span class="th">Хотхоны сан · ${Report.mLabel(D.CUR_MONTH)}</span>
-        <b class="t18"
-          >${f.short ? 'Сан ' + Report.M(f.short) + ' дутуу байна' : 'Сан хүрэлцээтэй байна'}</b
+        <span class="t15"
+          >${f.short ? 'Сан ' + Report.M(f.short) + ' дутуу байна' : 'Сан хүрэлцээтэй байна'}</span
         >
-        <p class="muted t13">
-          ${s.paid
-            ? 'Таны ' + amt() + ' сан руу орсон. Хотхоноо хамтдаа авч явж байгаад баярлалаа!'
-            : 'Таны ' +
-              amt() +
-              ' лифтний засвар, өвлийн дулааны бэлтгэлд шууд зарцуулагдана. Зарлага бүр тайланд нийтлэгддэг.'}
-        </p>
         <div class="flex ic g2">
           <div class="bar grow">
             <i
@@ -326,18 +247,11 @@
               style="${'width:' + pct + '%'}"
             ></i>
           </div>
-          <b class="num t12">${pct}%</b>
+          <span class="num t12">${pct}%</span>
         </div>
-        <div class="flex wrap g2">
-          ${s.paid
-            ? ''
-            : html`<button class="btn s p shine" data-act="pay">
-                ${ic('coins', 15)}Хувь нэмрээ оруулах
-              </button>`}
-          <a href="#/report" class="btn s">${ic('chart', 15)}Юунд зарцуулсныг харах</a>
-        </div>
+        <span class="link">Мөнгө юунд зарцуулагдсаныг харах →</span>
       </div>
-    </section>`;
+    </a>`;
   }
 
   function reportPage() {
@@ -346,49 +260,34 @@
     const m = ui.repM;
     const L = s.ledger.filter((x) => x.month === m);
     const Wk = s.works.filter((x) => x.month === m);
-    const pub = s.reportPub[m];
     return html`<div class="col g4">
       <section class="${cx('card pad flex wrap ic g4', !s.paid && f.short && 'nudge')}">
         <sokh-fund-jar cover="${f.cover}" ${Nar.flag('paid', s.paid)} size="84"></sokh-fund-jar>
         <div class="grow col g2" style="min-width:220px">
           <h2 class="h2">СӨХ-ийн мөнгө юунд зарцуулагдаж байна вэ</h2>
-          <p class="muted t13">
-            СӨХ орлого, зарлага, хийсэн ажил бүрээ энд нийтэлдэг. Ажилтан ажлаа дуусгамагц танд
-            мэдэгдэл очиж, энд нэмэгдэнэ.
-          </p>
           ${s.paid
             ? html`<span class="chip c-ok self-start"
                 >${ic('ok', 13)}Та энэ сарын төлбөрөө төлсөн</span
               >`
-            : html`<button class="btn p self-start shine" data-act="pay">
+            : html`<button class="btn p self-start" data-act="pay">
                 ${ic('coins', 16)}${amt()} төлж сан руу нэмэх
               </button>`}
         </div>
       </section>
       <sokh-fund-stats data="${Nar.json(f)}"></sokh-fund-stats>
-      <div class="flex wrap g2 jb ic">
+      <section class="card pad flex wrap ic jb g4">
+        <div class="flex wrap g5">
+          <div class="col g1">
+            <span class="th">Зарлага</span>
+            <span class="num t24">${D.money(Report.sum(L))}</span>
+          </div>
+          <div class="col g1">
+            <span class="th">Хийсэн ажил</span>
+            <span class="num t24">${Wk.length}</span>
+          </div>
+        </div>
         ${seg(D.MONTHS, m, 'repM')}
-        ${pub
-          ? html`<span class="chip c-ok">${ic('ok', 13)}Тайлан нийтлэгдсэн · ${pub}</span>`
-          : html`<span class="chip c-acc">Сар дуусаагүй · шууд шинэчлэгдэж байна</span>`}
-      </div>
-      <div class="cols c1 xl-split2">
-        <section class="card pad col g3">
-          <div class="flex jb ic">
-            <h2 class="h2">Зарлага</h2>
-            <b class="num badc">−${D.money(Report.sum(L))}</b>
-          </div>
-          <sokh-cat-bars data="${Nar.json(L)}"></sokh-cat-bars>
-          <sokh-ledger data="${Nar.json(L)}"></sokh-ledger>
-        </section>
-        <section class="card pad col g3">
-          <div class="flex jb ic">
-            <h2 class="h2">Хийсэн ажил</h2>
-            <span class="chip c-acc num">${Wk.length} ажил</span>
-          </div>
-          <sokh-work-timeline data="${Nar.json(Wk)}"></sokh-work-timeline>
-        </section>
-      </div>
+      </section>
       <section class="card pad col g3">
         <div class="flex wrap jb ic g2">
           <h2 class="h2">Төлбөрийн гүйцэтгэл · байраар</h2>
@@ -399,79 +298,139 @@
     </div>`;
   }
 
+  /* ------------------------------ Зогсоол ------------------------------ */
+  // Зогсоолыг дээрээс харсан бодит байдлаар нь: асфальт, цагаан зураас, машин, мэдрэгчийн гэрэл.
+  function parkStatus(s, p, free) {
+    const rs = S.slotOf(ME.b, ME.n);
+    const mm = Math.floor(p.hold / 60),
+      ss = String(p.hold % 60).padStart(2, '0');
+    const btn = (label, act, arg, primary) =>
+      html`<button class="${cx('btn s', primary && 'p')}" data-act="${act}" data-arg="${arg || ''}">
+        ${label}
+      </button>`;
+    if (p.stage === 'waiting')
+      return {
+        t: 'Сул зогсоол хүлээж байна',
+        d: 'Та дараалалд ' + p.pos + '-рт байна. Гармагц танд мэдэгдэнэ.',
+        a: btn('Дараалалаас гарах', 'parkCancel'),
+      };
+    if (p.stage === 'found')
+      return {
+        t: p.slot + ' сул боллоо',
+        d: 'Та дараалалд эхэнд байсан тул танд санал болгож байна.',
+        a: html`${btn('Татгалзах', 'parkCancel')}${btn('Захиалах', 'reserve', p.slot, 1)}`,
+      };
+    if (p.stage === 'reserved')
+      return {
+        t: p.slot + ' танд хадгалагдаж байна',
+        d: mm + ':' + ss + ' үлдлээ · очиж зогсоход мэдрэгч өөрөө бүртгэнэ.',
+        a: html`<button class="txt-btn" data-act="parkArrive">Туршилт: машин ирлээ</button>${btn(
+            'Цуцлах',
+            'parkCancel',
+          )}`,
+      };
+    if (p.stage === 'parked')
+      return {
+        t: p.slot + '-д зогссон',
+        d: (ME.plate || 'Таны машин') + ' · мэдрэгч автоматаар бүртгэсэн',
+        a: html`<button class="txt-btn" data-act="parkLeave">Туршилт: машин гарлаа</button>`,
+      };
+    if (rs && rs.st === 0)
+      return {
+        t: 'Таны түрээсийн ' + rs.id + ' сул байна',
+        d: 'Шууд очиж зогсоно уу. Мэдрэгч машиныг өөрөө бүртгэнэ.',
+        a: btn('Одоо ашиглах', 'reserve', rs.id, 1),
+      };
+    return free
+      ? {
+          t: free + ' сул зогсоол байна',
+          d: 'Ногоон гэрэлтэй зогсоол дээр дарвал 10 минут танд хадгална.',
+          a: '',
+        }
+      : {
+          t: 'Сул зогсоол алга',
+          d: 'Хэн нэгэн гармагц танд түрүүлж мэдэгдэнэ.',
+          a: btn('Гарвал мэдэгдэх', 'parkNotify', '', 1),
+        };
+  }
+
+  const PS_NAME = {
+    free: 'сул',
+    occ: 'машинтай',
+    res: 'захиалгатай',
+    mine: 'таных',
+    own: 'өөр айлын түрээсийн',
+  };
   function parkPage() {
     const s = st();
     const p = s.park;
-    const free = s.slots.filter((x) => x.zone === 'p' && x.st === 0).length;
-    const mm = Math.floor(p.hold / 60),
-      ss = String(p.hold % 60).padStart(2, '0');
-    let side = '';
-    const rs = S.slotOf(ME.b, ME.n);
-    if (p.stage === 'idle' && rs && rs.st === 0)
-      side = html`<span class="chip icon xl rent-chip t18 b9">${rs.id}</span
-        ><b class="t18">Таны түрээсийн зогсоол сул байна</b>
-        <p class="muted t13">
-          ${rs.id} нь танд сар бүр ${D.money(rs.fee || 0)}-өөр хуваарилагдсан. Шууд очиж зогсоно уу
-          — мэдрэгч машиныг өөрөө бүртгэнэ.
-        </p>
-        <button class="btn p" data-act="reserve" data-arg="${rs.id}">Одоо ашиглах</button>`;
-    else if (p.stage === 'idle')
-      side = free
-        ? html`<span class="chip icon xl c-ok t20 b9">P</span
-            ><b class="t18">${free} сул зогсоол байна</b>
-            <p class="muted t13">3D зураг дээрх ногоон зогсоол дээр дарж захиална.</p>`
-        : html`<b class="t18">Сул зогсоол алга</b>
-            <p class="muted t13">Хэн нэгэн гармагц танд түрүүлж мэдэгдэнэ.</p>
-            <button class="btn p w100" data-act="parkNotify">
-              ${ic('bell', 17)}Зогсоол гарвал мэдэгдэх
-            </button>`;
-    if (p.stage === 'waiting')
-      side = html`<span class="big-ic accbg pulse2">${ic('bell', 26)}</span
-        ><b class="t18">Сул зогсоол хүлээж байна…</b
-        ><span class="chip c-acc">Дараалалд ${p.pos}-рт</span
-        ><button class="btn s" data-act="parkCancel">Дараалалаас гарах</button>`;
-    if (p.stage === 'found')
-      side = html`<b class="t18">${p.slot} сул боллоо!</b>
-        <p class="muted t13">Таныг дараалалд 1-рт байсан тул эхэлж санал болгож байна.</p>
-        <div class="flex g2 w100">
-          <button class="btn grow" data-act="parkCancel">Татгалзах</button
-          ><button class="btn p grow" style="flex:2" data-act="reserve" data-arg="${p.slot}">
-            Захиалах
-          </button>
-        </div>`;
-    if (p.stage === 'reserved')
-      side = html`<span class="big-ic sq resbg t18 b9">${p.slot}</span
-        ><b class="t18">Таны нэр дээр захиалагдсан</b
-        ><span class="chip c-acc num">${ic('timer', 14)}${mm}:${ss} хадгална</span>
-        <p class="muted t13">Мэдрэгч машин ирэхийг өөрөө бүртгэнэ — та юу ч дарах шаардлагагүй.</p>
-        <button class="txt-btn" data-act="parkArrive">Демо: машиныг зогсоолд оруулах</button
-        ><button class="btn s" data-act="parkCancel">Захиалга цуцлах</button>`;
-    if (p.stage === 'parked')
-      side = html`<span class="big-ic okbg">${ic('ok', 32)}</span
-        ><b class="t18">${p.slot}-д зогссон</b>
-        <p class="muted t13">${ME.plate} · мэдрэгчээр автоматаар бүртгэгдсэн</p>
-        <button class="txt-btn" data-act="parkLeave">Демо: машин гарах</button>`;
-    return html`<div class="col g4">
-      <section class="card p5 col g3 ic center">${side}</section>
-      <section class="card p0 ovh park-box">
-        <sokh-scene3d key="lot3d"></sokh-scene3d>
-        <div class="map-title">
-          <b class="t18 b9">Гадна зогсоол · ${Layout.slots(D.LAYOUT)} байр</b>
-          <p class="t12 b" style="color:#7A7365">Ногоон P — сул. Дарж 10 минут захиална.</p>
+    const all = s.slots.filter((x) => x.zone === 'p');
+    const lot = D.LAYOUT.lots[0] || { cols: 12 };
+    const cols = Math.max(1, lot.cols || 12);
+    const rows = Math.ceil(all.length / cols);
+    const rent = S.slotOf(ME.b, ME.n);
+    const canPick = p.stage === 'idle';
+    const tone = (sl) =>
+      sl.mine || p.slot === sl.id || (rent && rent.id === sl.id)
+        ? 'mine'
+        : sl.st === 3
+          ? 'res'
+          : sl.st === 1 || sl.st === 2
+            ? 'occ'
+            : sl.own
+              ? 'own'
+              : 'free';
+    const free = all.filter((sl) => tone(sl) === 'free').length;
+    const stat = parkStatus(s, p, free);
+
+    const bay = (sl, back) => {
+      const t = tone(sl);
+      const car = t === 'occ' || (t === 'mine' && sl.st === 1);
+      const pick = canPick && sl.st === 0 && (t === 'free' || t === 'mine');
+      return html`<button
+        class="${cx('bay', t, back, car && 'car')}"
+        data-act="reserve"
+        data-arg="${sl.id}"
+        aria-label="${sl.id + ', ' + PS_NAME[t]}"
+        title="${sl.id + ' · ' + PS_NAME[t]}"
+        ${pick ? '' : Nar.raw('disabled')}
+      >
+        <span class="bay-n">${sl.id}</span>
+      </button>`;
+    };
+    const out = [];
+    for (let r = 0; r < rows; r++) {
+      const back = r % 2 === 0 ? 'top' : 'bot'; // зогсоолын арын зураас аль талд
+      out.push(
+        html`<div class="bays" style="${'--cols:' + cols}">
+          ${all.slice(r * cols, (r + 1) * cols).map((sl) => bay(sl, back))}
+        </div>`,
+      );
+      if (r + 1 < rows)
+        out.push(
+          r % 2 === 0
+            ? html`<div class="lane">${r === 0 ? html`<span>Орц →</span>` : ''}</div>`
+            : html`<div class="verge"></div>`,
+        );
+    }
+
+    return html`<section class="card p5 col g4">
+      <div class="flex wrap jb ic g3">
+        <div class="col g1">
+          <h2 class="t20">${stat.t}</h2>
+          <p class="muted t13">${stat.d}</p>
         </div>
-      </section>
-    </div>`;
-  }
-  function parkAfter(view) {
-    const lot = view.querySelector('sokh-scene3d').use((host) =>
-      Scenes.parking(host, {
-        zone: 'p',
-        onPick: (sl) => {
-          if (sl.st === 0 && st().park.stage === 'idle') S.reserveSlot(sl.id);
-        },
-      }),
-    );
-    lot.update({ slots: st().slots, selected: st().park.slot });
+        <div class="flex wrap ic g2">${stat.a}</div>
+      </div>
+      <div class="ovx">
+        <div class="asphalt" style="${'--cols:' + cols}">${out}</div>
+      </div>
+      <div class="lot-key">
+        <span><i class="k-free"></i>Сул — дарж захиална</span>
+        <span><i class="k-car"></i>Машинтай</span>
+        <span><i class="k-mine"></i>Таных</span>
+      </div>
+    </section>`;
   }
 
   function profile() {
@@ -504,7 +463,7 @@
         ${S.remote
           ? ''
           : html`<button class="txt-btn self-start" data-act="reset">
-              Демо өгөгдлийг анхны байдалд оруулах
+              Туршилтын өгөгдлийг анхны байдалд оруулах
             </button>`}
       </section>
       <section class="card p5 col g1">
@@ -599,15 +558,16 @@
         )}
       </div>
       <label class="field"
-        >Гарчиг<input
+        >Юу болсон бэ?<input
           class="inp"
           data-in="reqTitle"
           value="${req.title}"
-          placeholder="Жишээ: Лифт ажиллахгүй байна"
+          placeholder="${reqTitleOf(req.cat)}"
       /></label>
       <label class="field"
-        >Дэлгэрэнгүй<textarea class="inp" data-in="reqDesc">${req.desc}</textarea>
+        >Дэлгэрэнгүй (заавал биш)<textarea class="inp" data-in="reqDesc">${req.desc}</textarea>
       </label>
+      <span class="muted t12">Хэр яаралтай вэ?</span>
       ${seg(
         [
           ['LOW', 'Бага'],
@@ -620,10 +580,10 @@
       <button class="${cx('btn', req.photo && 'c-ok')}" data-act="reqPhoto">
         ${ic('camera', 16)}${req.photo ? 'Зураг хавсаргасан ✓' : 'Зураг хавсаргах'}
       </button>
-      <button class="btn p lg" data-act="reqSend" ${req.title.trim() ? '' : Nar.raw('disabled')}>
-        Илгээх
-      </button>`;
+      <button class="btn p lg" data-act="reqSend">Илгээх</button>`;
   }
+  /** Гарчиг бичээгүй бол ангиллаас нь гарчиг гаргана */
+  const reqTitleOf = (cat) => (CATS.find((c) => c[0] === cat) || [cat, cat + ' асуудал'])[1];
   function openReq(cat = 'Лифт', title = '') {
     Object.assign(req, { cat, title, p: 'MED', desc: '', photo: false });
     Nar.modal.open(reqSheet);
@@ -642,12 +602,14 @@
     return {
       hello: {
         msg: paid
-          ? 'Сайн байна уу, ' + ME.name + '! Энэ сарын төлбөр тань төлөгдсөн байна. Өөр юугаар туслах вэ?'
+          ? 'Сайн байна уу, ' +
+            ME.name +
+            '! Энэ сарын төлбөр тань төлөгдсөн байна. Өөр юугаар туслах вэ?'
           : 'Сайн байна уу, ' +
             ME.name +
-            '! Би Сараа — таны СӨХ хөтөч. Танд ' +
+            '! Би Сараа, таны СӨХ хөтөч. Танд ' +
             amt() +
-            ' төлбөр байна. Одоо төлөх үү, эсвэл ямар нэг асуудал байна уу?',
+            ' төлбөр байна. Юугаар туслах вэ?',
         opts: (paid ? [] : [['Төлбөр төлөх', 'g:pay', 1]]).concat([
           ['Асуудал мэдэгдэх', 'g:issue'],
           ['Зогсоол хайх', 'g:park'],
@@ -655,7 +617,7 @@
         ]),
       },
       pay: {
-        msg: 'Энэ бол таны төлбөрийн хэсэг. ' + amt() + '-ийг QPay, SocialPay эсвэл банкны аппаар нэг товшилтоор төлнө. Төлмөгц цэцэг тань дахин цэцэглэнэ.',
+        msg: amt() + '-ийг QPay, SocialPay эсвэл банкны аппаар төлнө.',
         opts: [
           ['Төлөх →', 'g:payNow', 1],
           ['Буцах', 'g:hello', 0, 1],
@@ -674,7 +636,7 @@
         opts: [['Ойлголоо', 'g:done', 1]],
       },
       park: {
-        msg: 'Ногоон "P" тэмдэгтэй зогсоол сул байна. Дээр нь дарвал 10 минут танд хадгална. Хулганаар чирж 3D зургийг эргүүлж болно.',
+        msg: 'Ногоон зогсоол сул байна. Дээр нь дарвал 10 минут танд хадгална.',
         opts: [
           ['Ойлголоо', 'g:mini', 1],
           ['Буцах', 'g:back', 0, 1],
@@ -751,7 +713,13 @@
     }
     go(k);
   }
-  setTimeout(() => set({ mini: false }), 900);
+  // хөтөч зөвхөн анх орох үед өөрөө нээгдэнэ, дараа нь баруун доод буланд жижгээр хүлээнэ
+  try {
+    if (!localStorage.getItem('sokh-guide-seen')) {
+      localStorage.setItem('sokh-guide-seen', '1');
+      setTimeout(() => set({ mini: false }), 900);
+    }
+  } catch (e) {}
 
   Shell.boot({
     role: 'resident',
@@ -772,13 +740,7 @@
         { h: 'pay', label: 'Төлбөр', icon: 'card', badge: s.paid ? 0 : 1 },
         { h: 'report', label: 'Тайлан', icon: 'chart' },
         { h: 'parking', label: 'Зогсоол', icon: 'car' },
-        {
-          h: 'notifications',
-          label: 'Мэдэгдэл',
-          icon: 'bell',
-          badge: s.notifs.resident.filter((n) => n.unread).length,
-          bn: false, // гар утсанд дээд мөрний хонхоор нээнэ
-        },
+        // Мэдэгдэл: дээд мөрний хонх болон нүүрний «Мэдэгдэл · Бүгд →»-ээр нээгдэнэ
         { h: 'profile', label: 'Профайл', icon: 'user' },
       ];
     },
@@ -794,7 +756,7 @@
         topics: ['ledger', 'works', 'fund', 'pay', 'payments'],
         view: reportPage,
       },
-      parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage, after: parkAfter },
+      parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage },
       profile: { title: 'Профайл', topics: ['reqs', 'theme'], view: profile },
     },
     extra: guide,
@@ -812,7 +774,7 @@
       parkLeave: () => S.parkLeave(),
       reset: () => {
         S.reset();
-        S.toast('Демо өгөгдөл шинэчлэгдлээ', 'Анхны байдалд орлоо', 'acc');
+        S.toast('Туршилтын өгөгдөл шинэчлэгдлээ', 'Анхны байдалд орлоо', 'acc');
       },
       payCh: (i) => {
         pay.ch = Number(i);
@@ -853,17 +815,17 @@
         });
       },
       reqSend: () => {
-        if (!req.title.trim()) return;
+        const title = req.title.trim() || reqTitleOf(req.cat);
         Promise.resolve(
           S.newRequest({
-            title: req.title,
+            title,
             cat: req.cat,
             p: req.p,
-            desc: req.desc || req.title,
+            desc: req.desc || title,
           }),
         ).then((id) => {
           if (!id) return;
-          S.toast('Хүсэлт илгээгдлээ', id + ' · ангиллын бүх ажилтанд очлоо', 'acc');
+          S.toast('Хүсэлт илгээгдлээ', 'Ажилтан хүлээн авмагц танд мэдэгдэнэ', 'acc');
           Nar.modal.close(true);
         });
       },
@@ -872,7 +834,6 @@
     inputs: {
       reqTitle: (v) => {
         req.title = v;
-        Nar.modal.refresh();
       },
       reqDesc: (v) => {
         req.desc = v;
