@@ -8,6 +8,7 @@
  *   POST /api/iot/leak       { room? }                 ус алдалт илрэв (ref = 'b-n')
  *   POST /api/iot/slot       { occupied, plate?, battery? }
  *   POST /api/iot/light      { on }
+ *   POST /api/iot/meter      { cold?, hot?, gcal?, kwh? }   ухаалаг тоолуурын заалт (ref = 'b-n')
  *   POST /api/iot/heartbeat  { battery? }
  *   GET  /api/iot/commands                             хавхлагын команд татах
  *   POST /api/iot/commands/:id/ack { ok }
@@ -22,11 +23,12 @@ const db = require('../db');
 const C = require('../lib/core');
 const R = require('../lib/requests');
 const P = require('../lib/parking');
+const M = require('../lib/meters');
 const { notify, flush } = require('../lib/notify');
-const { HttpError, bad, notFound, forbid, clean, int, rid, sha256, safeEq, next, pad, unitKey } = require('../lib/util');
+const { HttpError, bad, notFound, forbid, clean, int, rid, sha256, safeEq, next, pad, unitKey, month } = require('../lib/util');
 
 const ROOMS = ['Угаалгын өрөө', 'Гал тогоо', 'Бойлер', 'Бусад'];
-const KINDS = ['leak', 'valve', 'slot', 'light'];
+const KINDS = ['leak', 'valve', 'slot', 'light', 'meter'];
 
 /** Төхөөрөмжийн нэвтрэлт */
 async function device(c) {
@@ -103,9 +105,9 @@ module.exports = (on) => {
   on('POST', '/api/devices', async (c) => {
     const me = await c.need('admin');
     const x = await c.json();
-    if (!KINDS.includes(x.kind)) throw bad('Төрөл: leak | valve | slot | light');
+    if (!KINDS.includes(x.kind)) throw bad('Төрөл: leak | valve | slot | light | meter');
     const ref = clean(x.ref, 20);
-    if (x.kind === 'leak' || x.kind === 'valve') {
+    if (x.kind === 'leak' || x.kind === 'valve' || x.kind === 'meter') {
       const k = unitKey(ref);
       if (!k || !(await C.unitByBN(db.query, me.cx_id, k.b, k.n))) throw bad('Айл буруу (жишээ: 5-34)');
     } else {
@@ -142,6 +144,21 @@ module.exports = (on) => {
     const r = await db.tx(async (q) => openLeak(q, await C.getComplex(q, d.cx_id), { b: k.b, n: k.n, room: x.room, deviceId: d.id }));
     await flush();
     return { ok: true, leak: r.leak.code, dup: !!r.dup, command: r.command || null };
+  });
+  on('POST', '/api/iot/meter', async (c) => {
+    const d = await device(c);
+    if (d.kind !== 'meter') throw forbid('Тоолуур биш');
+    const x = await c.json();
+    await seen(d, x);
+    const k = unitKey(d.ref);
+    return db.tx(async (q) => {
+      const unit = await C.unitByBN(q, d.cx_id, k.b, k.n);
+      if (!unit) throw notFound('Айл олдсонгүй');
+      const vals = Object.fromEntries(M.PARTS.filter((p) => x[p] !== undefined).map((p) => [p, x[p]]));
+      const saved = await M.save(q, d.cx_id, unit, month(), vals, { source: 'device', by: { id: null, name: d.id } });
+      await C.touch(q, d.cx_id);
+      return { ok: true, saved };
+    });
   });
   on('POST', '/api/iot/slot', async (c) => {
     const d = await device(c);

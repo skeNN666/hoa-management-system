@@ -21,6 +21,14 @@ const DEFAULTS = {
   fund: { opening: 0, since: '' }, // сангийн эхний үлдэгдэл, аль сараас
   leak: { autoClose: true },
   park: { holdMin: 10, offerMin: 5 },
+  // ус · дулаан · цахилгаан: тариф (₮ / нэгж), «хэт их» босго (байрны дунджаас хэд дахин),
+  // усны хэрэглээг дараа сарын нэхэмжлэлд оруулах эсэх, оршин суугч заалтаа өөрөө илгээх эсэх
+  util: {
+    tariffs: { cold: 1500, hot: 3000, gcal: 24000, kwh: 190 },
+    high: 1.8,
+    billWater: true,
+    residentSubmit: true,
+  },
 };
 function merge(a, b) {
   const o = Array.isArray(a) ? a.slice() : { ...a };

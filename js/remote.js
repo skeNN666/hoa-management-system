@@ -377,7 +377,7 @@
     n.theme = n.theme || old.theme;
     st = n;
   };
-  Object.assign(S, Meters(() => null)); // ус · дулаан · цахилгаан (js/meters.js) — сервер тоолуургүй
+  Meters.install(S, { online: true }); // ус · дулаан · цахилгаан (js/meters.js → /api/meters)
   window.S = S;
 
   setInterval(() => S.tick(), 1000);

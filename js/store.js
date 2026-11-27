@@ -140,7 +140,6 @@
       obligations: D.OBLIGATIONS.map((x) => ({ ...x, paid: false })),
       reportPub: { '2026-09': '10/01 09:00' },
       // оршин суугчийн (Бат) тоолуурт энэ сар шууд нэмэгдсэн хэрэглээ (м³, Гкал, кВт·ц)
-      live: { cold: 0, hot: 0, gcal: 0, kwh: 0 },
     };
   }
 
@@ -661,15 +660,6 @@
           unitOf(1 + (sec % NB), BL[sec % NB].per * (2 + (sec % 12)) + 4),
           ROOMS[sec % 3],
         );
-      if (sec % 5 === 0) {
-        // Батын ухаалаг тоолуур: ус, дулаан, цахилгаан шууд нэмэгдэнэ
-        const lv = st.live || (st.live = { cold: 0, hot: 0, gcal: 0, kwh: 0 });
-        lv.cold += (1 + ((sec * 13) % 4)) / 1000;
-        lv.hot += ((sec * 7) % 3) / 1000;
-        lv.gcal += 0.0002 + ((sec * 3) % 4) / 20000;
-        lv.kwh += 0.02 + ((sec * 11) % 5) / 100;
-        T.push('water');
-      }
       const p = st.park;
       if (p.stage === 'reserved') {
         if (p.hold <= 1) S.parkCancel();
@@ -714,7 +704,8 @@
       emit(T);
     },
   };
-  Object.assign(S, Meters(() => st.live)); // ус · дулаан · цахилгаан (js/meters.js)
+  // ус · дулаан · цахилгаан: заалт зөвхөн серверт хадгалагдана — сервергүй (демо) үед хоосон
+  Meters.install(S, { online: false });
   window.S = S;
 
   // Server-тэй (production) үед демо симуляц огт ажиллахгүй: энд ирсэн бол /api/boot амжилтгүй

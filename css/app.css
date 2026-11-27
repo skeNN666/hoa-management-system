@@ -2382,6 +2382,24 @@ sokh-skyline {
     0 0 0 2px var(--surface2),
     0 0 0 4px var(--accent);
 }
+/* заалт оруулаагүй айл */
+.unit.wnone,
+.w-sw.wnone {
+  background: var(--surface);
+  color: var(--faint, var(--muted));
+  box-shadow: inset 0 0 0 1px var(--line, currentColor);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--ink) 6%, transparent) 4px 6px
+  );
+}
+.w-csv {
+  min-height: 180px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
 .w-meter {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;

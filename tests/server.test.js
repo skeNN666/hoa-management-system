@@ -480,6 +480,92 @@ server.listen(0, async () => {
     const acts = r.j.map((x) => x.action);
     for (const a of ['account.update', 'ledger.add', 'slot.rent', 'light.fix', 'payment.manual']) assert.ok(acts.includes(a), a);
   });
+  console.log('Ус · дулаан · цахилгааны тоолуур');
+  const add = (m, n) => {
+    const [y, mm] = m.split('-').map(Number);
+    return new Date(Date.UTC(y, mm - 1 + n, 1)).toISOString().slice(0, 7);
+  };
+  let mt = null;
+  await test('заалт → хэрэглээ; өмнөхөөс бага / дараагийнхаас их заалтыг хүлээж авахгүй', async () => {
+    const sum = await admin.get('/api/meters/summary');
+    ok(sum);
+    assert.strictEqual(sum.j.months.length, 6);
+    const cur = sum.j.month;
+    const mine = await resident.get('/api/meters/unit');
+    ok(mine);
+    const { b, n } = mine.j;
+    mt = { cur, b, n, m2: add(cur, -2), m1: add(cur, -1) };
+    ok(await admin.post('/api/meters', { b, n, month: mt.m2, cold: 100, hot: 50, kwh: 8000 }));
+    const r = await admin.post('/api/meters', { b, n, month: mt.m1, cold: '104.5', hot: 52, kwh: 8210 });
+    ok(r);
+    assert.strictEqual(r.j.saved.find((x) => x.part === 'cold').use, 4.5);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: mt.m1, cold: 90 })).status, 400);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: mt.m2, cold: 200 })).status, 400);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: add(cur, 1), cold: 200 })).status, 400);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: mt.m1, cold: 'abc' })).status, 400);
+    const u = await resident.get('/api/meters/unit');
+    const i = u.j.months.indexOf(mt.m1);
+    assert.strictEqual(u.j.use.cold[i], 4.5);
+    assert.strictEqual(u.j.use.kwh[i], 210);
+    assert.strictEqual(u.j.use.cold[i - 1], null); // анхны заалт — хэрэглээ тооцохгүй
+    assert.strictEqual(u.j.last.cold.v, 104.5);
+    const s2 = await resident.get('/api/meters/summary');
+    const B = s2.j.buildings.find((x) => x.b === b);
+    assert.ok(B.use.cold[i] >= 4.5 && B.read[i] >= 1);
+  });
+  await test('оршин суугч зөвхөн өөрийн айлын энэ сарын заалт илгээнэ; байрын жагсаалт харахгүй', async () => {
+    const r = await resident.post('/api/meters', { b: 1, n: 1, cold: 106, hot: 53 });
+    ok(r);
+    assert.strictEqual(r.j.b, mt.b);
+    assert.strictEqual(r.j.n, mt.n);
+    assert.strictEqual((await resident.post('/api/meters', { month: mt.m1, cold: 105 })).status, 403);
+    assert.strictEqual((await resident.get('/api/meters/building/' + mt.b)).status, 403);
+    const bld = await lift.get('/api/meters/building/' + mt.b);
+    ok(bld);
+    assert.ok(bld.j.units.find((x) => x.n === mt.n).val.cold.includes(106));
+    assert.strictEqual(bld.j.units[0].owner, ''); // ажилтан эзний нэр харахгүй
+    const src = (await resident.get('/api/meters/unit')).j.readings.find((x) => x.month === mt.cur && x.part === 'cold');
+    assert.strictEqual(src.source, 'resident');
+  });
+  await test('CSV импорт: буруу мөрийг алгасаж, бусдыг хадгална', async () => {
+    const r = await admin.post('/api/meters/import', {
+      month: mt.m2,
+      rows: [
+        { b: 2, n: 1, cold: 10, hot: 5 },
+        { b: 2, n: 2, kwh: 500 },
+        { b: 99, n: 1, cold: 1 },
+        { b: 2, n: 3, cold: -5 },
+      ],
+    });
+    ok(r);
+    assert.strictEqual(r.j.saved, 3);
+    assert.strictEqual(r.j.errors.length, 2);
+    assert.strictEqual((await resident.post('/api/meters/import', { month: mt.m2, rows: [{ b: 2, n: 1, cold: 1 }] })).status, 403);
+  });
+  await test('ухаалаг тоолуур (IoT) заалт илгээнэ', async () => {
+    const d = await admin.post('/api/devices', { kind: 'meter', ref: mt.b + '-' + mt.n });
+    ok(d);
+    const c = new Client();
+    const r = await c.post('/api/iot/meter', { kwh: 8300 }, { 'x-device-id': d.j.device.id, 'x-device-key': d.j.key });
+    ok(r);
+    assert.strictEqual(r.j.saved[0].use, 90);
+    assert.strictEqual((await c.post('/api/iot/meter', { kwh: 1 }, { 'x-device-id': d.j.device.id, 'x-device-key': 'x' })).status, 401);
+  });
+  await test('тариф тохируулах; өмнөх сарын ус нэхэмжлэлд орно', async () => {
+    assert.strictEqual((await admin.req('PUT', '/api/settings', { util: { tariffs: { cold: -1 } } })).status, 400);
+    const s = await admin.req('PUT', '/api/settings', { util: { tariffs: { cold: 2000, hot: 4000 } } });
+    ok(s);
+    assert.strictEqual(s.j.util.tariffs.cold, 2000);
+    assert.strictEqual((await admin.get('/api/meters/summary')).j.tariffs.hot, 4000);
+    const u = await one("select id from units where cx_id = 'narny' and b = $1 and n = $2", [mt.b, mt.n]);
+    await db.query('delete from invoices where unit_id = $1 and month = $2', [u.id, mt.cur]);
+    ok(await admin.post('/api/invoices/run', { month: mt.cur }));
+    const inv = await one('select items from invoices where unit_id = $1 and month = $2', [u.id, mt.cur]);
+    const w = inv.items.find((x) => /^Ус · /.test(x.t));
+    assert.ok(w, JSON.stringify(inv.items));
+    assert.strictEqual(w.amt, 4.5 * 2000 + 2 * 4000);
+  });
+
   await test('хотхоны тусгаарлалт: өөр хотхоны хүсэлт, айлыг харахгүй', async () => {
     const other = await as('admin', 'altan');
     assert.strictEqual((await other.get('/api/requests/' + req.id)).status, 404);

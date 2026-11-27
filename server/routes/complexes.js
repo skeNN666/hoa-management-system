@@ -118,6 +118,23 @@ module.exports = (on) => {
         if (x.park.offerMin !== undefined && !(o.offerMin = int(x.park.offerMin, 1, 60))) throw bad('1–60 минут');
         set.park = o;
       }
+      if (x.util) {
+        const u = x.util,
+          o = { ...s.util, tariffs: { ...s.util.tariffs } };
+        for (const k of Object.keys(u.tariffs || {})) {
+          if (!(k in o.tariffs)) throw bad('Тариф буруу: ' + k);
+          const v = Number(u.tariffs[k]);
+          if (!Number.isFinite(v) || v < 0 || v > 1e7) throw bad('Тариф 0 – 10,000,000');
+          o.tariffs[k] = Math.round(v * 100) / 100;
+        }
+        if (u.high !== undefined) {
+          const h = Number(u.high);
+          if (!Number.isFinite(h) || h < 1.1 || h > 10) throw bad('Босго 1.1 – 10');
+          o.high = Math.round(h * 10) / 10;
+        }
+        ['billWater', 'residentSubmit'].forEach((k) => u[k] !== undefined && (o[k] = !!u[k]));
+        set.util = o;
+      }
       const next = C.merge(cx.settings || {}, set);
       await q('update complexes set settings = $2::jsonb where id = $1', [cx.id, JSON.stringify(next)]);
       await C.audit(q, c, 'settings.update', 'complex', cx.id, set);
