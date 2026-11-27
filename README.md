@@ -199,18 +199,19 @@ wrangler.jsonc           ← Cloudflare: assets, Hyperdrive, cron (өдөр бү
 
 | Хэсэг | Endpoint |
 |---|---|
-| **Нэвтрэлт** | `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` · `POST /api/auth/password` · `POST /api/auth/otp/request` · `POST /api/auth/otp/reset` |
+| **Нэвтрэлт** | `POST /api/accounts/login` · `POST /api/auth/logout` · `POST /api/auth/password` · `POST /api/auth/otp/request` · `POST /api/auth/otp/reset` |
 | **Бүртгэл** | `POST /api/accounts/register` (СӨХ: хотхон+map+админ нэг гүйлгээнд / оршин суугчийн хүсэлт) · `GET /api/accounts` · `POST /api/accounts/staff` · `POST /api/accounts/resident` · `PATCH /api/accounts/:id` |
-| **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `GET/PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id` |
-| **Айл** | `GET /api/units?q=5-34&debt=1` · `GET/PATCH /api/units/:id` · `GET /api/audit` |
-| **Төлбөр** | `POST /api/invoices/run` · `GET /api/invoices` · `GET /api/billing/summary` · `GET /api/me/bill` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments[/:id]` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders` |
-| **Хүсэлт** | `POST/GET /api/requests` · `GET /api/requests/:id` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after` · `GET /api/staff` |
-| **Ус алдалт** | `GET/POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign` |
-| **Гэрэл** | `GET /api/lights` · `POST /api/lights/:id/report` · `POST /api/lights/:id/fix` |
-| **Зогсоол** | `GET /api/slots` · `GET /api/parking/me` · `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental` · `GET /api/parking/rentals` |
-| **Санхүү** | `GET /api/finance/fund` · `GET/POST /api/finance/ledger` · `GET/POST /api/finance/obligations` · `POST …/:id/pay` · `GET/POST /api/works` · `GET /api/reports` · `POST /api/reports/:month/publish` · `GET /api/finance/months` |
-| **Мэдэгдэл** | `GET /api/notifications` · `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/stream` (SSE) |
-| **IoT** | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`) |
+| **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id` |
+| **Айл** | `PATCH /api/units/:id` |
+| **Төлбөр** | `POST /api/invoices/run` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments/:id` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders` |
+| **Хүсэлт** | `POST /api/requests` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after` |
+| **Ус алдалт** | `POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign` |
+| **Гэрэл** | `POST /api/lights/:id/report` · `POST /api/lights/:id/fix` |
+| **Зогсоол** | `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental` |
+| **Санхүү** | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish` |
+| **Тоолуур** | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV) |
+| **Мэдэгдэл** | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket) |
+| **IoT** | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·meter·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`) |
 | **Cron** | `GET /api/cron/daily` (`Authorization: Bearer $CRON_SECRET`): нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ |
 
 ### Cloudflare Workers дээр байршуулах (үнэгүй багц)

@@ -2,16 +2,13 @@
  * 2. Хотхон · 3. Map · 4. Байр, айл · 12. Файл, audit
  *   GET   /api/complexes                 нийтэд: хотхоны жагсаалт (login хуудас)
  *   PATCH /api/complexes/:id             (админ) нэр, СӨХ, дүүрэг, өнгө
- *   GET   /api/settings  · PUT /api/settings      (админ) нэхэмжлэл, SLA, сан, ус алдалт, зогсоол
+ *   PUT   /api/settings                  (админ) нэхэмжлэл, SLA, сан, ус алдалт, зогсоол
  *   GET   /api/layouts                   засварласан бүх map (нийтэд — login, 3D харагдац)
  *   PUT   /api/layouts/:id               (тухайн хотхоны админ) map хадгалах → айл/зогсоол/гэрэл шинэчлэгдэнэ
  *   DELETE /api/layouts/:id              анхны map руу буцаах
  *   POST  /api/files?public=1            зураг upload (body = зураг) → { id, url }
  *   GET   /api/files/:id
- *   GET   /api/units?b=&q=&debt=1        (админ, ажилтан) айлууд + өр, төлөв
- *   GET   /api/units/:id                 (админ) айлын дэлгэрэнгүй
  *   PATCH /api/units/:id                 (админ) эзэн, түрээслэгч, утас, дугаар, хураамж
- *   GET   /api/audit                     (админ)
  */
 const db = require('../db');
 const C = require('../lib/core');
@@ -75,10 +72,7 @@ module.exports = (on) => {
   });
 
   /* ---------- тохиргоо ---------- */
-  on('GET', '/api/settings', async (c) => {
-    const me = await c.need('admin');
-    return C.settingsOf(await C.getComplex(db.query, me.cx_id));
-  });
+
   on('PUT', '/api/settings', async (c) => {
     const me = await c.need('admin');
     const x = await c.json();
@@ -218,53 +212,6 @@ module.exports = (on) => {
   });
 
   /* ---------- айл, оршин суугч ---------- */
-  on('GET', '/api/units', async (c) => {
-    const me = await c.need('admin', 'staff');
-    const w = [],
-      p = [];
-    const add = (sql, v) => (p.push(v), w.push(sql.replace('?', '$' + (p.length + 2))));
-    if (c.query.b) add('and u.b = ?', int(c.query.b, 1) || 0);
-    const qs = clean(c.query.q, 60);
-    if (qs) {
-      const k = /^(\d+)\s*-\s*(\d+)$/.exec(qs);
-      if (k) {
-        add('and u.b = ?', Number(k[1]));
-        add('and u.n = ?', Number(k[2]));
-      } else
-        add(
-          `and (u.owner ilike ? or u.tenant ilike $X or u.phone like $X or u.plate ilike $X)`.replace(
-            /\$X/g,
-            '$' + (p.length + 3),
-          ),
-          '%' + qs.replace(/[%_]/g, '') + '%',
-        );
-    }
-    let rows = await unitRows(db.query, me.cx_id, w.join(' '), p);
-    if (c.query.debt === '1') rows = rows.filter((u) => u.debt > 0);
-    if (me.role !== 'admin') rows = rows.map(({ fee, prev, cur, debt, st, ...u }) => u); // ажилтан төлбөр харахгүй
-    return rows;
-  });
-
-  on('GET', '/api/units/:id', async (c) => {
-    const me = await c.need('admin');
-    const [u] = await unitRows(db.query, me.cx_id, 'and u.id = $3', [int(c.params.id, 1) || 0]);
-    if (!u) throw notFound('Айл олдсонгүй');
-    const [inv, pays, accs, rent, rem] = await Promise.all([
-      db.query('select * from invoices where unit_id = $1 order by month desc limit 12', [u.id]),
-      db.query('select * from payments where unit_id = $1 order by created_at desc limit 20', [u.id]),
-      db.query("select id, name, phone, status, fam from accounts where unit_id = $1 and role = 'resident'", [u.id]),
-      db.query('select * from slot_rentals where unit_id = $1 and end_at is null', [u.id]),
-      db.query('select * from reminders where unit_id = $1 order by id desc limit 5', [u.id]),
-    ]);
-    return {
-      ...u,
-      invoices: inv.rows,
-      payments: pays.rows,
-      accounts: accs.rows,
-      rental: rent.rows[0] || null,
-      reminders: rem.rows,
-    };
-  });
 
   on('PATCH', '/api/units/:id', async (c) => {
     const me = await c.need('admin');
@@ -291,15 +238,6 @@ module.exports = (on) => {
     });
   });
 
-  on('GET', '/api/audit', async (c) => {
-    const me = await c.need('admin');
-    const { rows } = await db.query(
-      `select l.*, a.name as who from audit_log l left join accounts a on a.id = l.account_id
-       where l.cx_id = $1 order by l.id desc limit $2`,
-      [me.cx_id, int(c.query.limit, 1, 500) || 100],
-    );
-    return rows;
-  });
 };
 
 module.exports.unitRows = unitRows;

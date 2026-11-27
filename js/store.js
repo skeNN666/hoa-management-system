@@ -3,7 +3,7 @@
  * • Төлөв localStorage-д хадгалагдана → admin.html, staff.html, resident.html-ийг өөр өөр табд нээвэл
  *   өгөгдөл нь шууд солилцоно (оршин суугчийн хүсэлт ажилтан, удирдлага дээр тэр дороо гарна).
  * • Секунд тутмын "шууд" симуляцыг зөвхөн нэг таб (leader) ажиллуулна.
- * Backend холбохдоо action-уудыг fetch('/api/...')-аар, tick()-ийг WebSocket/SSE-ээр солино.
+ * Сервертэй үед энэ файл ажиллахгүй — js/remote.js store-ыг үүсгэнэ (/api/boot, /api/live).
  */
 (function () {
   if (window.S) return; // server-тэй үед js/remote.js store-ыг үүсгэсэн

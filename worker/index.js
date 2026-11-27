@@ -35,7 +35,7 @@ async function api(request, env, ctx) {
   // env: server/lib/edge.js-ээр R2/KV-д хандана; dirty: өөрчлөлт гарсан хотхонууд (touch/notify)
   const store = { pool, env, dirty: null };
   const run = scope.run(store, () => app.handle(req, res));
-  // Холболтыг хариу бүрэн дууссаны дараа хаана (SSE урт хугацаанд ажиллаж болно)
+  // Холболтыг хариу бүрэн дууссаны дараа хаана
   ctx.waitUntil(
     run
       .catch((e) => console.error(e))

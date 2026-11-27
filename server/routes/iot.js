@@ -13,11 +13,11 @@
  *   GET  /api/iot/commands                             хавхлагын команд татах
  *   POST /api/iot/commands/:id/ack { ok }
  * Ус алдалт:
- *   GET  /api/leaks?all=1    · POST /api/leaks { b, n, room } (гараар мэдэгдэх)
+ *   POST /api/leaks { b, n, room } (гараар мэдэгдэх)
  *   POST /api/leaks/:id/close      хавхлага хаах (valve байвал команд, үгүй бол гараар хаасныг бүртгэнэ)
  *   POST /api/leaks/:id/assign     { staff_id? } сантехникч дуудах → хүсэлт үүснэ
  * Гэрэл:
- *   GET  /api/lights  · POST /api/lights/:id/report (эвдэрсэн)  · POST /api/lights/:id/fix (админ → цахилгаанчинд даалгавар)
+ *   POST /api/lights/:id/report (эвдэрсэн)  · POST /api/lights/:id/fix (админ → цахилгаанчинд даалгавар)
  */
 const db = require('../db');
 const C = require('../lib/core');
@@ -211,20 +211,7 @@ module.exports = (on) => {
   });
 
   /* ---------- ус алдалт ---------- */
-  on('GET', '/api/leaks', async (c) => {
-    const me = await c.need();
-    const p = [me.cx_id];
-    let w = c.query.all === '1' ? '' : " and (l.status <> 'fixed' or l.fixed_at > now() - interval '1 day')";
-    if (me.role === 'resident') {
-      if (!me.unit_id) return [];
-      w += ' and l.unit_id = $' + p.push(me.unit_id);
-    }
-    const { rows } = await db.query(
-      `select l.* from leaks l where l.cx_id = $1 ${w} order by l.detected_at desc limit $${p.push(int(c.query.limit, 1, 500) || 100)}`,
-      p,
-    );
-    return rows.map((l) => ({ ...l, times: times(l) }));
-  });
+
   on('POST', '/api/leaks', async (c) => {
     const me = await c.need();
     const x = await c.json();
@@ -291,11 +278,7 @@ module.exports = (on) => {
   });
 
   /* ---------- гэрэл ---------- */
-  on('GET', '/api/lights', async (c) => {
-    const me = await c.need();
-    const { rows } = await db.query('select id, loc, x, z, status, request_id, updated_at from lights where cx_id = $1 order by id', [me.cx_id]);
-    return rows;
-  });
+
   on('POST', '/api/lights/:id/report', async (c) => {
     const me = await c.need();
     return db.tx(async (q) => {

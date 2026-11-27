@@ -1,13 +1,10 @@
 /*
  * 9. Зогсоол
- *   GET    /api/slots                 бүх слот (админ: дугаар, түрээслэгч; бусад: зөвхөн төлөв)
- *   GET    /api/parking/me            (оршин суугч) захиалга, дараалал, түрээс
  *   POST   /api/parking/reserve       { slot_id }  N минут барина
  *   POST   /api/parking/cancel · /arrive · /leave
  *   POST   /api/parking/queue         дараалалд орох · DELETE /api/parking/queue
  *   POST   /api/slots/:id/rental      (админ) { unit: '5-34' | unit_id, fee } сарын түрээс
  *   DELETE /api/slots/:id/rental      (админ)
- *   GET    /api/parking/rentals       (админ) түрээсийн жагсаалт + сарын орлого
  */
 const db = require('../db');
 const C = require('../lib/core');
@@ -32,40 +29,6 @@ module.exports = (on) => {
     return db.tx(async (q) => fn(q, await C.getComplex(q, me.cx_id), me, c));
   };
 
-  on('GET', '/api/slots', async (c) => {
-    const me = await c.need();
-    const cxRow = await C.getComplex(db.query, me.cx_id);
-    await db.tx((q) => P.expire(q, cxRow));
-    const { rows } = await db.query(
-      `select s.*, r.fee, r.unit_id as rent_unit, u.b as rent_b, u.n as rent_n, d.last_seen,
-         (select account_id from slot_reservations x where x.cx_id = s.cx_id and x.slot_id = s.id and x.status in ('held', 'parked')) as res_acc
-       from slots s
-       left join slot_rentals r on r.cx_id = s.cx_id and r.slot_id = s.id and r.end_at is null
-       left join units u on u.id = r.unit_id
-       left join devices d on d.cx_id = s.cx_id and d.kind = 'slot' and d.ref = s.id
-       where s.cx_id = $1 and s.active order by s.zone desc, s.id`,
-      [me.cx_id],
-    );
-    const stale = (s) => s.last_seen && Date.now() - new Date(s.last_seen).getTime() > 3600e3;
-    return rows.map((s) => {
-      const base = { id: s.id, zone: s.zone, st: s.state, sens: stale(s) ? 'off' : s.sensor, rented: !!s.rent_unit };
-      if (me.role === 'admin')
-        return { ...base, plate: s.plate, bat: s.battery, own: s.rent_unit ? s.rent_b + '-' + s.rent_n : null, fee: s.fee, unit_id: s.rent_unit };
-      return { ...base, mine: s.res_acc === me.id || (!!me.unit_id && s.rent_unit === me.unit_id) };
-    });
-  });
-
-  on('GET', '/api/parking/me', run(async (q, cx, me) => {
-    await P.expire(q, cx);
-    const res = (await q("select * from slot_reservations where account_id = $1 and status in ('held', 'parked')", [me.id])).rows[0] || null;
-    const rent = me.unit_id ? (await q('select slot_id, fee from slot_rentals where unit_id = $1 and end_at is null', [me.unit_id])).rows[0] || null : null;
-    const free = (await q(
-      `select count(*)::int as n from slots s where s.cx_id = $1 and s.active and s.zone = 'p' and s.state = 0
-       and not exists (select 1 from slot_rentals r where r.cx_id = s.cx_id and r.slot_id = s.id and r.end_at is null)`,
-      [me.cx_id],
-    )).rows[0].n;
-    return { reservation: res, queue: await position(q, me), rental: rent, free };
-  }));
   on('POST', '/api/parking/reserve', run(async (q, cx, me, c) => {
     const x = await c.json();
     return P.reserve(q, cx, me, clean(x.slot_id, 10));
@@ -130,14 +93,5 @@ module.exports = (on) => {
       await C.touch(q, me.cx_id);
       return { ok: true, msg: c.params.id + ' чөлөөлөгдлөө' };
     });
-  });
-  on('GET', '/api/parking/rentals', async (c) => {
-    const me = await c.need('admin');
-    const { rows } = await db.query(
-      `select r.slot_id, r.fee, r.start_at, u.id as unit_id, u.b, u.n, u.owner from slot_rentals r
-       join units u on u.id = r.unit_id where r.cx_id = $1 and r.end_at is null order by r.slot_id`,
-      [me.cx_id],
-    );
-    return { list: rows, n: rows.length, sum: rows.reduce((a, r) => a + r.fee, 0) };
   });
 };

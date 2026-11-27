@@ -1,5 +1,4 @@
 server/data/
-.vercel
 node_modules/
 dist/
 .env

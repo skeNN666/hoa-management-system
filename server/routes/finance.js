@@ -1,12 +1,10 @@
 /*
  * 10. Санхүү ба ил тод тайлан (хотхоны бүх гишүүн харна, админ өөрчилнө)
- *   GET  /api/finance/fund?month=        сангийн байдал
- *   GET  /api/finance/ledger?month=      зарлага · POST (админ) { cat, title, amount, vendor }
- *   GET  /api/finance/obligations        төлөвлөсөн зардал · POST (админ) { cat, title, amount, due }
+ *   POST /api/finance/ledger             зарлага (админ) { cat, title, amount, vendor }
+ *   POST /api/finance/obligations        төлөвлөсөн зардал (админ) { cat, title, amount, due }
  *   POST /api/finance/obligations/:id/pay   (админ) сангийн үлдэгдэл хүрэлцвэл
- *   GET  /api/works?month=               хийсэн ажил · POST (админ) { cat, title, location }
- *   GET  /api/reports                    нийтэлсэн тайлангууд · POST /api/reports/:month/publish (админ)
- *   GET  /api/finance/months             өгөгдөлтэй саруудын жагсаалт
+ *   POST /api/works                      хийсэн ажил (админ) { cat, title, location }
+ *   POST /api/reports/:month/publish     (админ) сарын тайлан нийтлэх
  */
 const db = require('../db');
 const C = require('../lib/core');
@@ -48,23 +46,8 @@ async function fund(q, cxRow, mon) {
     debtors: b.debtors,
   };
 }
-const monOf = (c) => {
-  const m = c.query.month || month();
-  if (!isMonth(m)) throw bad('Сар буруу (YYYY-MM)');
-  return m;
-};
 
 module.exports = (on) => {
-  on('GET', '/api/finance/fund', async (c) => {
-    const me = await c.need();
-    return fund(db.query, await C.getComplex(db.query, me.cx_id), monOf(c));
-  });
-
-  on('GET', '/api/finance/ledger', async (c) => {
-    const me = await c.need();
-    const { rows } = await db.query('select * from ledger where cx_id = $1 and month = $2 order by date desc, id desc', [me.cx_id, monOf(c)]);
-    return rows;
-  });
   on('POST', '/api/finance/ledger', async (c) => {
     const me = await c.need('admin');
     const x = await c.json();
@@ -88,11 +71,6 @@ module.exports = (on) => {
     });
   });
 
-  on('GET', '/api/finance/obligations', async (c) => {
-    const me = await c.need();
-    const { rows } = await db.query('select * from obligations where cx_id = $1 order by paid_at nulls first, due_date, id', [me.cx_id]);
-    return rows;
-  });
   on('POST', '/api/finance/obligations', async (c) => {
     const me = await c.need('admin');
     const x = await c.json();
@@ -132,11 +110,6 @@ module.exports = (on) => {
     });
   });
 
-  on('GET', '/api/works', async (c) => {
-    const me = await c.need();
-    const { rows } = await db.query('select * from works where cx_id = $1 and month = $2 order by date desc, id desc', [me.cx_id, monOf(c)]);
-    return rows;
-  });
   on('POST', '/api/works', async (c) => {
     const me = await c.need('admin');
     const x = await c.json();
@@ -153,11 +126,6 @@ module.exports = (on) => {
     });
   });
 
-  on('GET', '/api/reports', async (c) => {
-    const me = await c.need();
-    const { rows } = await db.query('select month, summary, published_at, published_by from reports where cx_id = $1 order by month desc', [me.cx_id]);
-    return rows;
-  });
   on('POST', '/api/reports/:month/publish', async (c) => {
     const me = await c.need('admin');
     const mon = c.params.month;
@@ -183,15 +151,6 @@ module.exports = (on) => {
     });
   });
 
-  on('GET', '/api/finance/months', async (c) => {
-    const me = await c.need();
-    const { rows } = await db.query(
-      `select m from (select month m from ledger where cx_id = $1 union select month from works where cx_id = $1
-         union select month from invoices where cx_id = $1 union select $2) x order by m desc limit 24`,
-      [me.cx_id, month()],
-    );
-    return rows.map((r) => ({ month: r.m, label: monthLabel(r.m) }));
-  });
 };
 
 module.exports.fund = fund;

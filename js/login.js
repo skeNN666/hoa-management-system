@@ -1,5 +1,6 @@
 /* СӨХ Platform — Нэвтрэх (index.html): 1) хотхон сонгох 2) эрх сонгоод нэвтрэх
- * + оршин суугч бүртгүүлэх хүсэлт (СӨХ батална), шинэ СӨХ бүртгүүлэх. Ажилтныг админ үүсгэнэ. */
+ * + оршин суугч бүртгүүлэх хүсэлт (СӨХ батална), шинэ СӨХ бүртгүүлэх. Ажилтныг админ үүсгэнэ.
+ * + нууц үг сэргээх: бүртгэлтэй утас руу SMS код (/api/auth/otp/request → /api/auth/otp/reset) */
 (function () {
   const { html, cx, raw } = Nar;
   const ic = Nar.ic;
@@ -61,7 +62,8 @@
   ];
   const COLORS = ['#0A72B8', '#B5651E', '#0F766E', '#6D3FD6', '#2E8B57', '#C2410C', '#BE185D'];
   const s = {
-    step: 'cx', // cx · login · reg (оршин суугчийн хүсэлт) · sokh (шинэ СӨХ) · sent
+    step: 'cx', // cx · login · reg (оршин суугчийн хүсэлт) · sokh (шинэ СӨХ) · sent · forgot (нууц үг сэргээх)
+    fp: 'req', // нууц үг сэргээх: req (код авах) · code (код + шинэ нууц үг)
     f: {}, // бүртгэлийн маягтын талбарууд
     info: '', // хүлээгдэж буй хүсэлтийн мэдээлэл
     sent: null,
@@ -248,7 +250,48 @@
     </div>`;
   }
 
+  /** Нууц үгээ мартсан: 1) нэвтрэх нэр → SMS код 2) код + шинэ нууц үг */
+  function forgotForm() {
+    const R = ROLES[s.role];
+    const c = C();
+    const ask = s.fp === 'req';
+    return html`${backBtn('login', 'Нэвтрэх')}
+      <form class="col g4" data-submit="${ask ? 'otpReq' : 'otpReset'}" autocomplete="off">
+        <div>
+          <h2 class="t20 b">Нууц үг сэргээх</h2>
+          <p class="muted t13">
+            ${ask
+              ? html`${c.n} · <b>${R.l}</b>. Бүртгэлтэй утасны дугаар руу тань 6 оронтой код илгээнэ.`
+              : html`<b class="num">${s.f.login}</b> бүртгэлийн утас руу илгээсэн кодыг оруулаад шинэ
+                  нууц үгээ үүсгэнэ үү. Код 10 минут хүчинтэй.`}
+          </p>
+        </div>
+        ${ask
+          ? fld(R.id, 'login', { ph: R.demo[0], auto: 'username' })
+          : html`${fld('SMS код', 'code', { ph: '123456', mode: 'numeric', auto: 'one-time-code' })}
+              <div class="cols gs c2">
+                ${fld('Шинэ нууц үг', 'pw', { type: 'password', auto: 'new-password' })}
+                ${fld('Нууц үг давтах', 'pw2', { type: 'password', auto: 'new-password' })}
+              </div>`}
+        ${errBox()}
+        ${s.info ? html`<p class="lg-info t13">${ic('clock', 16)}<span>${s.info}</span></p>` : ''}
+        <button class="btn p lg" ${s.busy ? raw('disabled') : ''}>
+          ${s.busy ? 'Түр хүлээнэ үү…' : ask ? 'Код авах' : 'Нууц үг шинэчлэх'}
+        </button>
+        ${ask
+          ? ''
+          : html`<p class="t13 muted center">
+              Код ирээгүй юу?
+              <button type="button" class="link" data-act="fpAgain">Дахин илгээх</button>
+            </p>`}
+        <p class="t12 faint center">
+          Утасны дугаар бүртгэлгүй бол СӨХ-ийн админд хандаж нууц үгээ шинэчлүүлнэ үү.
+        </p>
+      </form>`;
+  }
+
   function card() {
+    if (s.step === 'forgot') return forgotForm();
     if (s.step === 'reg') return regForm();
     if (s.step === 'sokh') return sokhForm();
     if (s.step === 'sent') return sent();
@@ -356,6 +399,9 @@
         <button class="btn p lg" ${s.busy ? raw('disabled') : ''}>
           ${s.busy ? 'Нэвтэрч байна…' : R.l + 'аар нэвтрэх'}
         </button>
+        <button type="button" class="link t13 self-center" data-act="go" data-arg="forgot">
+          Нууц үгээ мартсан уу?
+        </button>
         <div class="demo-box">
           Demo · ${R.l}: <b class="num" style="color:var(--ink)">${R.demo[0]} · ${R.demo[1]}</b
           ><button type="button" class="btn s ml-auto" data-act="fill">Бөглөх</button>
@@ -408,7 +454,8 @@
         const f = {};
         if (step === 'reg') f.b = Layout.get(s.cx).buildings[0].n;
         if (step === 'sokh') f.d = DISTRICTS[0];
-        set({ step, f, err: '', info: '', busy: false });
+        if (step === 'forgot') f.login = s.id.trim();
+        set({ step, f, fp: 'req', err: '', info: '', busy: false });
       },
       role: (k) => set({ role: k, err: '', info: '' }),
       eye: () => set({ show: !s.show }),
@@ -432,6 +479,31 @@
         if (r.ok) return enter(r.acc.login, r.acc.name);
         if (r.status === 'pending') return set({ busy: false, info: r.msg });
         set({ busy: false, err: r.msg, shake: s.shake + 1 });
+      },
+      otpReq: async () => {
+        const login = String(s.f.login || '').trim();
+        if (!login) return set({ err: ROLES[s.role].id + ' оруулна уу' });
+        if (!Api.online()) return set({ err: 'Нууц үг сэргээх нь сервертэй холбогдсон үед л ажиллана' });
+        set({ busy: true, err: '', info: '' });
+        const r = await Api.call('POST', '/auth/otp/request', { role: s.role, cx: s.cx, login });
+        if (!r.ok) return set({ busy: false, err: r.msg });
+        set({ busy: false, fp: 'code', info: r.msg, f: { login } });
+      },
+      fpAgain: () => set({ fp: 'req', err: '', info: '', f: { login: s.f.login } }),
+      otpReset: async () => {
+        const f = s.f;
+        if (!/^\d{6}$/.test(String(f.code || '').replace(/\s/g, ''))) return set({ err: '6 оронтой кодоо оруулна уу' });
+        set({ busy: true, err: '' });
+        const r = await Api.call('POST', '/auth/otp/reset', {
+          role: s.role,
+          cx: s.cx,
+          login: f.login,
+          code: String(f.code).replace(/\s/g, ''),
+          pw: f.pw || '',
+          pw2: f.pw2 || '',
+        });
+        if (!r.ok) return set({ busy: false, err: r.msg, shake: s.shake + 1 });
+        set({ busy: false, step: 'login', id: f.login, pw: '', f: {}, info: r.msg, err: '' });
       },
       reg: async () => {
         const f = s.f;

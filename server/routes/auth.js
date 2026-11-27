@@ -1,8 +1,7 @@
 /*
  * 1. Нэвтрэлт ба бүртгэл
- *   POST /api/auth/login  (= /api/accounts/login)   { role, cx, login, pw } → cookie + { acc }
+ *   POST /api/accounts/login                         { role, cx, login, pw } → cookie + { acc }
  *   POST /api/auth/logout
- *   GET  /api/auth/me                                → { acc, rights, complex, unit }
  *   POST /api/auth/password                          { old, pw, pw2 }
  *   POST /api/auth/otp/request                       { role, cx, login } → SMS код
  *   POST /api/auth/otp/reset                         { role, cx, login, code, pw, pw2 }
@@ -86,32 +85,11 @@ module.exports = (on) => {
     await A.createSession(c, a);
     return { ok: true, acc: A.pub(a) };
   }
-  on('POST', '/api/auth/login', login);
   on('POST', '/api/accounts/login', login);
 
   on('POST', '/api/auth/logout', async (c) => {
     await A.endSession(c);
     return { ok: true };
-  });
-
-  on('GET', '/api/auth/me', async (c) => {
-    const me = await c.need();
-    const cx = await C.getComplex(db.query, me.cx_id);
-    let unit = null;
-    if (me.unit_id) {
-      const { rows } = await db.query(
-        `select u.*, coalesce(sum(i.amount - i.paid) filter (where i.status = 'unpaid'), 0)::int as debt
-         from units u left join invoices i on i.unit_id = u.id where u.id = $1 group by u.id`,
-        [me.unit_id],
-      );
-      unit = rows[0] || null;
-    }
-    return {
-      acc: A.pub(me),
-      rights: A.RIGHTS[me.role],
-      complex: { id: cx.id, name: cx.name, sokh: cx.sokh, district: cx.district, color: cx.color },
-      unit,
-    };
   });
 
   on('POST', '/api/auth/password', async (c) => {

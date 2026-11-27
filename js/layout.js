@@ -6,7 +6,7 @@
  *   Layout.current()              → одоо сонгосон хотхоны layout
  *   Layout.parse('8 байр, 12-20 давхар, 60 зогсоол, тоглоомын талбай')  → spec
  *   Layout.generate(spec)         → бүрэн layout (байрлал, зам, зогсоол, гэрэл, мод)
- *   Layout.save(L) / reset(id) / get(id) / original(id) / setCurrent(id) — хотхон зөвхөн өөрийнхийгөө
+ *   Layout.save(L) / reset(id) / get(id) / original(id) — хотхон зөвхөн өөрийнхийгөө
  *   Layout.normalize(json)        → гаднаас оруулсан JSON-ыг шалгаж засна
  *   Layout.route(L, from, to)     → замын дагуух явган хүний зам
  *   Layout.svg(L)                 → дээрээс харсан 2D зураг (preview)
@@ -1601,11 +1601,6 @@
   function current() {
     return get(currentId()) || NARNY;
   }
-  function setCurrent(id) {
-    try {
-      localStorage.setItem(CUR, id);
-    } catch (e) {}
-  }
   /** Хотхон зөвхөн өөрийн id дээр map-аа хадгална (бусад хотхоны map-д хүрэхгүй) */
   // server байвал эхлээд серверт (js/api.js), амжилттай бол localStorage-д. Promise<{ ok, msg }>
   function save(L) {
@@ -1810,17 +1805,13 @@
   window.Layout = {
     NARNY,
     DEF,
-    PAD_H,
     SPOT_W,
     parse,
     generate,
     normalize,
-    decorate,
     all,
     get,
     current,
-    currentId,
-    setCurrent,
     save,
     setSlots,
     setBuildings,

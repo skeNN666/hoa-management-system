@@ -182,7 +182,6 @@
     on: store.on,
     emit: (t) => store.emit(t),
     store,
-    refresh,
     toast,
     role: '',
     notify() {},
