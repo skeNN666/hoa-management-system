@@ -1,11 +1,18 @@
-/* <sokh-scene3d> — Shadow DOM style (3D canvas, шошго). Өнгө: nar.css-ийн --token-ууд (light/dark). */
-.keep-host {
+/* <sokh-scene3d> — Shadow DOM style (3D canvas, шошго).
+   Өнгө бүгд nar.css-ийн --token-оос ирнэ (light/dark хоёуланд ажиллана).
+   Дүрэм: bold байхгүй, том UPPERCASE байхгүй, үсэрдэг анимаци байхгүй. */
+:host {
+  position: absolute;
+  inset: 0;
+  font-family: inherit;
+}
+.keep-host,
+.stage3d,
+.lbl-root {
   position: absolute;
   inset: 0;
 }
 .stage3d {
-  position: absolute;
-  inset: 0;
   overflow: hidden;
   touch-action: none;
 }
@@ -21,8 +28,6 @@
   cursor: grabbing;
 }
 .lbl-root {
-  position: absolute;
-  inset: 0;
   pointer-events: none;
   overflow: hidden;
 }
@@ -32,172 +37,339 @@
   top: 0;
   will-change: transform;
 }
+
+/* ---------- байрны нэр ---------- */
 .b3-label {
-  white-space: nowrap;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 .b3-name {
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #34322d;
-  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6);
+  height: 26px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 400;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .b3-name.n {
-  color: #f3eedf;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  /* шөнийн горим */
+  background: rgba(20, 20, 20, 0.85);
+  color: #f2f2f2;
 }
 .b3-name.sel {
-  color: #b8860b;
+  background: var(--ink);
+  color: var(--surface);
 }
 .b3-sub {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 8px;
+  height: 20px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
-.b3-sub.ok {
-  background: #1f7a4d;
-  color: #dff7e8;
+.b3-sub::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
 }
-.b3-sub.warn {
-  background: #9a6a12;
-  color: #fff1c9;
+.b3-sub.ok::before {
+  background: var(--ok-solid);
+}
+.b3-sub.warn::before {
+  background: var(--warn-solid);
 }
 .b3-sub.bad {
-  background: #b3363f;
-  color: #fff;
+  color: var(--bad);
 }
+.b3-sub.bad::before {
+  background: var(--bad-solid);
+}
+/* анхааруулга: үсрэхгүй, зөвхөн зөөлөн долгио */
 .b3-warn {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: #e0525a;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bad-solid);
   color: #fff;
-  font-size: 12px;
-  font-weight: 900;
+  font-size: 11px;
+  font-weight: 400;
   display: grid;
   place-items: center;
-  animation: bob 1s ease-in-out infinite;
 }
+.b3-warn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--bad-solid);
+  animation: ring 1.8s ease-out infinite;
+}
+@keyframes ring {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* ---------- зогсоолын шошго ---------- */
 .p3-tag {
-  white-space: nowrap;
-  padding: 0 6px;
   height: 22px;
   min-width: 22px;
-  border-radius: 6px;
-  color: #fff;
-  font-size: 11.5px;
-  font-weight: 900;
+  padding: 0 7px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-  animation: bob 2.6s ease-in-out infinite;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 .p3-tag.mine {
-  background: #2f8fe0;
-}
-.p3-tag.res {
-  background: #7c5cfc;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .p3-tag.free {
-  background: #2eae68;
+  background: var(--ok-solid);
+  color: #fff;
+}
+.p3-tag.res {
+  background: var(--ink);
+  color: var(--surface);
 }
 .p3-tag.own {
-  background: #14b8a6;
+  background: var(--surface);
+  color: var(--muted);
 }
 .p3-id {
-  font-size: 9.5px;
-  font-weight: 900;
-  color: rgba(255, 255, 255, 0.9);
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.8;
 }
-@keyframes bob {
-  50% {
-    transform: translateY(-5px);
-  }
-}
+
+/* ---------- мэдээллийн хөөс ---------- */
 .g3-bubble {
   position: relative;
+  max-width: 220px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-width: 220px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.94);
-  color: #1f2937;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
-  border-left: 4px solid #0a72b8;
-  backdrop-filter: blur(6px);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
   transform: translateY(-50%);
-  animation: bob 2.4s ease-in-out infinite;
-}
-.g3-bubble b {
-  font-size: 12.5px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-.g3-bubble span {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #5b6472;
 }
 .g3-bubble::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
   background: inherit;
   transform: translateX(-50%) rotate(45deg);
-  border-radius: 0 0 3px 0;
 }
-.g3-bubble.bad {
-  border-left-color: #e0525a;
+.g3-bubble b {
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.g3-bubble span {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .g3-bubble.bad span {
-  color: #c2333c;
+  color: var(--bad);
 }
-.g3-bubble.ok {
-  border-left-color: #2eae68;
+.g3-bubble.ok span {
+  color: var(--ok);
 }
 .g3-bubble.n {
-  background: rgba(22, 28, 52, 0.92);
-  color: #f3f4f6;
+  background: rgba(20, 20, 20, 0.9);
+  color: #f2f2f2;
 }
 .g3-bubble.n span {
-  color: #b8c0d4;
+  color: #a6a6a6;
 }
-.b3-name {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
-  backdrop-filter: blur(4px);
-  text-shadow: none;
-  font-size: 12.5px;
+
+/* ---------- <sokh-worker-scene>: засварын жижиг анимаци ---------- */
+.wscene {
+  border-radius: var(--r-s, 14px);
+  background: var(--surface2);
+  padding-top: 6px;
 }
-.b3-name.n {
-  background: rgba(20, 26, 50, 0.78);
-  text-shadow: none;
+.wscene svg {
+  width: 100%;
+  height: 150px;
 }
-.b3-name.sel {
-  background: #f4c536;
-  color: #3a2c05;
+.wscene.ph {
+  height: 96px;
+  display: grid;
+  place-items: center;
 }
-@media (prefers-reduced-motion: reduce) {
-  .g3-bubble {
-    animation: none;
+/* хөдөлгөөн тайван, удаан */
+.wk-bob {
+  animation: wkBob 2s ease-in-out infinite;
+}
+@keyframes wkBob {
+  50% {
+    transform: translateY(-1px);
   }
 }
-/* host-ийг эзэмшигч (map-box, park-box) байрлуулна */
-:host {
-  position: absolute;
-  inset: 0;
+.wk-arm {
+  transform-box: fill-box;
+  transform-origin: 10% 10%;
+  animation: wkArm 0.9s ease-in-out infinite alternate;
+}
+@keyframes wkArm {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+.hammer {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: hammer 0.7s ease-in-out infinite alternate;
+}
+@keyframes hammer {
+  from {
+    transform: rotate(-50deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+.spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark 1.4s ease-out infinite;
+}
+@keyframes spark {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+.door-l {
+  animation: doorL 3s ease-in-out infinite;
+}
+@keyframes doorL {
+  50% {
+    transform: translateX(-6px);
+  }
+}
+.door-r {
+  animation: doorR 3s ease-in-out infinite;
+}
+@keyframes doorR {
+  50% {
+    transform: translateX(6px);
+  }
+}
+.blink {
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+.bulb {
+  animation: bulb 3s ease-in-out infinite;
+}
+@keyframes bulb {
+  0%,
+  100% {
+    fill: var(--muted);
+  }
+  50% {
+    fill: #ffd25a;
+  }
+}
+.wdrop {
+  animation: wdrop 1.8s ease-in infinite;
+}
+@keyframes wdrop {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(36px);
+    opacity: 0;
+  }
+}
+.walk {
+  animation: walk 7s linear infinite;
+}
+@keyframes walk {
+  from {
+    transform: translateX(-50px);
+  }
+  to {
+    transform: translateX(260px);
+  }
+}
+.leg-a,
+.leg-b {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: leg 0.6s ease-in-out infinite alternate;
+}
+.leg-b {
+  animation-direction: alternate-reverse;
+}
+@keyframes leg {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
+}
+
+/* хөдөлгөөн багасгах тохиргоотой хэрэглэгчид бүх анимацийг зогсооно */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
 }

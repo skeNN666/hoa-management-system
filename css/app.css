@@ -34,19 +34,19 @@
   border-color: transparent;
 }
 .acc-card {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 .acc-card .th {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--surface);
 }
 .acc-soft {
   background: var(--accent-soft);
 }
 .soft-box {
   background: var(--surface2);
-  border-radius: 12px;
+  border-radius: var(--r-s);
 }
 .dim {
   opacity: 0.62;
@@ -154,7 +154,7 @@
   padding: 0 12px;
   border-radius: 11px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--side-mu);
   transition:
     background 0.15s,
@@ -191,7 +191,7 @@
 .nav-kid.on {
   background: var(--accent);
   color: #fff;
-  font-weight: 700;
+  font-weight: 400;
 }
 .theme-btn {
   width: 44px;
@@ -216,7 +216,7 @@
   border-radius: 11px;
   background: var(--side-soft);
   color: var(--bad);
-  font-weight: 800;
+  font-weight: 400;
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -247,7 +247,7 @@
 .hdr-title {
   flex: 1;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 @media (min-width: 1024px) {
@@ -270,7 +270,7 @@
   background: var(--ok-soft);
   color: var(--ok);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 400;
 }
 .live-dot {
   position: relative;
@@ -336,7 +336,7 @@
   justify-content: center;
   gap: 2px;
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--muted);
   position: relative;
 }
@@ -455,7 +455,7 @@
 .toast-ic {
   width: 36px;
   height: 36px;
-  border-radius: 12px;
+  border-radius: 50%;
   color: #fff;
   display: grid;
   place-items: center;
@@ -545,7 +545,7 @@
   padding: 0 16px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 400;
   white-space: nowrap;
   color: #4a463e;
 }
@@ -557,33 +557,379 @@
   position: absolute;
   right: 12px;
   bottom: 72px;
-  width: min(320px, calc(100% - 24px));
-  border-radius: 16px;
-  background: #2b2a27;
-  color: #f3eedf;
-  border-left: 3px solid var(--gold);
-  padding: 16px;
+  width: min(340px, calc(100% - 24px));
+  max-height: calc(100% - 96px);
+  overflow-y: auto;
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   box-shadow: var(--sh-pop);
 }
 @media (min-width: 640px) {
   .map-card {
-    bottom: 16px;
+    top: 68px; /* өдөр/шөнө товчны доор */
+    bottom: auto;
+    right: 16px;
+    max-height: calc(100% - 84px);
   }
 }
-.gold-t {
-  color: var(--gold);
-  letter-spacing: 0.14em;
+.mc-x {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface2);
+}
+.mc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.mc-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--r-s);
+  background: var(--surface2);
+}
+.mc-n {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.mc-l {
+  font-size: 12px;
+  color: var(--muted);
 }
 .mc-mu {
-  color: #b9b2a2;
+  color: var(--muted);
 }
 .bar.dk {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--surface2);
 }
-/* ---------- dashboard / tables ---------- */
+/* ---------- Хянах самбар ----------
+   Зөвхөн арга хэмжээ шаардсан зүйл харагдана: яаралтай → өнөөдөр → төлбөр. */
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.d-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding: 4px 0 20px;
+}
+.d-date {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.d-day {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.d-date-t {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.d-date-t span:first-child {
+  color: var(--ink);
+}
+.d-hello {
+  flex: 1 1 360px;
+}
+@media (min-width: 1024px) {
+  .d-hello {
+    text-align: right;
+  }
+}
+.d-h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.d-mu {
+  color: var(--muted);
+}
+
+.d-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 720px) {
+  .d-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .d-wide {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 1180px) {
+  .d-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.d-full {
+  grid-column: 1 / -1;
+}
+.d-card {
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--r);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.d-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.d-ic {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.d-ic.bad {
+  border-color: var(--bad-soft);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.d-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn-solid);
+}
+.d-chip.bad i {
+  background: var(--bad-solid);
+}
+.d-chip.acc i {
+  background: var(--accent-bright);
+}
+.d-n {
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.d-cur {
+  font-size: 20px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.d-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.d-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+.d-title {
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+/* яаралтай */
+.d-urow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+}
+.d-urow + .d-urow {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.d-urow + .d-urow .d-title {
+  font-size: 15px;
+}
+.d-utext {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.d-tag {
+  font-size: 13px;
+  color: var(--bad);
+}
+
+/* товч: хар pill + улбар шар сумтай дугуй */
+.d-go {
+  align-self: flex-start;
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 6px 0 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.d-go > i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-bright);
+  color: #fff;
+}
+.d-go.acc {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.d-go.acc > i {
+  background: var(--surface);
+  color: var(--accent);
+}
+.d-urow .d-go {
+  margin-top: 0;
+  align-self: center;
+}
+.d-btn {
+  height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.d-self {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.d-ic.ok {
+  border-color: var(--ok-soft);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+/* шүүлтүүр: байраар */
+.d-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.d-pill {
+  height: 38px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13.5px;
+}
+.d-pill.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.d-pill-n {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--bad-solid);
+  color: #fff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* 5 алхамтай явц */
+.d-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.d-steps > i {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface2);
+}
+.d-steps > i.on {
+  background: var(--accent-bright);
+}
+.d-btn:hover,
+.d-go:hover {
+  filter: brightness(1.08);
+}
+
+/* төлбөр */
+.d-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.d-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface2);
+  overflow: hidden;
+}
+.d-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-bright);
+  transition: width 0.7s;
+}
+
+/* ---------- tables ---------- */
 .tile-sub {
   min-height: 32px;
 }
@@ -632,65 +978,84 @@
     grid-template-columns: 1fr 120px 120px 56px;
   }
 }
-/* ---------- leak monitor ---------- */
-.leak-panel {
+/* ---------- Ус алдалт ---------- */
+.lk-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+  padding: 18px 22px;
+}
+.lk-status.bad {
+  border-color: var(--bad-solid);
+}
+.lk-big-ic {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.lk-big-ic.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.lk-big-ic.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.lk-dot {
+  margin-left: 6px;
+}
+/* байрны 3D зураг: бараан дэвсгэр дээр зурагддаг тул дотор нь бараан тайз */
+.leak-stage {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  padding: 14px;
+  border-radius: var(--r-s);
+  background: #12233b;
+  color: #e4ebf3;
+  min-height: 360px;
+}
+.leak-stage.storm {
+  background: #2a1c30;
+}
+.lk-card {
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  color: #e4ebf3;
-  box-shadow: var(--sh-pop);
-  background: radial-gradient(120% 70% at 50% 0%, #24426d, #12233b 55%, #0a1424);
+  gap: 12px;
 }
-@media (min-width: 640px) {
-  .leak-panel {
-    padding: 20px;
-  }
+.lk-card.on {
+  border-color: var(--bad-solid);
 }
-.leak-panel.storm {
-  background: radial-gradient(120% 70% at 50% 0%, #3a2a4a, #1a1f38 55%, #0a1424);
+.lk-addr {
+  font-size: 14px;
+  text-align: left;
 }
-.leak-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(60% 50% at 50% 30%, rgba(255, 90, 78, 0.16), transparent 70%);
+.lk-addr:hover {
+  color: var(--accent);
 }
-.seg.dark-seg {
-  background: rgba(255, 255, 255, 0.1);
+.lk-prog {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
 }
-.seg.dark-seg > button {
-  color: #b7c6d6;
-}
-.seg.dark-seg > button.on {
-  background: #fff;
-  color: #0f1b2d;
-}
-.lk-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 12px;
+.lk-prog > i {
+  height: 6px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.07);
-  color: #b7c6d6;
-  font-size: 12.5px;
-  font-weight: 700;
+  background: var(--surface2);
 }
-.lk-stat.hot {
-  background: rgba(255, 90, 78, 0.2);
-  border-color: rgba(255, 90, 78, 0.5);
-  color: #ffd0cc;
+.lk-prog > i.done {
+  background: var(--accent-bright);
+}
+.lk-prog.alarm > i.done {
+  background: var(--bad-solid);
 }
 .lk-ic {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   color: #fff;
@@ -733,7 +1098,7 @@
 }
 .steps li.done {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 400;
 }
 .steps li.done .st-dot {
   background: var(--accent);
@@ -778,7 +1143,7 @@
   background: var(--accent);
   color: #fff;
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 400;
   padding: 2px 0;
 }
 .cal b {
@@ -844,7 +1209,7 @@
   text-align: center;
   color: var(--faint);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 400;
 }
 @media (min-width: 640px) {
   .chart-x {
@@ -860,21 +1225,18 @@
     width: 256px;
   }
 }
+/* айлын тор: төлсөн айл саармаг, зөвхөн асуудалтай айл өнгөтэй — нүдэнд амар */
 .floors {
   min-width: 520px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px;
-  border-radius: 16px;
-  background: var(--surface2);
 }
 .fl-n {
   width: 28px;
   text-align: right;
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--faint);
+  font-size: 11px;
+  color: var(--muted);
 }
 .fl-row {
   flex: 1;
@@ -883,26 +1245,77 @@
   gap: 4px;
 }
 .unit {
-  height: 24px;
-  border-radius: 6px;
-  font-size: 10px;
-  font-weight: 800;
-  color: #fff;
+  position: relative;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 11.5px;
   text-align: center;
-  opacity: 0.9;
   font-variant-numeric: tabular-nums;
+  background: var(--surface2);
+  color: var(--muted);
   transition:
-    opacity 0.15s,
-    box-shadow 0.15s;
+    background 0.15s,
+    opacity 0.15s;
 }
 .unit:hover {
-  opacity: 1;
+  background: var(--line);
+  color: var(--ink);
+}
+.unit.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+/* хугацаа хэтэрсэн: өнгөгүйгээр ч ялгагдах цэг */
+.unit.bad::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--bad-solid);
+}
+.unit.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 .unit.sel {
-  opacity: 1;
-  box-shadow:
-    0 0 0 2px var(--surface2),
-    0 0 0 4px var(--accent);
+  box-shadow: 0 0 0 2px var(--ink);
+  color: var(--ink);
+}
+.debt-only .unit.ok {
+  opacity: 0.25;
+}
+.u-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.u-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.u-legend .num {
+  color: var(--ink);
+}
+.u-key {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--surface2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.u-key.bad {
+  background: var(--bad-soft);
+  box-shadow: inset 0 0 0 1px var(--bad-solid);
+}
+.u-key.warn {
+  background: var(--warn-soft);
+  box-shadow: inset 0 0 0 1px var(--warn-solid);
 }
 /* ---------- requests kanban / staff ---------- */
 .kan {
@@ -1039,6 +1452,198 @@
   place-items: center;
 }
 /* ---------- resident ---------- */
+/* 2D зогсоол: дээрээс харсан асфальт, цагаан зураас, машин, мэдрэгчийн гэрэл */
+.asphalt {
+  --line-w: rgba(255, 255, 255, 0.78);
+  min-width: calc(var(--cols, 12) * 44px);
+  padding: 14px 16px;
+  border-radius: var(--r-s);
+  background: #3b3e44;
+  display: flex;
+  flex-direction: column;
+}
+.bays {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 12), minmax(40px, 1fr));
+}
+.bay {
+  position: relative;
+  height: 84px;
+  border-right: 2px solid var(--line-w);
+  background: transparent;
+  color: #fff;
+  transition: background 0.15s;
+}
+.bay:first-child {
+  border-left: 2px solid var(--line-w);
+}
+.bay.top {
+  border-top: 2px solid var(--line-w);
+}
+.bay.bot {
+  border-bottom: 2px solid var(--line-w);
+}
+.bay:disabled {
+  cursor: default;
+  opacity: 1;
+}
+/* зогсоолын дугаар — арын зураасны дэргэд будсан мэт */
+.bay-n {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+.bay.top .bay-n {
+  top: 5px;
+}
+.bay.bot .bay-n {
+  bottom: 5px;
+}
+/* сул: мэдрэгчийн ногоон гэрэл */
+.bay.free::after,
+.bay.mine:not(.car)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.18);
+}
+.bay.free:not(:disabled):hover,
+.bay.free:not(:disabled):focus-visible {
+  background: rgba(74, 222, 128, 0.16);
+}
+/* машин: дээрээс харсан хэлбэр, хамар нь зам руу */
+.bay.car::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 26px;
+  margin-left: -13px;
+  top: 24px;
+  bottom: 8px;
+  border-radius: 7px 7px 5px 5px;
+  background: linear-gradient(
+    to bottom,
+    #c9ccd1 0 16%,
+    #6b7079 16% 30%,
+    #c9ccd1 30% 72%,
+    #6b7079 72% 82%,
+    #c9ccd1 82%
+  );
+}
+.bay.bot.car::before {
+  top: 8px;
+  bottom: 24px;
+  transform: rotate(180deg);
+}
+.bay.mine {
+  background: rgba(255, 255, 255, 0.1);
+}
+.bay.mine.car::before {
+  background: linear-gradient(
+    to bottom,
+    var(--accent-bright) 0 16%,
+    rgba(0, 0, 0, 0.45) 16% 30%,
+    var(--accent-bright) 30% 72%,
+    rgba(0, 0, 0, 0.45) 72% 82%,
+    var(--accent-bright) 82%
+  );
+}
+.bay.mine:not(.car)::after {
+  background: var(--accent-bright);
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+/* захиалгатай: шугамаар зурсан */
+.bay.res {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.14) 0 5px,
+    transparent 5px 11px
+  );
+}
+/* өөр айлын түрээсийн, хоосон */
+.bay.own::after {
+  content: 'түрээс';
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  top: 50%;
+  margin-top: -7px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.45);
+}
+/* машины зам: голын тасархай шар зураас */
+.lane {
+  position: relative;
+  height: 40px;
+  display: flex;
+  align-items: center;
+}
+.lane::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px dashed rgba(242, 194, 58, 0.75);
+}
+.lane > span {
+  position: relative;
+  padding: 0 8px 0 0;
+  background: #3b3e44;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.75);
+}
+/* эгнээ хоорондын зүлэг */
+.verge {
+  height: 14px;
+  margin: 8px 0;
+  border-radius: 7px;
+  background: #6f9a5a;
+}
+.lot-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lot-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lot-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.k-free {
+  background: #4ade80;
+}
+.k-car {
+  border-radius: 3px !important;
+  background: #9aa0a8;
+}
+.k-mine {
+  background: var(--accent-bright);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bay {
+    transition: none;
+  }
+}
 .free-box {
   width: 64px;
   height: 64px;
@@ -1108,7 +1713,7 @@
   overflow: hidden;
   padding: 8px;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--muted);
   background: var(--surface2);
 }
@@ -1193,7 +1798,7 @@
   border-radius: 9px;
   color: #fff;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 400;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -1203,7 +1808,7 @@
   padding: 0 14px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 400;
   border: 1.5px solid var(--line);
   background: var(--surface);
 }
@@ -1273,109 +1878,13 @@
   border-radius: 20px 20px 20px 6px;
   box-shadow: var(--sh-pop);
 }
-/* ---------- login ---------- */
+/* ---------- login: нэг багана, голлосон карт ---------- */
 .login {
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-}
-/* <1024px: зөвхөн нэвтрэх хэсэг (hero / skyline анимаци нуугдана) */
-@media (max-width: 1023px) {
-  .login #hero {
-    display: none;
-  }
-}
-@media (min-width: 1024px) {
-  /* хуудас яг дэлгэцийн өндөртэй: skyline (машинтай зам) үргэлж бүтэн харагдана,
-     нэвтрэх карт урт бол зөвхөн баруун тал дотроо гүйлгэнэ */
-  .login {
-    flex-direction: row;
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-  }
-  #hero {
-    width: 52%;
-  }
-}
-.lg-hero {
-  position: relative;
-  overflow: hidden;
-  background: #0b1626;
-  color: #fff;
-  height: 210px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 0 20px 24px;
-}
-@media (min-width: 640px) {
-  .lg-hero {
-    height: 280px;
-    padding: 0 40px 24px;
-  }
-}
-@media (min-width: 1024px) {
-  .lg-hero {
-    height: 100%;
-    justify-content: center;
-    padding: 0 80px;
-  }
-}
-sokh-skyline {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 70%;
-}
-@media (min-width: 1024px) {
-  sokh-skyline {
-    height: min(560px, 82vh); /* намхан дэлгэц дээр жижгэрнэ */
-  }
-}
-.lg-hero-fade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent, rgba(11, 22, 38, 0.3), rgba(11, 22, 38, 0.9));
-}
-@media (min-width: 1024px) {
-  .lg-hero-fade {
-    background: linear-gradient(
-      transparent,
-      rgba(11, 22, 38, 0.35) 45%,
-      rgba(11, 22, 38, 0.15) 100%
-    );
-  }
-}
-.lg-hero-in {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 560px;
-}
-@media (min-width: 1024px) {
-  .lg-hero-in {
-    gap: 16px;
-    margin-top: -160px;
-  }
-}
-.lg-h1 {
-  font-size: clamp(30px, 5vw, 48px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.lg-lead {
-  color: #d7e1ea;
-  font-size: 16px;
-}
-@media (min-width: 1024px) {
-  .lg-lead {
-    font-size: 18px;
-  }
+  background: var(--bg);
 }
 .lg-form {
   flex: 1;
@@ -1416,7 +1925,7 @@ sokh-skyline {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 400;
 }
 .ls-n {
   width: 24px;
@@ -1475,7 +1984,7 @@ sokh-skyline {
   height: 44px;
   border-radius: 12px;
   color: #fff;
-  font-weight: 800;
+  font-weight: 400;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -1645,23 +2154,20 @@ sokh-skyline {
   margin: 0 auto 16px;
 }
 .fund-alert {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 16px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  color: #fff;
-  overflow: hidden;
-  background: linear-gradient(100deg, #b8323a, #d24a52);
-  box-shadow: 0 6px 20px -10px rgba(194, 51, 60, 0.6);
+  padding: 16px 20px;
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
 }
 .fund-alert .fa-txt {
   min-width: 220px;
 }
 .fa-sub {
-  opacity: 0.9;
+  color: var(--muted);
 }
 .fa-ic {
   display: grid;
@@ -1669,35 +2175,33 @@ sokh-skyline {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.fa-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
 }
 .fa-bar {
+  flex: 1;
   height: 6px;
-  margin-top: 4px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.22);
+  border-radius: 999px;
+  background: var(--surface2);
   overflow: hidden;
   max-width: 420px;
 }
 .fa-bar > i {
   display: block;
   height: 100%;
-  border-radius: 6px;
-  background: #fff;
+  border-radius: 999px;
+  background: var(--bad-solid);
   transition: width 0.7s;
 }
 .fa-btns {
   margin-left: auto;
-}
-.fa-btns .btn:not(.p) {
-  background: rgba(255, 255, 255, 0.95);
-  color: #a3262e;
-  border-color: transparent;
-}
-.fa-btns .btn.p {
-  background: #3a0d10;
-  border-color: transparent;
 }
 .fund-meter.bad {
   border-color: color-mix(in srgb, var(--bad-solid) 45%, var(--line));
@@ -1742,7 +2246,7 @@ sokh-skyline {
   background: #f0b03e;
 }
 .cb3 {
-  background: #e0525a;
+  background: var(--bad-solid);
 }
 .cb4 {
   background: #7c5cfc;
@@ -1918,14 +2422,14 @@ sokh-skyline {
   stroke-width: 0.15;
 }
 .ly-t {
-  font: 800 2.2px var(--font);
+  font: 400 2.2px var(--font);
   fill: #0f1b2d;
   text-anchor: middle;
   pointer-events: none;
 }
 .ly-t.sm {
   font-size: 1.4px;
-  font-weight: 700;
+  font-weight: 400;
 }
 .ly-t.fl {
   fill: #566476;
@@ -2002,9 +2506,9 @@ sokh-skyline {
   opacity: 0.85;
 }
 .ly-dr.bad rect:first-child {
-  stroke: #e0525a;
+  stroke: var(--bad-solid);
   stroke-width: 0.6;
-  fill: #f2b8b1;
+  fill: var(--bad-tint);
 }
 .ly-lot.sel,
 .ly-play.sel,
@@ -2023,7 +2527,7 @@ sokh-skyline {
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 400;
   cursor: grab;
 }
 .ly-pal:active {
@@ -2085,30 +2589,41 @@ sokh-skyline {
   background: color-mix(in srgb, #14b8a6 16%, transparent);
   color: #0f8f81;
 }
-/* 3D map-ын карт: айл бүрийн тор */
+/* газрын зургийн карт: айл бүрийн тор */
 .mc-units {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+.mc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mc-legend > span {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.mc-legend .num {
+  color: var(--ink);
 }
 .mc-grid {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 180px;
-  overflow-y: auto;
 }
 .mc-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 .mc-row > span {
-  width: 16px;
-  font-size: 9px;
-  color: #b9b2a2;
+  width: 18px;
+  font-size: 11px;
+  color: var(--muted);
   text-align: right;
 }
 .mc-row > div {
@@ -2119,27 +2634,40 @@ sokh-skyline {
 }
 .mc-u {
   display: inline-block;
-  height: 8px;
-  min-width: 8px;
-  border-radius: 2px;
+  height: 10px;
+  min-width: 10px;
+  border-radius: 3px;
   border: 0;
   padding: 0;
   cursor: pointer;
-  background: #2eae68;
+  background: var(--ok-solid);
+}
+.mc-legend .mc-u {
+  width: 10px;
+  height: 10px;
+  min-width: 0;
+  cursor: default;
 }
 .mc-u.warn {
-  background: #f0b03e;
+  background: var(--warn-solid);
 }
 .mc-u.bad {
-  background: #e0525a;
+  background: var(--bad-solid);
 }
 .mc-u.wet {
   background: #4fb0f5;
-  box-shadow: 0 0 0 1px #fff;
-  animation: pulse2 1.2s ease-in-out infinite;
+  box-shadow:
+    0 0 0 1.5px var(--surface),
+    0 0 0 3px #4fb0f5;
 }
-.mc-u:hover {
-  outline: 1px solid #fff;
+.mc-u:hover,
+.mc-u:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.mc-hint {
+  font-size: 12px;
+  color: var(--muted);
 }
 /* дэвсгэр зурагтай үед доорх зургийг харж зурахын тулд */
 .ly-svg.has-bg .ly-lawn {
@@ -2153,7 +2681,7 @@ sokh-skyline {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--muted);
 }
 .lg-home:hover {
@@ -2171,7 +2699,7 @@ sokh-skyline {
   border-radius: var(--r-s);
   background: var(--warn-soft);
   color: var(--warn);
-  font-weight: 700;
+  font-weight: 400;
 }
 .lg-info svg {
   flex-shrink: 0;
@@ -2202,236 +2730,1237 @@ sokh-skyline {
   }
 }
 
-/* ---------- Ус хэрэглээ (js/water.js) ---------- */
-:root {
-  --w-cold: #1f6fc4;
-  --w-hot: #d46a26;
-  --w-elec: #7c4ddb;
-  --u-water: var(--w-cold);
-  --u-heat: var(--w-hot);
-  --u-elec: var(--w-elec);
+/* ---------- shell: цайвар саарал дэвсгэр, цагаан бөөрөнхий гадаргуу ---------- */
+html {
+  scroll-behavior: smooth;
 }
-.dark {
-  --w-cold: #3d8ad6;
-  --w-hot: #d46a26;
-  --w-elec: #9270e8;
+.app {
+  background: var(--bg);
 }
-.w-key {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  display: inline-block;
+.side {
+  width: 256px;
+  gap: 20px;
+  padding: 24px 16px;
+  border-right: 0;
 }
-.w-key.cold {
-  background: var(--w-cold);
+.side-brand {
+  gap: 10px;
+  padding: 0 6px;
 }
-.w-key.hot {
-  background: var(--w-hot);
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--surface);
 }
-.w-chart {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  height: 200px;
-  padding-top: 8px;
+.logo.lg {
+  border-radius: 50%;
 }
-.w-col {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+.side-profile {
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--side-soft);
+}
+.side-nav {
+  gap: 4px;
+  margin-right: -4px;
+  padding-right: 4px;
+}
+.nav-a {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+.nav-a.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.nav-kids {
+  margin-left: 22px;
+  border-left-color: var(--line);
+}
+.nav-kid {
+  border-radius: 999px;
+}
+.nav-kid.on {
+  background: var(--side-soft);
+  color: var(--side-fg);
+}
+.theme-btn,
+.logout {
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--side-soft);
+}
+.theme-btn {
+  width: 44px;
+}
+.logout {
+  color: var(--side-fg);
+}
+.hdr {
+  height: 76px;
+  background: transparent;
+  border-bottom: 0;
+}
+.hdr-title {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.live {
+  height: 36px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.main {
+  padding: 4px 16px 20px;
+}
+@media (min-width: 1024px) {
+  .main {
+    padding: 4px 32px 32px;
+  }
+}
+@media (min-width: 1440px) {
+  .main {
+    padding: 4px 40px 40px;
+  }
+}
+.view {
+  max-width: 1440px;
+}
+.bnav {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-radius: 0;
+  border-width: 0;
+  box-shadow: none;
+  background: var(--surface);
+}
+.bn-a {
+  border-radius: 999px;
+}
+.bn-a.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.main.has-bnav {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .main.has-bnav {
+    padding-bottom: 32px;
+  }
+}
+.drawer-panel {
+  box-shadow: var(--sh-pop);
+}
+.card {
+  box-shadow: none;
+}
+.card.lift:hover {
+  transform: translateY(-1px);
+}
+.btn.p:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.trow:hover {
+  background: var(--surface2);
+}
+
+/* ---------- sign-in and account forms ---------- */
+.lg-form {
+  background: var(--bg);
+}
+@media (min-width: 640px) {
+  .lg-form {
+    align-items: center;
+    padding: 40px;
+  }
+}
+
+.lg-card {
+  border-radius: 14px;
+  padding: 24px;
+  gap: 20px;
+  box-shadow: 0 12px 36px rgba(27, 44, 37, 0.07);
+}
+
+@media (min-width: 640px) {
+  .lg-card {
+    padding: 30px;
+  }
+}
+
+.cx-item,
+.role {
+  border-radius: 10px;
+}
+
+.cx-item.on {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.role.on {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+@media (max-width: 639px) {
+  .lg-form {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .lg-card {
+    padding: 20px;
+    box-shadow: var(--sh-card);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- хүсэлт: жагсаалт ---------- */
+.r-list {
+  padding: 6px 22px;
+  gap: 0;
+}
+.r-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 18px;
+  width: 100%;
+  padding: 16px 0;
+  text-align: left;
+  background: none;
+  border-radius: 0;
+}
+.r-row + .r-row {
+  border-top: 1px solid var(--line);
+}
+.r-row:hover .r-title {
+  color: var(--accent);
+}
+.r-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.r-dot.hi {
+  background: var(--bad-solid);
+}
+.r-main {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+.r-title {
+  font-size: 15px;
+  line-height: 1.35;
+  transition: color 0.15s;
+}
+.r-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+.r-hi {
+  color: var(--bad);
+}
+.r-time {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.r-row.late .r-time {
+  color: var(--bad);
+}
+.r-who {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  min-width: 110px;
+  text-align: right;
+}
+.r-go {
+  height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 10px;
-  padding: 4px 2px 0;
-  font: inherit;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.r-row.late .r-go {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.r-n {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface2);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.d-pill.on .r-n {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--surface);
+}
+.r-n.hot,
+.d-pill.on .r-n.hot {
+  background: var(--bad-solid);
+  color: #fff;
+}
+.r-empty {
+  flex-direction: row;
+  align-items: center;
+}
+.r-st {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+}
+.r-st.on {
+  border-color: var(--ink);
+}
+@media (max-width: 640px) {
+  .r-row {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+  }
+  .r-time {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .r-go,
+  .r-who {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ---------- sidebar: зөөлөн хөдөлгөөн (nav-motion.js-тэй хамт) ---------- */
+.side-nav {
+  position: relative;
+}
+.nav-ind {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    transform 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.2s;
+}
+.side-nav > *:not(.nav-ind) {
+  position: relative;
+  z-index: 1;
+}
+/* indicator байгаа үед pill-ийг indicator өөрөө зурна */
+.side-nav.has-ind .nav-a.on {
+  background: transparent;
+}
+.nav-a {
+  transition:
+    background 0.25s ease,
+    color 0.3s ease;
+}
+.nav-a svg {
+  flex: none;
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav-a:hover:not(.on) svg {
+  transform: translateX(2px);
+}
+.nav-a:active {
+  transform: scale(0.98);
+}
+.nav-a.on:hover {
+  background: transparent;
+  color: var(--surface);
+}
+.side-nav:not(.has-ind) .nav-a.on:hover {
+  background: var(--ink);
+}
+/* дэд цэс: гулсаж нээгдэнэ */
+.nav-kids {
+  animation: kidsIn 0.36s cubic-bezier(0.32, 0.72, 0, 1) both;
+  transform-origin: top;
+}
+@keyframes kidsIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+.nav-kid {
+  transition:
+    background 0.25s ease,
+    color 0.25s ease,
+    padding 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav-kid:hover:not(.on) {
+  padding-left: 14px;
+}
+/* тоон тэмдэг: зөөлөн гарч ирнэ */
+.side-nav .badge {
+  animation: badgeIn 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes badgeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.theme-btn,
+.logout {
+  transition:
+    background 0.25s ease,
+    transform 0.2s ease;
+}
+.theme-btn:hover,
+.logout:hover {
+  background: var(--line);
+}
+.theme-btn:active,
+.logout:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-ind,
+  .nav-a,
+  .nav-a svg,
+  .nav-kid,
+  .nav-kids,
+  .side-nav .badge {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- sidebar: хотхоны «лого» — тухайн хотхоны өөрийн дүрс ----------
+   nav-motion.js нь D.LAYOUT-аас байр бүрийн давхрын тоог уншиж,
+   жижиг skyline зурна. Хотхон бүр өөр дүрстэй болно. */
+.sb {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  height: auto;
+  padding: 14px 14px 12px;
+  border-radius: 20px;
+  background: var(--bg);
+  position: relative;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--ink);
+}
+.sb-sky {
+  display: block;
+  width: 100%;
+  height: 58px;
+  overflow: visible;
+}
+.sb-b {
+  fill: var(--ink);
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+.sb-w {
+  fill: var(--bg);
+}
+.sb-w.lit {
+  fill: var(--brand);
+}
+.sb-ground {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.sb-sun {
+  fill: var(--brand);
+}
+.sb-moon {
+  fill: var(--ink);
+}
+.sb-txt {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sb-name {
+  display: block;
+  font-size: 16px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.sb-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sb-mark {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.sb .side-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+/* анх ачаалахад байрнууд доороос ургаж гарна */
+.sb.intro .sb-b {
+  animation: sbGrow 0.9s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+.sb.intro .sb-w {
+  animation: sbFade 0.6s ease both;
+  animation-delay: calc(var(--i) * 70ms + 500ms);
+}
+.sb.intro .sb-sun,
+.sb.intro .sb-moon {
+  animation: sbRise 1.2s cubic-bezier(0.32, 0.72, 0, 1) 0.3s both;
+}
+@keyframes sbGrow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes sbFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sbRise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+/* хэдэн цонх аажмаар асч унтарна — хотхон «амьд» харагдана */
+.sb-w.tw {
+  animation: sbTw 7s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+@keyframes sbTw {
+  0%,
+  100% {
+    fill: var(--bg);
+  }
+  45%,
+  70% {
+    fill: var(--brand);
+  }
+}
+.sb:hover .sb-b {
+  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb *,
+  .sb.intro * {
+    animation: none !important;
+  }
+}
+
+/* ---------- илүү тод: цайвар (pale) харагдахаас сэргийлнэ ---------- */
+.d-ic {
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+.d-ic.bad,
+.fa-ic {
+  background: var(--bad-solid);
+  border-color: transparent;
+  color: #fff;
+}
+.d-ic.ok {
+  background: var(--ok-solid);
+  color: #fff;
+}
+.d-btn {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.d-btn:hover {
+  background: var(--ink);
+  color: var(--surface);
+  filter: none;
+}
+.d-title,
+.r-title {
+  color: var(--ink);
+}
+.d-chip {
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+.fa-bar,
+.d-bar {
+  background: var(--bg);
+}
+.sb {
+  background:
+    radial-gradient(120% 90% at 100% 0%, var(--brand-2), transparent 60%),
+    radial-gradient(90% 80% at 0% 100%, var(--brand), transparent 70%), var(--deep);
+  color: #fff;
+}
+.sb .sb-b {
+  fill: rgba(255, 255, 255, 0.92);
+}
+.sb .sb-w {
+  fill: var(--deep);
+}
+.sb .sb-w.lit {
+  fill: #ffd25a;
+}
+.sb .sb-sun {
+  fill: var(--brand-3);
+}
+.sb .sb-moon {
+  fill: #fff;
+}
+.sb .sb-cut {
+  fill: var(--deep);
+}
+.sb .sb-ground {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+.sb .sb-meta {
+  color: rgba(255, 255, 255, 0.75);
+}
+.sb .sb-mark {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+@keyframes sbTw {
+  0%,
+  100% {
+    fill: var(--deep);
+  }
+  45%,
+  70% {
+    fill: #ffd25a;
+  }
+}
+.nav-a svg {
+  color: var(--ink);
+}
+.nav-a.on svg {
   color: inherit;
 }
-.w-col:hover,
-.w-col:focus-visible,
-.w-col.sel {
-  background: var(--surface2);
-  outline: none;
+
+/* ================= HERO: хянах самбарын толгой (gradient + хотхоны skyline) ================= */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 300px;
+  margin-bottom: 4px;
+  padding: 32px 36px;
+  border-radius: 28px;
+  background: var(--deep);
+  color: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 36px;
 }
-.w-stack {
-  width: min(100%, 36px);
-  min-height: 4px;
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.hero-bg i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.9;
+  will-change: transform;
+}
+.hero-bg .hb1 {
+  width: 60%;
+  height: 130%;
+  left: -12%;
+  top: -10%;
+  background: var(--brand);
+  animation: hbA 18s ease-in-out infinite alternate;
+}
+.hero-bg .hb2 {
+  width: 55%;
+  height: 120%;
+  left: 30%;
+  top: -40%;
+  background: var(--brand-2);
+  animation: hbB 22s ease-in-out infinite alternate;
+}
+.hero-bg .hb3 {
+  width: 40%;
+  height: 90%;
+  right: -8%;
+  bottom: -40%;
+  background: var(--brand-3);
+  opacity: 0.75;
+  animation: hbC 16s ease-in-out infinite alternate;
+}
+@keyframes hbA {
+  to {
+    transform: translate(12%, 8%) scale(1.1);
+  }
+}
+@keyframes hbB {
+  to {
+    transform: translate(-10%, 14%) scale(0.92);
+  }
+}
+@keyframes hbC {
+  to {
+    transform: translate(-18%, -10%) scale(1.15);
+  }
+}
+/* нарийн цэгэн тор — зурган дээрх шиг */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1.5px);
+  background-size: 44px 44px;
+  background-position: 22px 22px;
+  mask-image: linear-gradient(90deg, #000, transparent 70%);
+}
+.hero-sky {
+  position: absolute;
+  z-index: -1;
+  right: 2%;
+  bottom: 0;
+  width: min(560px, 55%);
+  height: auto;
+  pointer-events: none;
+}
+.hero-sky .sb-b {
+  fill: rgba(255, 255, 255, 0.14);
+}
+.hero-sky .sb-w {
+  fill: rgba(255, 255, 255, 0.12);
+}
+.hero-sky .sb-w.lit {
+  fill: #ffd25a;
+}
+.hero-sky .sb-ground {
+  stroke: rgba(255, 255, 255, 0.25);
+}
+.hero-sky .sb-b {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: sbGrow 1.1s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation-delay: calc(var(--i) * 80ms);
+}
+.hero-sky .sb-w.tw {
+  animation: heroTw 7s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+@keyframes heroTw {
+  0%,
+  100% {
+    fill: rgba(255, 255, 255, 0.12);
+  }
+  45%,
+  70% {
+    fill: #ffd25a;
+  }
+}
+.hero-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 620px;
+  animation: heroIn 0.8s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.hero-k {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+}
+.hero-h {
+  font-size: clamp(34px, 4.4vw, 60px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 400;
+}
+.hero-p {
+  font-size: clamp(16px, 1.5vw, 20px);
+  color: rgba(255, 255, 255, 0.82);
+}
+.hero-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  animation: heroIn 0.8s cubic-bezier(0.32, 0.72, 0, 1) 0.15s both;
+}
+.hero-num {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  color: #fff;
+  text-decoration: none;
 }
-.w-stack i {
+.hero-n {
+  font-size: clamp(44px, 5vw, 72px);
+  line-height: 1;
+  font-weight: 200;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.hero-l {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+}
+.hero-num:hover .hero-n {
+  transform: translateY(-4px);
+}
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (max-width: 640px) {
+  .hero {
+    padding: 24px 22px;
+    min-height: 0;
+  }
+  .hero-sky {
+    width: 80%;
+    opacity: 0.6;
+  }
+}
+
+/* картын дүрс: gradient хавтан */
+.d-ic.bad,
+.fa-ic {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  color: #fff;
+}
+.d-card .d-top .d-ic:not(.bad):not(.ok) {
+  background: var(--deep);
+  color: #fff;
+}
+.d-go > i {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+}
+.fa-bar > i,
+.d-bar > i {
+  background: linear-gradient(90deg, var(--brand), var(--brand-2), var(--brand-3));
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero *,
+  .hero-bg i {
+    animation: none !important;
+  }
+}
+@media (max-width: 640px) {
+  .hero-nums {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .hero-n {
+    font-size: 38px;
+  }
+  .hero-l {
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+  }
+  .hero-k {
+    letter-spacing: 0.12em;
+  }
+}
+
+/* ================= LOGIN: уул, хотхон, нуурын тусгалтай арын зураг + шил карт ================= */
+.lg-scenic .login,
+.lg-scenic .lg-form {
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+.lg-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--deep);
+}
+.lg-scene svg {
+  width: 100%;
+  height: 100%;
   display: block;
-  min-height: 2px;
 }
-.w-stack i:first-child {
-  border-radius: 4px 4px 0 0;
+.lgs-halo {
+  fill: #fff;
+  opacity: 0.06;
 }
-.w-stack i.hot,
-.w-stack i.gcal,
-.w-key.gcal {
-  background: var(--w-hot);
+.lgs-sun,
+.lgs-moon {
+  fill: #fff;
+  opacity: 0.95;
 }
-.w-stack i.cold {
-  background: var(--w-cold);
+.lgs-moon {
+  filter: drop-shadow(0 0 30px rgba(255, 255, 255, 0.5));
 }
-.w-stack i.kwh,
-.w-key.kwh {
-  background: var(--w-elec);
+.lgs-orb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lgOrb 1.6s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-.u-pick {
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  transition: box-shadow 0.15s;
+@keyframes lgOrb {
+  from {
+    transform: translateY(80px);
+    opacity: 0;
+  }
 }
-.u-pick.on {
-  box-shadow:
-    0 0 0 2px var(--accent),
-    var(--sh-card);
+.lgs-star {
+  fill: #fff;
+  animation: lgStar 5s ease-in-out infinite;
+  animation-delay: var(--d);
 }
-.u-ic.water {
-  background: color-mix(in srgb, var(--w-cold) 16%, transparent);
-  color: var(--w-cold);
+@keyframes lgStar {
+  50% {
+    opacity: 0.25;
+  }
 }
-.u-ic.heat {
-  background: color-mix(in srgb, var(--w-hot) 16%, transparent);
-  color: var(--w-hot);
-}
-.u-ic.elec {
-  background: color-mix(in srgb, var(--w-elec) 16%, transparent);
-  color: var(--w-elec);
-}
-.w-col.part .w-stack i {
+.lgs-far {
+  fill: color-mix(in srgb, var(--brand) 45%, var(--deep));
   opacity: 0.55;
 }
-.w-val {
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
+.lgs-mid {
+  fill: color-mix(in srgb, var(--brand) 40%, var(--deep));
+  opacity: 0.8;
 }
-.w-lbl {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-  padding-bottom: 2px;
-  white-space: nowrap;
+.lgs-near {
+  fill: color-mix(in srgb, var(--brand) 22%, var(--deep));
 }
-.w-tip {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  width: max-content;
-  max-width: 220px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.35;
+.lgs-city rect:not(.lgs-w) {
+  fill: color-mix(in srgb, var(--brand) 12%, var(--deep));
+}
+.lgs-w {
+  fill: #ffd25a;
+}
+.lgs-w.tw {
+  animation: lgStar 6s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+.lgs-b {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: sbGrow 1.2s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation-delay: calc(var(--i) * 90ms);
+}
+.lgs-tree {
+  fill: var(--deep);
+}
+.lgs-refl {
+  opacity: 0.22;
+}
+.lgs-refl .lgs-b {
+  animation: none;
+}
+.lgs-ripple rect {
+  fill: #fff;
+  opacity: 0.12;
+  animation: lgRip 9s ease-in-out infinite alternate;
+}
+@keyframes lgRip {
+  to {
+    transform: translateX(60px);
+  }
+}
+/* «Тавтай морил» — зүүн талд, том */
+.lg-welcome {
+  position: fixed;
+  z-index: 1;
+  left: 7vw;
+  top: 9vh;
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+  color: #fff;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.12s;
 }
-.w-col:first-child .w-tip {
-  left: 0;
-  transform: none;
+.lg-mark {
+  font-size: 13px;
+  letter-spacing: 0.4em;
+  opacity: 0.85;
 }
-.w-col:last-child .w-tip {
-  left: auto;
-  right: 0;
-  transform: none;
+.lg-hi {
+  font-size: clamp(56px, 7vw, 104px);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-weight: 200;
+  animation: heroIn 0.9s cubic-bezier(0.32, 0.72, 0, 1) 0.2s both;
 }
-.w-col:hover .w-tip,
-.w-col:focus-visible .w-tip {
-  opacity: 1;
+.lg-sub {
+  font-size: 16px;
+  opacity: 0.8;
+  animation: heroIn 0.9s cubic-bezier(0.32, 0.72, 0, 1) 0.35s both;
 }
-/* айлын хэрэглээний heatmap (нэг өнгө: бага → их) */
-.unit.wq0 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 18%, var(--surface));
-  color: var(--ink);
+@media (min-width: 1024px) {
+  .lg-welcome {
+    display: flex;
+  }
+  .lg-scenic .lg-form {
+    justify-content: flex-end;
+    padding-right: 8vw;
+  }
 }
-.unit.wq1 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 38%, var(--surface));
-  color: var(--ink);
+/* шил карт */
+.lg-scenic .lg-card {
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 28px;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.45);
+  animation: heroIn 0.8s cubic-bezier(0.32, 0.72, 0, 1) 0.1s both;
 }
-.unit.wq2 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 60%, var(--surface));
+.dark.lg-scenic .lg-card,
+.dark .lg-scenic .lg-card {
+  background: rgba(26, 26, 26, 0.72);
+  border-color: rgba(255, 255, 255, 0.1);
 }
-.unit.wq3 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 80%, var(--surface));
+.lg-scenic .lg-card .cx-item,
+.lg-scenic .lg-card .soft-box,
+.lg-scenic .lg-card .demo-box {
+  background: rgba(255, 255, 255, 0.6);
 }
-.unit.wq4 {
-  background: var(--u-c, var(--w-cold));
+@media (prefers-reduced-motion: reduce) {
+  .lg-scene *,
+  .lg-welcome * {
+    animation: none !important;
+  }
 }
-/* хэт их хэрэглээ: аль ч өнгөн дээр тод харагдах хоёр давхар хүрээ */
-.unit.whigh {
-  box-shadow:
-    inset 0 0 0 2px var(--bad-solid),
-    inset 0 0 0 4px var(--ink);
+/* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө */
+.lg-scenic .cx-logo {
+  background: var(--accent) !important;
+  color: #fff;
 }
-.unit.whigh.sel {
-  box-shadow:
-    inset 0 0 0 2px var(--bad-solid),
-    inset 0 0 0 4px var(--ink),
-    0 0 0 2px var(--surface2),
-    0 0 0 4px var(--accent);
+
+/* ---------- HERO: нэвтрэх хуудасны ландшафт (js/landscape.js) ---------- */
+.hero-land {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
 }
-/* заалт оруулаагүй айл */
-.unit.wnone,
-.w-sw.wnone {
-  background: var(--surface);
-  color: var(--faint, var(--muted));
-  box-shadow: inset 0 0 0 1px var(--line, currentColor);
-  background-image: repeating-linear-gradient(
-    135deg,
-    transparent 0 4px,
-    color-mix(in srgb, var(--ink) 6%, transparent) 4px 6px
+.hero-land svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* текст уншигдахуйц: зүүн тал бараан */
+.hero.has-land::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--deep) 75%, transparent),
+    transparent 62%
   );
 }
-.w-csv {
-  min-height: 180px;
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-  resize: vertical;
+.hero.has-land::before {
+  display: none;
 }
-.w-meter {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+.hero.has-land {
+  min-height: 340px;
 }
-.w-td {
-  width: 84px;
-  text-align: right;
-  flex-shrink: 0;
+@media (max-width: 640px) {
+  .hero.has-land::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--deep) 70%, transparent),
+      transparent 75%
+    );
+  }
 }
-.w-sw {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  display: inline-block;
+
+/* ================= Хуудас шилжих анимаци (nav-motion.js) ================= */
+/* View Transitions: зөвхөн үндсэн хэсэг хөдөлнө, sidebar, толгой хөдөлгөөнгүй */
+.main .view {
+  view-transition-name: page;
 }
-.w-sw.wq0 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 18%, var(--surface));
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
 }
-.w-sw.wq1 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 38%, var(--surface));
+::view-transition-old(page) {
+  animation: pageOut 0.28s cubic-bezier(0.4, 0, 1, 1) both;
 }
-.w-sw.wq2 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 60%, var(--surface));
+::view-transition-new(page) {
+  animation: pageIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
 }
-.w-sw.wq3 {
-  background: color-mix(in srgb, var(--u-c, var(--w-cold)) 80%, var(--surface));
+html.dir-up::view-transition-old(page) {
+  animation: pageOutUp 0.28s cubic-bezier(0.4, 0, 1, 1) both;
 }
-.w-sw.wq4 {
-  background: var(--u-c, var(--w-cold));
+html.dir-up::view-transition-new(page) {
+  animation: pageInUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
 }
-.w-sw.whigh {
-  box-shadow:
-    inset 0 0 0 2px var(--bad-solid),
-    inset 0 0 0 4px var(--ink);
+::view-transition-group(page) {
+  animation-duration: 0.5s;
+}
+@keyframes pageOut {
+  to {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.985);
+    filter: blur(4px);
+  }
+}
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.99);
+    filter: blur(6px);
+  }
+}
+@keyframes pageOutUp {
+  to {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+    filter: blur(4px);
+  }
+}
+@keyframes pageInUp {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.99);
+    filter: blur(6px);
+  }
+}
+/* хуучин браузер: картууд ээлжлэн гарч ирнэ */
+.page-enter > *,
+.page-enter .dash > *,
+.page-enter .d-grid > * {
+  animation: pageCard 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.page-enter .dash > :nth-child(2),
+.page-enter .d-grid > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.page-enter .dash > :nth-child(3),
+.page-enter .d-grid > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+.page-enter .dash > :nth-child(4),
+.page-enter .d-grid > :nth-child(4) {
+  animation-delay: 0.15s;
+}
+.page-enter .d-grid > :nth-child(n + 5) {
+  animation-delay: 0.2s;
+}
+@keyframes pageCard {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(page),
+  ::view-transition-new(page),
+  .page-enter * {
+    animation: none !important;
+  }
+}
+
+/* ---------- sidebar хөдөлгөөн: засвар ---------- */
+/* pill-ийг JS (Web Animations) хөдөлгөнө — CSS transition хэрэггүй */
+.nav-ind {
+  transition: opacity 0.2s;
+}
+/* дахин зурагдах бүрт үсрэхгүй: анимацийг зөвхөн JS-ийн нэмсэн класс асаана */
+.nav-kids {
+  animation: none;
+}
+.nav-kids.open-anim {
+  animation: kidsIn 0.36s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.side-nav .badge {
+  animation: none;
+}
+.side-nav .badge.pop {
+  animation: badgeIn 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+/* текст, дүрсний өнгө: pill ирэхтэй зэрэг солигдоно */
+.side-nav.has-ind .nav-a {
+  transition:
+    color 0.22s ease,
+    background 0.2s ease;
+}
+.side-nav.has-ind .nav-a.on {
+  transition: color 0.22s ease 0.12s;
+}
+.side-nav.has-ind .nav-a.on.arriving {
+  color: var(--side-mu);
+}
+.side-nav.has-ind .nav-a.on.arriving svg {
+  color: var(--ink);
+}
+/* hover: зөөлөн саарал, дүрс бага зэрэг хөдөлнө (on дээр биш) */
+.nav-a:hover:not(.on) {
+  background: var(--side-soft);
+}
+.nav-a:active {
+  transform: none;
+}
+.nav-a:active:not(.on) {
+  background: var(--line);
 }

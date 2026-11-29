@@ -3,9 +3,13 @@
  *   const sc = Scenes.complex(el, { onSelectB(i), onSelectLight(id) });
  *   sc.update({ lights, leaks, units, slots, mode, night, selB, selLight })
  *   const pk = Scenes.parking(el, { zone:'p', onPick(slot) });  pk.update({ slots, selected })
- * Хотхоны map нь D.LAYOUT (js/layout.js)-оос зурагдана — хотхон бүр өөрийн бүтэцтэй.
+ * Хотхоны зураг нь D.LAYOUT (js/layout.js)-оос зурагдана — хотхон бүр өөрийн бүтэцтэй.
  *
- * Хотхоны map дээрх зогсоол болон "Зогсоол" хуудасны 3D нь нэг өгөгдлөөр (S.state.slots) ажиллаж,
+ * Хурд, хүртээмж:
+ *   • фасадын текстурыг хадгалж дахин ашиглана, шөнийн PointLight ≤ 8, утсан дээр сүүдэр 1024
+ *   • "хөдөлгөөн багасгах" тохиргоотой үед анивчилт, лугшилт зогсоно; анивчилт < 3 Гц
+ *
+ * Хотхоны зураг дээрх зогсоол болон "Зогсоол" хуудасны 3D нь нэг өгөгдлөөр (S.state.slots) ажиллаж,
  * машин орох/гарах хөдөлгөөн хоёр газар ижил хугацаатай (T_MOVE) явагдана:
  *   • машин зогсоолд орж зогсмогц тухайн зогсоол улаан (эзэлсэн) болно
  *   • машин гарч явмагц зогсоол ногоон болж хэдэн секунд анивчина
@@ -14,6 +18,78 @@
   const { mat, box, carBody } = Nar3D;
   const FLOOR_H = 1.15;
   const T_MOVE = 7; // орох / гарах хөдөлгөөний нийт хугацаа (сек) — хоёр үзэгдэлд ижил
+
+  /* ---------- нийтлэг тохиргоо ---------- */
+  // Хэрэглэгч системдээ "хөдөлгөөн багасгах" сонгосон бол анивчилт, лугшилтыг зогсооно
+  const calm = () => {
+    try {
+      return matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {
+      return false;
+    }
+  };
+  // Утас, сул төхөөрөмж дээр сүүдрийн нарийвчлалыг бууруулж хурдан ажиллуулна
+  const weak = () => {
+    try {
+      return matchMedia('(max-width: 768px)').matches || (navigator.hardwareConcurrency || 8) <= 4;
+    } catch (e) {
+      return false;
+    }
+  };
+  const SHADOW = () => (weak() ? 1024 : 2048);
+  /** CSS токеноос (nar.css) өнгө уншина → THREE-д ойлгогдох '#rrggbb'.
+      Ингэснээр nar.css-ийн --brand-ийг солиход 3D-ийн өнгө ч солигдоно. */
+  const TOK_CACHE = {};
+  const TOK = (name, fb) => {
+    // кэш: dark/light солигдох хүртэл DOM-оос дахин уншихгүй
+    const de = document.documentElement,
+      bd = document.body;
+    const key = name + '|' + (de ? de.className : '') + '|' + (bd ? bd.className : '');
+    if (TOK_CACHE[key]) return TOK_CACHE[key];
+    return (TOK_CACHE[key] = tokRead(name, fb));
+  };
+  const tokRead = (name, fb) => {
+    try {
+      const el = document.createElement('i');
+      el.style.cssText = 'position:absolute;display:none;color:var(' + name + ')';
+      document.body.appendChild(el);
+      const c = getComputedStyle(el).color;
+      el.remove();
+      const n = (c.match(/[\d.]+/g) || []).map(Number);
+      if (n.length < 3) return fb;
+      const k = c.startsWith('color(') ? 255 : 1; // color(srgb 0.1 0.2 0.3) | rgb(26 51 77)
+      return (
+        '#' +
+        n
+          .slice(0, 3)
+          .map((v) =>
+            Math.round(v * k)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')
+      );
+    } catch (e) {
+      return fb;
+    }
+  };
+  const BAD = () => TOK('--bad-solid', '#E0525A');
+  const MAX_LAMP_LIGHTS = 8; // шөнө гэрэлтүүлэх PointLight-ын дээд тоо (олон байвал маш удаан)
+  /** Мэдрэгчийн өнгө: салсан → саарал, цэнэг бага → шар, бусад нь зогсоолын төлвөөр */
+  const SENSOR_COL = {
+    off: '#64748B',
+    low: '#F0B03E',
+    free: '#3DDC84',
+    get busy() {
+      return BAD();
+    },
+  };
+  const sensorColor = (sens, stt) =>
+    sens === 'off' || sens === 'low'
+      ? SENSOR_COL[sens]
+      : stt === 'free'
+        ? SENSOR_COL.free
+        : SENSOR_COL.busy;
 
   /* ======================================================================
      Машин зогсоол руу орох / гарах зам
@@ -200,10 +276,14 @@
      ====================================================================== */
   const ST_COL = {
     free: '#2EAE68',
-    occ: '#E0525A',
+    get occ() {
+      return BAD();
+    },
     guest: '#F0B03E',
     res: '#7C5CFC',
-    mine: '#2F8FE0',
+    get mine() {
+      return TOK('--accent-bright', '#2F8FE0');
+    },
     own: '#14B8A6', // айлд түрээслүүлсэн, одоо хоосон
   };
   const targetOf = (sl) =>
@@ -293,7 +373,8 @@
           paint(id, disp[id]);
           continue;
         }
-        const on = Math.sin(t * (b.red ? 18 : 11)) > 0;
+        // секундэд 3-аас цөөн удаа анивчина (гэрэлд мэдрэг хүмүүст аюулгүй)
+        const on = calm() || Math.sin(t * (b.red ? 12 : 9)) > 0;
         p.m.emissiveIntensity = on ? 1.5 : 0.12;
         p.m.opacity = on ? Math.min(1, o.opacity + 0.35) : o.opacity * 0.55;
       }
@@ -322,7 +403,7 @@
   };
 
   /** Орчин үеийн фасад: цонхны хүрээ, шилэнд тэнгэр тусна, шөнө зарим цонх асна */
-  function facadeTexture(night, wall) {
+  function makeFacade(night, wall) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
@@ -358,6 +439,16 @@
     t.anisotropy = 4;
     return t;
   }
+  // Байр бүрийг дахин зурах бүрт 2 шинэ canvas үүсгэдэг байсан (горим, сонголт солигдох бүрт).
+  // Одоо өнгө + өдөр/шөнө бүрээр 3 хувилбар хадгалаад, хуулбарыг нь (зураг нь нэг) ашиглана.
+  const facadeCache = new Map();
+  function facadeTexture(night, wall, variant = 0) {
+    const k = (night ? 'n' : 'd') + wall + ':' + (night ? variant % 3 : 0);
+    if (!facadeCache.has(k)) facadeCache.set(k, makeFacade(night, wall));
+    const t = facadeCache.get(k).clone();
+    t.needsUpdate = true;
+    return t;
+  }
 
   /* ======================================================================
      Хотхоны 3D map — бүх зүйл D.LAYOUT (js/layout.js)-оос зурагдана:
@@ -391,7 +482,7 @@
     const sun = new THREE.DirectionalLight('#FFF4E2', 1.7);
     sun.position.set(34 * K, 52 * K, 18 * K);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(SHADOW(), SHADOW());
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
     const SH = Math.max(MW, MD) / 2 + 8;
@@ -508,7 +599,7 @@
     const halo = new THREE.Mesh(
       new THREE.RingGeometry(1, 1.25, 48).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
-        color: '#E0525A',
+        color: BAD(),
         transparent: true,
         opacity: 0.8,
         depthWrite: false,
@@ -517,7 +608,7 @@
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.5, 0.9, 14, 20, 1, true),
       new THREE.MeshBasicMaterial({
-        color: '#FF6B6B',
+        color: TOK('--bad-mid', '#FF6B6B'),
         transparent: true,
         opacity: 0.22,
         depthWrite: false,
@@ -623,7 +714,7 @@
             G.dir = d.dir;
             guide.rotation.y = Math.atan2(d.dir[1], -d.dir[0]);
             const info = debtInfo[G.bi];
-            const col = info && info.n ? '#E0525A' : '#2EAE68';
+            const col = info && info.n ? BAD() : '#2EAE68';
             halo.material.color.set(col);
             beam.material.color.set(col);
             halo.position.set(d.cx, 0.34, d.cz);
@@ -642,8 +733,13 @@
       }
       guide.position.set(G.x, 0.3, G.z);
       Nar3D.walk(guide, t, moving, G.mode === 'show' && G.bi >= 0);
-      gRing.scale.setScalar(1 + Math.sin(t * 4) * 0.12);
-      if (halo.visible) {
+      const still = calm();
+      gRing.scale.setScalar(still ? 1 : 1 + Math.sin(t * 4) * 0.12);
+      if (halo.visible && still) {
+        halo.material.opacity = 0.8;
+        halo.scale.setScalar(target(G.bi).r);
+        beam.material.opacity = 0.2;
+      } else if (halo.visible) {
         const k = (t * 0.8) % 1;
         halo.material.opacity = 0.9 * (1 - k);
         halo.scale.setScalar(target(G.bi).r * (0.85 + k * 0.35));
@@ -655,8 +751,10 @@
       bulbs = [];
     const prev = {};
     B.frames.push((t) => {
-      alarm.forEach((m) => m.scale.set(1, 1 + Math.sin(t * 7) * 0.04, 1));
+      const still = calm();
+      alarm.forEach((m) => m.scale.set(1, still ? 1 : 1 + Math.sin(t * 7) * 0.04, 1));
       bulbs.forEach(([m, st]) => {
+        if (still) return void (m.emissiveIntensity = st === 'off' ? 2.2 : 1.6);
         m.emissiveIntensity =
           st === 'off' ? (Math.sin(t * 6) > 0 ? 2.2 : 0.1) : Math.sin(t * 9) > 0 ? 1.6 : 0.3;
       });
@@ -829,13 +927,13 @@
           sub = '',
           tone = '';
         if (s.mode === 'pay') {
-          color = paid >= 0.85 ? '#BFE3C8' : paid >= 0.7 ? '#F4DDA4' : '#F2B8B1';
+          color = paid >= 0.85 ? '#BFE3C8' : paid >= 0.7 ? '#F4DDA4' : TOK('--bad-tint', '#F2B8B1');
           sub = Math.round(paid * 100) + '% төлсөн';
           tone = paid >= 0.85 ? 'ok' : paid >= 0.7 ? 'warn' : 'bad';
         }
         if (s.mode === 'leak') {
           if (leakB.has(b.n)) {
-            color = '#F07C74';
+            color = TOK('--bad-mid', '#F07C74');
             sub = 'Ус алдалт';
             tone = 'bad';
           } else {
@@ -876,8 +974,8 @@
         parts.forEach((q) => {
           const px = q.x + q.w / 2 - cx,
             pz = q.z + q.d / 2 - cz;
-          const tx = facadeTexture(night, wall),
-            tz = facadeTexture(night, wall);
+          const tx = facadeTexture(night, wall, i),
+            tz = facadeTexture(night, wall, i + 1);
           tx.repeat.set(Math.max(1, Math.round(q.d / 1.2)), b.fl / 2);
           tz.repeat.set(Math.max(1, Math.round(q.w / 1.2)), b.fl / 2);
           const geo = new THREE.BoxGeometry(q.w, h, q.d);
@@ -945,7 +1043,7 @@
         });
         if (s.mode === 'leak' && leakB.has(b.n)) {
           alarm.push(main.m);
-          const pl = new THREE.PointLight('#FF5A4E', 30, 14);
+          const pl = new THREE.PointLight(BAD(), 30, 14);
           pl.position.set((dx * w) / 2 + dx, h / 2, (dz * d) / 2 + dz);
           g.add(pl);
         }
@@ -979,7 +1077,12 @@
     function buildLights(s) {
       B.clear(lightsG);
       bulbs = [];
-      s.lights.forEach((l) => {
+      // Шөнө асаалттай гэрэл бүрт PointLight нэмбэл (48 хүртэл) дэлгэц маш удаан болно.
+      // Жигд тараасан цөөн гэрэл л жинхэнэ гэрэл тусгана, бусад нь зөвхөн гэрэлтэнэ.
+      const onIdx = s.lights.map((l, i) => (l.st === 'on' ? i : -1)).filter((i) => i >= 0);
+      const every = Math.max(1, Math.ceil(onIdx.length / MAX_LAMP_LIGHTS));
+      const glow = new Set(onIdx.filter((i, k) => k % every === 0));
+      s.lights.forEach((l, li) => {
         const x = l.x,
           z = l.z;
         const g = new THREE.Group();
@@ -996,7 +1099,7 @@
         const arm = box(toMain ? 0.06 : 0.9, 0.06, toMain ? 0.9 : 0.06, poleM);
         arm.position.set(toMain ? 0 : dir * 0.45, 3.35, toMain ? dir * 0.45 : 0);
         g.add(arm);
-        const col = l.st === 'on' ? '#FFF1C8' : l.st === 'off' ? '#E0525A' : '#F0B03E';
+        const col = l.st === 'on' ? '#FFF1C8' : l.st === 'off' ? BAD() : '#F0B03E';
         const bm = mat(col, {
           emissive: col,
           emissiveIntensity: l.st === 'on' ? (s.night ? 3 : 0.9) : 1,
@@ -1023,7 +1126,7 @@
         hit.position.y = 2;
         g.add(hit);
         if (l.st !== 'on') bulbs.push([bm, l.st]);
-        if (s.night && l.st === 'on') {
+        if (s.night && glow.has(li)) {
           const pl = new THREE.PointLight('#FFD58A', 18, 9);
           pl.position.set(bulb.position.x, 3.0, bulb.position.z);
           g.add(pl);
@@ -1154,7 +1257,7 @@
     const sun = new THREE.DirectionalLight(garage ? '#E8F0FF' : '#FFF4E2', garage ? 0.7 : 1.6);
     sun.position.set(20, 40, 15);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(SHADOW(), SHADOW());
     sun.shadow.bias = -0.0004;
     const SH = Math.max(40, FW / 2 + 4),
       SV = Math.max(40, FD / 2 + 4);
@@ -1221,7 +1324,7 @@
       post.position.set(x0 - 8.6, 1.1, z - 2.4);
       post.castShadow = true;
       scene.add(post);
-      const bar = box(0.12, 0.12, 4.2, mat('#E0525A'));
+      const bar = box(0.12, 0.12, 4.2, mat(BAD()));
       bar.position.set(x0 - 8.6, 2.15, z - 0.3);
       bar.rotation.x = -1.2; // өргөгдсөн (нээлттэй) хаалт
       scene.add(bar);
@@ -1256,7 +1359,7 @@
         }
       });
       aisleZ.forEach((z) => {
-        const nl = Math.max(2, Math.round((cols * sw) / 13));
+        const nl = Math.min(4, Math.max(2, Math.round((cols * sw) / 13)));
         for (let k = 0; k < nl; k++) {
           const pl = new THREE.PointLight('#DDE8FF', 14, 18);
           pl.position.set(x0 + 2 + (k * (cols * sw - 4)) / (nl - 1), 4.2, z);
@@ -1300,15 +1403,7 @@
       onPaint: (id, stt) => {
         const dm = dots[id];
         if (!dm) return;
-        const sn = senses[id];
-        const c =
-          sn === 'off'
-            ? '#64748B'
-            : sn === 'low'
-              ? '#F0B03E'
-              : stt === 'free'
-                ? '#3DDC84'
-                : '#E0525A';
+        const c = sensorColor(senses[id], stt);
         dm.color.set(c);
         dm.emissive.set(c);
       },
@@ -1344,7 +1439,7 @@
           z = rowsZ[r] + sd / 2;
         if (!spots[sl.id]) {
           spots[sl.id] = { x, z, az: aisleZ[Math.floor(r / 2)], top };
-          const dm = mat('#3DDC84', { emissive: '#3DDC84', emissiveIntensity: 1.4 });
+          const dm = mat(SENSOR_COL.free, { emissive: SENSOR_COL.free, emissiveIntensity: 1.4 });
           const dot = new THREE.Mesh(dotGeo, dm);
           dot.position.set(x, 0.14, top ? z + sd / 2 - 0.5 : z - sd / 2 + 0.5);
           scene.add(dot);
@@ -1372,7 +1467,7 @@
                 ? 'Таны машин'
                 : 'Таны захиалга'
               : sl.st === 3
-                ? '⏱'
+                ? 'Захиалсан'
                 : ownFree
                   ? 'Түрээс · ' + sl.own
                   : 'P';
@@ -1381,16 +1476,8 @@
           }
           B.label(g, sl.id, 'p3-id', [a.x, 0.05, a.top ? a.z - sd / 2 + 0.9 : a.z + sd / 2 - 0.9]);
           // мэдрэгчийн өнгө (харагдах төлөвөөр)
-          const stt = ctl.disp[sl.id] || 'free';
           const dm = dots[sl.id];
-          const c =
-            sl.sens === 'off'
-              ? '#64748B'
-              : sl.sens === 'low'
-                ? '#F0B03E'
-                : stt === 'free'
-                  ? '#3DDC84'
-                  : '#E0525A';
+          const c = sensorColor(sl.sens, ctl.disp[sl.id] || 'free');
           dm.color.set(c);
           dm.emissive.set(c);
         });

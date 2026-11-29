@@ -1,23 +1,40 @@
 /*
- * СӨХ Platform — хэрэглэгчийн бүртгэлийн дүрэм (browser + server/server.js хоёуланд ашиглана).
- * Энд зөвхөн жагсаалт дээр ажиллах цэвэр функцууд байна; хаана хадгалах нь js/api.js / server-ийн ажил.
+ * СӨХ Platform — бүртгэлийн дүрэм (browser ба server/server.js хоёуланд ашиглана).
+ * Зөвхөн жагсаалт дээр ажиллах цэвэр функцууд. Хаана хадгалах нь js/api.js, server-ийн ажил.
  *
- *   СӨХ (admin)    — өөрөө бүртгүүлнэ → шинэ хотхон үүсч шууд идэвхтэй
- *   Оршин суугч    — мэдээллээ бөглөж хүсэлт илгээнэ → 'pending' → тухайн хотхоны админ батална
- *   Оршин суугч    — эсвэл админ өөрөө бүртгэнэ → шууд идэвхтэй
- *   Ажилтан        — зөвхөн админ үүсгэнэ (EMP-### ID автоматаар)
+ *   СӨХ (admin)  — өөрөө бүртгүүлнэ → шууд идэвхтэй
+ *   Оршин суугч  — хүсэлт илгээнэ → 'pending' → админ батална
+ *                  эсвэл админ өөрөө бүртгэнэ → шууд идэвхтэй
+ *   Ажилтан      — зөвхөн админ үүсгэнэ (EMP-### дугаар автоматаар)
  *
- * Account: { id, role, cx, login, name, phone, pw, status, b, u, fam, pos, at, by, note }
- * Анхаар: нууц үгийн hash нь demo түвшний; бодит системд серверт bcrypt / scrypt ашиглана.
+ * Account: { id, role, cx, login, name, phone, pw, status, b, u, fam, pos, at, by, note, dAt }
+ * Бүх функц { ok: true, acc, msg } эсвэл { ok: false, msg } буцаана.
+ * Анхаар: hash нь demo түвшний. Бодит системд серверт bcrypt / scrypt ашиглана.
  */
 (function (root) {
   const ROLES = ['admin', 'staff', 'resident'];
+
+  /* ---------- жижиг туслахууд ---------- */
   const digits = (s) => String(s || '').replace(/\D/g, '');
   const clean = (s) => String(s || '').trim();
-  /** Нэвтрэх нэрийг харьцуулах хэлбэр: утас → зөвхөн цифр, бусад → жижиг үсэг */
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const fail = (msg, extra) => Object.assign({ ok: false, msg }, extra);
+
+  /** Нэвтрэх нэрийг харьцуулах хэлбэр: оршин суугч → утасны цифр, бусад → жижиг үсэг, зайгүй */
   const key = (role, login) =>
     role === 'resident' ? digits(login) : clean(login).toLowerCase().replace(/\s+/g, '');
-  /** cyrb53 — давс + нууц үгийн тогтмол hash (demo түвшин) */
+
+  const find = (list, role, cx, login) =>
+    list.find((a) => a.role === role && a.cx === cx && key(role, a.login) === key(role, login));
+
+  /** Нууц үггүй хуулбар (жагсаалтад харуулах, серверээс буцаах) */
+  const pub = (a) => {
+    const o = Object.assign({}, a);
+    delete o.pw;
+    return o;
+  };
+
+  /** cyrb53 — давс + нууц үгийн hash. Өөрчилбөл хадгалсан бүх нууц үг ажиллахгүй болно. */
   function hash(pw, salt) {
     const str = String(salt) + ':' + String(pw);
     let h1 = 0xdeadbeef,
@@ -31,160 +48,148 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const find = (list, role, cx, login) =>
-    list.find((a) => a.role === role && a.cx === cx && key(role, a.login) === key(role, login));
-  /** Нууц үг, дотоод талбаргүй хуулбар (жагсаалтад харуулах, серверээс буцаах) */
-  const pub = (a) => {
-    const o = Object.assign({}, a);
-    delete o.pw;
-    return o;
+
+  /* ---------- шалгалтууд: алдаа бол мессеж, зөв бол null ---------- */
+  const rules = {
+    name: (v) => (clean(v).length >= 2 ? null : 'Овог нэрээ бичнэ үү'),
+    phone: (v) => (/^\d{8}$/.test(digits(v)) ? null : 'Утасны дугаар 8 оронтой байх ёстой'),
+    pw: (v) => (String(v || '').length >= 6 ? null : 'Нууц үг дор хаяж 6 тэмдэгттэй байх ёстой'),
+    pw2: (v, x) => (v === undefined || v === x.pw ? null : 'Нууц үг хоорондоо таарахгүй байна'),
+    cx: (v) => (clean(v) ? null : 'Хотхоноо сонгоно уу'),
+    b: (v) => (Number(v) > 0 ? null : 'Байраа сонгоно уу'),
+    u: (v) => (Number(v) > 0 ? null : 'Тоотоо бичнэ үү'),
+    pos: (v) => (clean(v) ? null : 'Албан тушаалаа бичнэ үү'),
+    login: (v) =>
+      /^[a-zA-Z0-9._-]{3,32}$/.test(clean(v))
+        ? null
+        : 'Нэвтрэх нэрэнд 3–32 латин үсэг, тоо ашиглана уу',
+  };
+  /** Жагсаасан талбаруудыг дарааллаар нь шалгаж, эхний алдааг буцаана */
+  const firstError = (x, fields) => {
+    for (const f of fields) {
+      const e = rules[f](x[f], x);
+      if (e) return e;
+    }
+    return null;
   };
 
-  function checkPw(pw, pw2) {
-    if (String(pw || '').length < 6) return 'Нууц үг дор хаяж 6 тэмдэгт байна';
-    if (pw2 !== undefined && pw !== pw2) return 'Нууц үг таарахгүй байна';
-    return null;
-  }
-  function checkPhone(p) {
-    return /^\d{8}$/.test(digits(p)) ? null : 'Утасны дугаар 8 оронтой байна';
-  }
+  /** Шинэ бүртгэлийн нийтлэг хэсэг */
+  const base = (role, cx, x) => ({
+    id: uid(),
+    role,
+    cx: clean(cx),
+    name: clean(x.name),
+    phone: digits(x.phone),
+    at: Date.now(),
+  });
+  const save = (list, acc, pw, msg) => {
+    acc.pw = hash(pw, acc.id);
+    list.push(acc);
+    return { ok: true, acc, msg };
+  };
+
+  /* ---------- бүртгэл ---------- */
 
   /**
-   * Оршин суугчийн хүсэлт эсвэл СӨХ-ийн бүртгэл. → { ok, msg, acc }
-   * in: { role, cx, name, phone, pw, pw2, login (admin), b, u, fam (resident) }
+   * Оршин суугчийн хүсэлт эсвэл СӨХ-ийн бүртгэл.
+   * x: { role, cx, name, phone, pw, pw2, login (admin), b, u, fam (resident) }
    */
   function register(list, x) {
-    const role = x.role;
-    if (role !== 'admin' && role !== 'resident')
-      return { ok: false, msg: 'Ажилтны эрхийг зөвхөн СӨХ-ийн админ үүсгэнэ' };
-    const name = clean(x.name);
-    if (name.length < 2) return { ok: false, msg: 'Овог нэрээ бичнэ үү' };
-    if (!clean(x.cx)) return { ok: false, msg: 'Хотхон сонгоно уу' };
-    const bad = checkPhone(x.phone) || checkPw(x.pw, x.pw2);
-    if (bad) return { ok: false, msg: bad };
-    const acc = {
-      id: uid(),
-      role,
-      cx: clean(x.cx),
-      name,
-      phone: digits(x.phone),
-      at: Date.now(),
-    };
-    if (role === 'resident') {
-      const b = Number(x.b),
-        u = Number(x.u);
-      if (!(b > 0)) return { ok: false, msg: 'Байраа сонгоно уу' };
-      if (!(u > 0)) return { ok: false, msg: 'Тоотоо бичнэ үү' };
-      const old = find(list, 'resident', acc.cx, acc.phone);
-      if (old && old.status !== 'rejected')
-        return {
-          ok: false,
-          msg:
-            old.status === 'pending'
-              ? 'Энэ дугаараар хүсэлт илгээгдсэн, СӨХ-ийн баталгаажуулалтыг хүлээнэ үү'
-              : 'Энэ дугаар бүртгэлтэй байна — нэвтэрнэ үү',
-        };
-      Object.assign(acc, {
-        login: acc.phone,
-        b,
-        u,
-        fam: Math.max(1, Number(x.fam) || 1),
-        status: 'pending',
-      });
-      if (old) list.splice(list.indexOf(old), 1); // татгалзсан хүсэлтийг шинээр солино
-    } else {
-      const login = clean(x.login);
-      if (!/^[a-zA-Z0-9._-]{3,32}$/.test(login))
-        return { ok: false, msg: 'Нэвтрэх нэр 3–32 латин үсэг, тоо байна' };
-      if (find(list, 'admin', acc.cx, login))
-        return { ok: false, msg: 'Энэ нэвтрэх нэр бүртгэлтэй байна' };
-      Object.assign(acc, { login, status: 'active' });
-    }
-    acc.pw = hash(x.pw, acc.id);
-    list.push(acc);
-    return {
-      ok: true,
-      acc,
-      msg:
-        role === 'resident'
-          ? 'Хүсэлт илгээгдлээ. СӨХ батлахад нэвтрэх боломжтой болно.'
-          : 'СӨХ бүртгэгдлээ',
-    };
+    if (x.role === 'resident') return registerResident(list, x);
+    if (x.role === 'admin') return registerAdmin(list, x);
+    return fail('Ажилтны бүртгэлийг зөвхөн СӨХ-ийн админ үүсгэнэ');
   }
 
-  /** Админ оршин суугчийг өөрөө бүртгэнэ → шууд идэвхтэй { ok, msg, acc } */
+  function registerResident(list, x) {
+    const err = firstError(x, ['name', 'cx', 'phone', 'pw', 'pw2', 'b', 'u']);
+    if (err) return fail(err);
+    const acc = base('resident', x.cx, x);
+
+    const old = find(list, 'resident', acc.cx, acc.phone);
+    if (old && old.status === 'pending')
+      return fail('Энэ дугаараас хүсэлт ирсэн байна. СӨХ батлахыг хүлээнэ үү.');
+    if (old && old.status !== 'rejected')
+      return fail('Энэ дугаар бүртгэлтэй байна. Нэвтэрч орно уу.');
+    if (old) list.splice(list.indexOf(old), 1); // татгалзсан хүсэлтийг шинээр солино
+
+    Object.assign(acc, {
+      login: acc.phone,
+      b: Number(x.b),
+      u: Number(x.u),
+      fam: Math.max(1, Number(x.fam) || 1),
+      status: 'pending',
+    });
+    return save(list, acc, x.pw, 'Хүсэлт илгээгдлээ. СӨХ баталсны дараа нэвтэрч болно.');
+  }
+
+  function registerAdmin(list, x) {
+    const err = firstError(x, ['name', 'cx', 'phone', 'pw', 'pw2', 'login']);
+    if (err) return fail(err);
+    const acc = base('admin', x.cx, x);
+    const login = clean(x.login);
+    if (find(list, 'admin', acc.cx, login)) return fail('Энэ нэвтрэх нэрийг өөр хүн ашиглаж байна');
+    Object.assign(acc, { login, status: 'active' });
+    return save(list, acc, x.pw, 'СӨХ бүртгэгдлээ');
+  }
+
+  /** Админ оршин суугчийг өөрөө бүртгэнэ → шууд идэвхтэй */
   function createResident(list, cx, x, by) {
     const old = find(list, 'resident', cx, x.phone);
     if (old && old.status === 'pending')
-      return { ok: false, msg: 'Энэ дугаараар хүсэлт ирсэн байна — «Хүсэлт» хэсэгт батална уу' };
-    const r = register(list, Object.assign({}, x, { role: 'resident', cx, pw2: x.pw }));
+      return fail('Энэ дугаараас хүсэлт ирсэн байна. «Хүсэлт» хэсэгт батална уу.');
+    const r = registerResident(list, Object.assign({}, x, { cx, pw2: x.pw }));
     if (!r.ok) return r;
     Object.assign(r.acc, { status: 'active', by: by || '', dAt: Date.now() });
     return { ok: true, acc: r.acc, msg: 'Оршин суугч бүртгэгдлээ' };
   }
 
-  /** Админ ажилтан үүсгэнэ → { ok, msg, acc } (acc.login = EMP-###) */
+  /** Админ ажилтан үүсгэнэ → acc.login = EMP-### */
   function createStaff(list, cx, x, by) {
-    const name = clean(x.name);
-    if (name.length < 2) return { ok: false, msg: 'Ажилтны нэрийг бичнэ үү' };
-    if (!clean(x.pos)) return { ok: false, msg: 'Албан тушаал бичнэ үү' };
-    const bad = checkPhone(x.phone) || checkPw(x.pw);
-    if (bad) return { ok: false, msg: bad };
+    const err = firstError(x, ['name', 'pos', 'phone', 'pw']);
+    if (err) return fail(err);
     // demo ажилтнууд EMP-001…EMP-0xx-ийг ашигладаг тул 101-ээс эхэлнэ
     const used = list
       .filter((a) => a.role === 'staff' && a.cx === cx)
-      .map((a) => Number(String(a.login).replace(/\D/g, '')) || 0);
+      .map((a) => Number(digits(a.login)) || 0);
     const n = Math.max(100, ...used) + 1;
-    const acc = {
-      id: uid(),
-      role: 'staff',
+    const acc = Object.assign(base('staff', cx, x), {
       cx,
       login: 'EMP-' + String(n).padStart(3, '0'),
-      name,
-      phone: digits(x.phone),
       pos: clean(x.pos),
       status: 'active',
-      at: Date.now(),
       by: by || '',
-    };
-    acc.pw = hash(x.pw, acc.id);
-    list.push(acc);
-    return { ok: true, acc, msg: acc.login + ' үүслээ' };
+    });
+    return save(list, acc, x.pw, acc.login + ' үүслээ');
   }
 
-  /** Админ хүсэлтийг батлах / татгалзах, ажилтныг идэвхгүй болгох. status: active|rejected|disabled */
+  /* ---------- батлах, нэвтрэх ---------- */
+
+  const DECIDED = { active: 'Баталгаажлаа', rejected: 'Татгалзлаа', disabled: 'Идэвхгүй болголоо' };
+
+  /** Хүсэлтийг батлах / татгалзах, бүртгэлийг идэвхгүй болгох. status: active | rejected | disabled */
   function decide(list, cx, id, status, note, by) {
     const a = list.find((x) => x.id === id && x.cx === cx);
-    if (!a) return { ok: false, msg: 'Бүртгэл олдсонгүй' };
-    if (a.role === 'admin') return { ok: false, msg: 'СӨХ-ийн админы бүртгэлийг өөрчлөхгүй' };
-    if (!['active', 'rejected', 'disabled'].includes(status))
-      return { ok: false, msg: 'Буруу төлөв' };
+    if (!a) return fail('Бүртгэл олдсонгүй');
+    if (a.role === 'admin') return fail('СӨХ-ийн админы бүртгэлийг өөрчлөх боломжгүй');
+    if (!DECIDED[status]) return fail('Буруу төлөв');
     Object.assign(a, { status, note: clean(note), by: by || '', dAt: Date.now() });
-    const M = { active: 'Баталгаажлаа', rejected: 'Татгалзлаа', disabled: 'Идэвхгүй болголоо' };
-    return { ok: true, acc: a, msg: M[status] };
+    return { ok: true, acc: a, msg: DECIDED[status] };
   }
 
-  /** Нэвтрэх шалгалт → { ok, acc } | { ok:false, msg, status } */
+  /** Нэвтрэх үед гарах мессеж (идэвхгүй төлөв бүрээр) */
+  const BLOCKED = {
+    pending: () => 'Таны хүсэлтийг СӨХ шалгаж байна. Баталсны дараа нэвтэрч болно.',
+    rejected: (a) => 'Бүртгэлийн хүсэлт татгалзагдсан' + (a.note ? ': ' + a.note : '') + '.',
+    disabled: () => 'Таны бүртгэл идэвхгүй байна. СӨХ-д хандана уу.',
+  };
+
+  /** Нэвтрэх шалгалт → { ok, acc } | { ok: false, msg, status } */
   function check(list, role, cx, login, pw) {
-    if (!ROLES.includes(role)) return { ok: false, msg: 'Эрх буруу' };
+    if (!ROLES.includes(role)) return fail('Хэрэглэгчийн төрөл буруу байна');
     const a = find(list, role, cx, login);
-    if (!a || a.pw !== hash(pw, a.id))
-      return { ok: false, msg: 'Нэвтрэх нэр эсвэл нууц үг буруу байна' };
-    if (a.status === 'pending')
-      return {
-        ok: false,
-        status: 'pending',
-        msg: 'Таны бүртгэлийн хүсэлтийг СӨХ хянаж байна. Баталгаажсаны дараа нэвтэрнэ.',
-      };
-    if (a.status === 'rejected')
-      return {
-        ok: false,
-        status: 'rejected',
-        msg: 'Бүртгэлийн хүсэлт татгалзагдсан' + (a.note ? ': ' + a.note : '') + '.',
-      };
-    if (a.status === 'disabled')
-      return { ok: false, status: 'disabled', msg: 'Бүртгэл идэвхгүй байна. СӨХ-д хандана уу.' };
+    // нэр буруу уу, нууц үг буруу юу гэдгийг санаатайгаар ялгахгүй
+    if (!a || a.pw !== hash(pw, a.id)) return fail('Нэвтрэх нэр эсвэл нууц үг буруу байна');
+    if (BLOCKED[a.status]) return fail(BLOCKED[a.status](a), { status: a.status });
     return { ok: true, acc: a };
   }
 

@@ -4,69 +4,98 @@
    Breakpoint: sm 640 · md 768 · lg 1024 · xl 1280
    ========================================================================== */
 
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;400&display=swap');
+
 /* 1. Tokens ---------------------------------------------------------------- */
 :root {
-  --bg: #f5f7fb;
+  /* дэвсгэр, гадаргуу: зөвхөн саармаг (R=G=B) саарал */
+  --bg: #ebebeb;
   --surface: #ffffff;
-  --surface2: #f0f3f8;
-  --line: #e3e8ef;
-  --ink: #0f1b2d;
-  --muted: #566476;
-  --faint: #7f8c9c;
-  --accent: #0a72b8;
-  --accent-soft: #e1effa;
-  --accent-ring: rgba(10, 114, 184, 0.22);
-  --ok: #11804a;
-  --ok-soft: #ddf3e6;
-  --ok-solid: #2eae68;
-  --warn: #8f5500;
-  --warn-soft: #fdf0d6;
-  --warn-solid: #f0b03e;
-  --bad: #c62f3a;
-  --bad-soft: #fce4e6;
-  --bad-solid: #e0525a;
+  --surface2: #f2f2f2;
+  --line: #e2e2e2;
+  --ink: #1a1a1a;
+  --muted: #575757;
+  --faint: #6b6b6b;
+  /* ★ ГОЛ ӨНГӨ — зөвхөн энэ мөрийг солиход бүх апп (товч, цэс, анхааруулга, 3D) солигдоно ★ */
+  --brand: #1aa06a;
+  /* доорх бүгд --brand-аас автоматаар гарна, гараар бүү өөрчил */
+  --accent: color-mix(in srgb, var(--brand), #000 18%);
+  --accent-bright: var(--brand);
+  --on-accent: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--brand) 13%, #fff);
+  --accent-ring: color-mix(in srgb, var(--brand) 28%, transparent);
+  /* gradient-ийн хамтрагч өнгө — бас --brand-аас автоматаар (доорх @supports) */
+  --brand-2: #3cc489;
+  --brand-3: #a8ebcb;
+  --deep: #164a37;
+  --ok: #2b7a4b;
+  --ok-soft: #e8f4ec;
+  --ok-solid: #2f9e5e;
+  --warn: #8a5a00;
+  --warn-soft: #fcf2df;
+  --warn-solid: #e3a21a;
+  /* анхааруулга (өр, алдалт, хугацаа хэтэрсэн) — гол өнгөөр.
+     Тусдаа улаан хэрэгтэй бол --alert: #d93a2f; гэж солиход хангалттай */
+  --alert: var(--brand);
+  --bad: color-mix(in srgb, var(--alert), #000 18%);
+  --bad-soft: color-mix(in srgb, var(--alert) 13%, #fff);
+  --bad-solid: var(--alert);
+  --bad-tint: color-mix(in srgb, var(--alert) 35%, #fff);
+  --bad-mid: color-mix(in srgb, var(--alert) 65%, #fff);
   --side: #ffffff;
-  --side-fg: #0f1b2d;
-  --side-mu: #566476;
-  --side-soft: #f0f3f8;
-  --side-line: #e3e8ef;
-  --gold: #f4c536;
-  --sh-card: 0 1px 2px rgba(15, 27, 45, 0.04), 0 6px 18px -10px rgba(15, 27, 45, 0.12);
-  --sh-pop: 0 24px 60px -18px rgba(15, 27, 45, 0.35);
-  --r: 16px;
-  --r-s: 11px;
-  --font: 'Manrope', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial,
-    sans-serif;
+  --side-fg: #1a1a1a;
+  --side-mu: #3d3d3d;
+  --side-soft: #efefef;
+  --side-line: #ffffff;
+  --gold: var(--brand);
+  --sh-card: none;
+  --sh-pop: 0 24px 60px -28px rgba(0, 0, 0, 0.22);
+  --r: 24px;
+  --r-s: 14px;
+  --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
   color-scheme: light;
 }
 .dark {
-  --bg: #0a111b;
-  --surface: #111a26;
-  --surface2: #172231;
-  --line: #223044;
-  --ink: #e4ebf3;
-  --muted: #9aa8b9;
-  --faint: #738398;
-  --accent: #2f8fd6;
-  --accent-soft: #142d46;
-  --accent-ring: rgba(47, 143, 214, 0.3);
-  --ok: #53d28f;
-  --ok-soft: #123426;
-  --ok-solid: #2eae68;
-  --warn: #f0be64;
-  --warn-soft: #3c2c12;
-  --warn-solid: #f0b03e;
-  --bad: #ff8c92;
-  --bad-soft: #40181e;
-  --bad-solid: #e0525a;
-  --side: #0b1626;
-  --side-fg: #ffffff;
-  --side-mu: #afbdcc;
-  --side-soft: #1b283a;
-  --side-line: #223044;
-  --sh-card: 0 1px 0 rgba(255, 255, 255, 0.02), 0 8px 24px -14px rgba(0, 0, 0, 0.6);
-  --sh-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.7);
+  --bg: #0e0e0e;
+  --surface: #1a1a1a;
+  --surface2: #242424;
+  --line: #2c2c2c;
+  --ink: #f2f2f2;
+  --muted: #a6a6a6;
+  --faint: #969696;
+  --accent: color-mix(in srgb, var(--brand), #fff 35%);
+  --accent-bright: color-mix(in srgb, var(--brand), #fff 35%);
+  --on-accent: #1a1a1a;
+  --accent-soft: color-mix(in srgb, var(--brand) 18%, #1a1a1a);
+  --accent-ring: color-mix(in srgb, var(--brand) 30%, transparent);
+  --ok: #6fcf97;
+  --ok-soft: #17291e;
+  --ok-solid: #3fae6c;
+  --warn: #f0c060;
+  --warn-soft: #2e2512;
+  --warn-solid: #e3a21a;
+  --bad: color-mix(in srgb, var(--alert), #fff 35%);
+  --bad-soft: color-mix(in srgb, var(--alert) 18%, #1a1a1a);
+  --bad-solid: color-mix(in srgb, var(--alert), #fff 15%);
+  --bad-tint: color-mix(in srgb, var(--alert) 45%, #1a1a1a);
+  --bad-mid: color-mix(in srgb, var(--alert) 70%, #1a1a1a);
+  --side: #1a1a1a;
+  --side-fg: #f2f2f2;
+  --side-mu: #a6a6a6;
+  --side-soft: #242424;
+  --side-line: #1a1a1a;
+  --sh-card: none;
+  --sh-pop: 0 24px 60px -28px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
+}
+
+/* --brand-аас gradient-ийн хамтрагч өнгө гаргана — ижил өнгөний гэр бүлд (цэнхэр → тэнгэрийн цэнхэр) */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --brand-2: oklch(from var(--brand) 0.74 c h);
+    --brand-3: oklch(from var(--brand) 0.88 calc(c * 0.6) h);
+    --deep: oklch(from var(--brand) 0.36 0.07 h);
+  }
 }
 
 /* 2. Reset ----------------------------------------------------------------- */
@@ -83,7 +112,8 @@ body {
 body {
   font-family: var(--font);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
   background: var(--bg);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
@@ -93,6 +123,7 @@ h2,
 h3,
 p {
   margin: 0;
+  font-weight: 400;
 }
 a {
   color: inherit;
@@ -119,7 +150,7 @@ textarea {
 }
 b,
 strong {
-  font-weight: 800;
+  font-weight: 400;
 }
 ol,
 ul {
@@ -298,13 +329,13 @@ i {
   font-size: clamp(34px, 6vw, 46px);
 }
 .b {
-  font-weight: 800;
+  font-weight: 400;
 }
 .b9 {
-  font-weight: 900;
+  font-weight: 400;
 }
 .semi {
-  font-weight: 600;
+  font-weight: 400;
 }
 .tight {
   letter-spacing: -0.02em;
@@ -510,7 +541,7 @@ i {
 /* 4. Components ------------------------------------------------------------ */
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--r);
   box-shadow: var(--sh-card);
 }
@@ -534,20 +565,18 @@ i {
   transform: translateY(-2px);
 }
 .h2 {
-  font-size: 16px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 .th {
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--faint);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .link {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 400;
   font-size: 13px;
 }
 
@@ -557,11 +586,11 @@ i {
   justify-content: center;
   gap: 8px;
   height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
+  padding: 0 20px;
+  border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-weight: 800;
+  font-weight: 400;
   font-size: 14px;
   white-space: nowrap;
   transition:
@@ -578,7 +607,12 @@ i {
 .btn.p {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
+}
+.btn.ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 .btn.p:hover:not(:disabled) {
   background: var(--accent);
@@ -590,15 +624,15 @@ i {
   color: #fff;
 }
 .btn.danger {
-  background: #c62f3a;
-  border-color: #c62f3a;
+  background: var(--bad-solid);
+  border-color: var(--bad-solid);
   color: #fff;
 }
 .btn.s {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 14px;
   font-size: 13px;
-  border-radius: var(--r-s);
+  border-radius: 999px;
 }
 .btn.lg {
   height: 50px;
@@ -621,7 +655,7 @@ i {
 }
 .txt-btn {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--faint);
 }
 .txt-btn:hover {
@@ -634,9 +668,9 @@ i {
   gap: 6px;
   height: 24px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 400;
   white-space: nowrap;
 }
 .chip.lg {
@@ -648,13 +682,12 @@ i {
   height: 36px;
   padding: 0;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: 50%;
   flex-shrink: 0;
 }
 .chip.icon.xl {
   width: 48px;
   height: 48px;
-  border-radius: 16px;
 }
 .chip.icon.m {
   width: 44px;
@@ -663,7 +696,6 @@ i {
 .chip.icon.s {
   width: 32px;
   height: 32px;
-  border-radius: 10px;
 }
 .chip.round {
   border-radius: 999px;
@@ -689,8 +721,8 @@ i {
   color: var(--muted);
 }
 .c-solid {
-  background: var(--accent);
-  color: #fff;
+  background: var(--ink);
+  color: var(--surface);
 }
 
 .badge {
@@ -701,7 +733,7 @@ i {
   background: var(--bad-solid);
   color: #fff;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -733,7 +765,7 @@ i {
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
-  font-weight: 800;
+  font-weight: 400;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -766,17 +798,17 @@ i {
   gap: 4px;
   padding: 4px;
   background: var(--surface2);
-  border-radius: 12px;
+  border-radius: 999px;
   overflow-x: auto;
   max-width: 100%;
   scrollbar-width: none;
 }
 .seg > button {
   height: 32px;
-  padding: 0 12px;
-  border-radius: 9px;
+  padding: 0 14px;
+  border-radius: 999px;
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -785,18 +817,17 @@ i {
     color 0.15s;
 }
 .seg > button.on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(15, 27, 45, 0.12);
+  background: var(--ink);
+  color: var(--surface);
 }
 
 .inp {
   height: 44px;
   width: 100%;
-  border-radius: 12px;
+  border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
-  padding: 0 14px;
+  padding: 0 18px;
   font-size: 15px;
   outline: none;
   transition:
@@ -809,7 +840,8 @@ i {
 }
 textarea.inp {
   height: 96px;
-  padding: 12px 14px;
+  border-radius: 18px;
+  padding: 12px 18px;
   resize: vertical;
 }
 .field {
@@ -817,7 +849,7 @@ textarea.inp {
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 400;
 }
 .inp-icon {
   position: relative;
@@ -832,7 +864,7 @@ textarea.inp {
   pointer-events: none;
 }
 .inp-icon > .inp {
-  padding-left: 40px;
+  padding-left: 42px;
 }
 
 .switch {
@@ -864,7 +896,7 @@ textarea.inp {
 }
 
 .trow {
-  border-radius: 9px;
+  border-radius: var(--r-s);
   transition: background 0.15s;
 }
 .trow:hover {
@@ -875,15 +907,15 @@ button.trow {
 }
 .bar {
   height: 8px;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--surface2);
   overflow: hidden;
 }
 .bar > i {
   display: block;
   height: 100%;
-  border-radius: 6px;
-  background: var(--accent);
+  border-radius: 999px;
+  background: var(--accent-bright);
   transition: width 0.7s;
 }
 .bar.thin {
