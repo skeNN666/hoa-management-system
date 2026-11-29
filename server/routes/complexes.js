@@ -2,20 +2,18 @@
  * 2. Хотхон · 3. Map · 4. Байр, айл · 12. Файл, audit
  *   GET   /api/complexes                 нийтэд: хотхоны жагсаалт (login хуудас)
  *   PATCH /api/complexes/:id             (админ) нэр, СӨХ, дүүрэг, өнгө
- *   GET   /api/settings  · PUT /api/settings      (админ) нэхэмжлэл, SLA, сан, ус алдалт, зогсоол
+ *   PUT   /api/settings                  (админ) нэхэмжлэл, SLA, сан, ус алдалт, зогсоол
  *   GET   /api/layouts                   засварласан бүх map (нийтэд — login, 3D харагдац)
  *   PUT   /api/layouts/:id               (тухайн хотхоны админ) map хадгалах → айл/зогсоол/гэрэл шинэчлэгдэнэ
  *   DELETE /api/layouts/:id              анхны map руу буцаах
  *   POST  /api/files?public=1            зураг upload (body = зураг) → { id, url }
  *   GET   /api/files/:id
- *   GET   /api/units?b=&q=&debt=1        (админ, ажилтан) айлууд + өр, төлөв
- *   GET   /api/units/:id                 (админ) айлын дэлгэрэнгүй
  *   PATCH /api/units/:id                 (админ) эзэн, түрээслэгч, утас, дугаар, хураамж
- *   GET   /api/audit                     (админ)
  */
 const db = require('../db');
 const C = require('../lib/core');
 const Y = require('../lib/layout');
+const E = require('../lib/edge');
 const { bad, forbid, notFound, clean, digits, int, month, isMonth } = require('../lib/util');
 
 /** Айлуудыг өр, төлөвтэй нь: st 0 төлсөн · 1 өмнөх өртэй · 2 энэ сарын төлбөр төлөөгүй */
@@ -74,10 +72,7 @@ module.exports = (on) => {
   });
 
   /* ---------- тохиргоо ---------- */
-  on('GET', '/api/settings', async (c) => {
-    const me = await c.need('admin');
-    return C.settingsOf(await C.getComplex(db.query, me.cx_id));
-  });
+
   on('PUT', '/api/settings', async (c) => {
     const me = await c.need('admin');
     const x = await c.json();
@@ -117,6 +112,23 @@ module.exports = (on) => {
         if (x.park.offerMin !== undefined && !(o.offerMin = int(x.park.offerMin, 1, 60))) throw bad('1–60 минут');
         set.park = o;
       }
+      if (x.util) {
+        const u = x.util,
+          o = { ...s.util, tariffs: { ...s.util.tariffs } };
+        for (const k of Object.keys(u.tariffs || {})) {
+          if (!(k in o.tariffs)) throw bad('Тариф буруу: ' + k);
+          const v = Number(u.tariffs[k]);
+          if (!Number.isFinite(v) || v < 0 || v > 1e7) throw bad('Тариф 0 – 10,000,000');
+          o.tariffs[k] = Math.round(v * 100) / 100;
+        }
+        if (u.high !== undefined) {
+          const h = Number(u.high);
+          if (!Number.isFinite(h) || h < 1.1 || h > 10) throw bad('Босго 1.1 – 10');
+          o.high = Math.round(h * 10) / 10;
+        }
+        ['billWater', 'residentSubmit'].forEach((k) => u[k] !== undefined && (o[k] = !!u[k]));
+        set.util = o;
+      }
       const next = C.merge(cx.settings || {}, set);
       await q('update complexes set settings = $2::jsonb where id = $1', [cx.id, JSON.stringify(next)]);
       await C.audit(q, c, 'settings.update', 'complex', cx.id, set);
@@ -126,10 +138,13 @@ module.exports = (on) => {
   });
 
   /* ---------- map ---------- */
-  on('GET', '/api/layouts', async () => {
-    const { rows } = await db.query('select layout from complexes where layout is not null order by created_at');
-    return rows.map((r) => r.layout);
-  });
+  // Хуудас бүр ачаалахдаа татдаг, ховор өөрчлөгддөг → Cloudflare KV-д 5 мин кэшлэнэ
+  on('GET', '/api/layouts', async () =>
+    E.cached(E.LAYOUTS_KEY, 300, async () => {
+      const { rows } = await db.query('select layout from complexes where layout is not null order by created_at');
+      return rows.map((r) => r.layout);
+    }),
+  );
   on('PUT', '/api/layouts/:id', async (c) => {
     const me = await c.need();
     if (me.role !== 'admin') throw forbid('Map засах эрх зөвхөн админд байна');
@@ -137,7 +152,7 @@ module.exports = (on) => {
     const L = await c.json(6 * 1024 * 1024);
     const err = Y.validate(L, c.params.id);
     if (err) throw bad(err);
-    return db.tx(async (q) => {
+    const r = await db.tx(async (q) => {
       const cx = await C.getComplex(q, me.cx_id, true);
       await q('update complexes set layout = $2::jsonb where id = $1', [cx.id, JSON.stringify(L)]);
       const n = await C.syncLayout(q, cx.id, L, C.settingsOf(cx).invoice.fee);
@@ -145,6 +160,8 @@ module.exports = (on) => {
       await C.touch(q, cx.id);
       return { ok: true, msg: 'Хадгаллаа', ...n };
     });
+    await E.uncache(E.LAYOUTS_KEY); // гүйлгээ амжилттай болсны ДАРАА кэш устгана
+    return r;
   });
   on('DELETE', '/api/layouts/:id', async (c) => {
     const me = await c.need();
@@ -152,7 +169,7 @@ module.exports = (on) => {
     if (me.cx_id !== c.params.id) throw forbid('Зөвхөн өөрийн хотхоны map-ыг өөрчилнө');
     const L = Y.original(me.cx_id);
     if (!L) throw bad('Энэ хотхонд анхны map байхгүй — map-аа засаж хадгална уу');
-    return db.tx(async (q) => {
+    const r = await db.tx(async (q) => {
       const cx = await C.getComplex(q, me.cx_id, true);
       await q('update complexes set layout = null where id = $1', [cx.id]);
       await C.syncLayout(q, cx.id, L, C.settingsOf(cx).invoice.fee);
@@ -160,6 +177,8 @@ module.exports = (on) => {
       await C.touch(q, cx.id);
       return { ok: true, msg: 'Анхны map руу буцлаа' };
     });
+    await E.uncache(E.LAYOUTS_KEY);
+    return r;
   });
 
   /* ---------- файл ---------- */
@@ -171,70 +190,28 @@ module.exports = (on) => {
     return C.saveFile(db.query, me.cx_id, buf, me.login, pub);
   });
   on('GET', '/api/files/:id', async (c) => {
-    const { rows } = await db.query('select * from files where id = $1', [c.params.id]);
+    // data-г (bytea) зөвхөн R2-д шилжээгүй файлд л уншина
+    const { rows } = await db.query(
+      'select id, cx_id, mime, size, public, r2_key, case when r2_key is null then data end as data from files where id = $1',
+      [c.params.id],
+    );
     const f = rows[0];
     if (!f) throw notFound();
     if (!f.public) {
       const me = await c.need();
       if (me.cx_id !== f.cx_id) throw notFound();
     }
+    const body = await C.fileBody(f);
     c.res.writeHead(200, {
       'Content-Type': f.mime,
       'Content-Length': f.size,
       'Cache-Control': (f.public ? 'public' : 'private') + ', max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     });
-    c.res.end(Buffer.from(f.data));
+    c.res.end(body);
   });
 
   /* ---------- айл, оршин суугч ---------- */
-  on('GET', '/api/units', async (c) => {
-    const me = await c.need('admin', 'staff');
-    const w = [],
-      p = [];
-    const add = (sql, v) => (p.push(v), w.push(sql.replace('?', '$' + (p.length + 2))));
-    if (c.query.b) add('and u.b = ?', int(c.query.b, 1) || 0);
-    const qs = clean(c.query.q, 60);
-    if (qs) {
-      const k = /^(\d+)\s*-\s*(\d+)$/.exec(qs);
-      if (k) {
-        add('and u.b = ?', Number(k[1]));
-        add('and u.n = ?', Number(k[2]));
-      } else
-        add(
-          `and (u.owner ilike ? or u.tenant ilike $X or u.phone like $X or u.plate ilike $X)`.replace(
-            /\$X/g,
-            '$' + (p.length + 3),
-          ),
-          '%' + qs.replace(/[%_]/g, '') + '%',
-        );
-    }
-    let rows = await unitRows(db.query, me.cx_id, w.join(' '), p);
-    if (c.query.debt === '1') rows = rows.filter((u) => u.debt > 0);
-    if (me.role !== 'admin') rows = rows.map(({ fee, prev, cur, debt, st, ...u }) => u); // ажилтан төлбөр харахгүй
-    return rows;
-  });
-
-  on('GET', '/api/units/:id', async (c) => {
-    const me = await c.need('admin');
-    const [u] = await unitRows(db.query, me.cx_id, 'and u.id = $3', [int(c.params.id, 1) || 0]);
-    if (!u) throw notFound('Айл олдсонгүй');
-    const [inv, pays, accs, rent, rem] = await Promise.all([
-      db.query('select * from invoices where unit_id = $1 order by month desc limit 12', [u.id]),
-      db.query('select * from payments where unit_id = $1 order by created_at desc limit 20', [u.id]),
-      db.query("select id, name, phone, status, fam from accounts where unit_id = $1 and role = 'resident'", [u.id]),
-      db.query('select * from slot_rentals where unit_id = $1 and end_at is null', [u.id]),
-      db.query('select * from reminders where unit_id = $1 order by id desc limit 5', [u.id]),
-    ]);
-    return {
-      ...u,
-      invoices: inv.rows,
-      payments: pays.rows,
-      accounts: accs.rows,
-      rental: rent.rows[0] || null,
-      reminders: rem.rows,
-    };
-  });
 
   on('PATCH', '/api/units/:id', async (c) => {
     const me = await c.need('admin');
@@ -261,15 +238,6 @@ module.exports = (on) => {
     });
   });
 
-  on('GET', '/api/audit', async (c) => {
-    const me = await c.need('admin');
-    const { rows } = await db.query(
-      `select l.*, a.name as who from audit_log l left join accounts a on a.id = l.account_id
-       where l.cx_id = $1 order by l.id desc limit $2`,
-      [me.cx_id, int(c.query.limit, 1, 500) || 100],
-    );
-    return rows;
-  });
 };
 
 module.exports.unitRows = unitRows;

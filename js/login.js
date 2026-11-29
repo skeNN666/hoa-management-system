@@ -1,5 +1,6 @@
 /* СӨХ Platform — Нэвтрэх (index.html): 1) хотхон сонгох 2) эрх сонгоод нэвтрэх
- * + оршин суугч бүртгүүлэх хүсэлт (СӨХ батална), шинэ СӨХ бүртгүүлэх. Ажилтныг админ үүсгэнэ. */
+ * + оршин суугч бүртгүүлэх хүсэлт (СӨХ батална), шинэ СӨХ бүртгүүлэх. Ажилтныг админ үүсгэнэ.
+ * + нууц үг сэргээх: бүртгэлтэй утас руу SMS код (/api/auth/otp/request → /api/auth/otp/reset) */
 (function () {
   const { html, cx, raw } = Nar;
   const ic = Nar.ic;
@@ -406,7 +407,8 @@
         const f = {};
         if (step === 'reg') f.b = Layout.get(s.cx).buildings[0].n;
         if (step === 'sokh') f.d = DISTRICTS[0];
-        set({ step, f, err: '', info: '', busy: false });
+        if (step === 'forgot') f.login = s.id.trim();
+        set({ step, f, fp: 'req', err: '', info: '', busy: false });
       },
       role: (k) => set({ role: k, err: '', info: '' }),
       eye: () => set({ show: !s.show }),
@@ -431,6 +433,31 @@
         if (r.ok) return enter(r.acc.login, r.acc.name);
         if (r.status === 'pending') return set({ busy: false, info: r.msg });
         set({ busy: false, err: r.msg, shake: s.shake + 1 });
+      },
+      otpReq: async () => {
+        const login = String(s.f.login || '').trim();
+        if (!login) return set({ err: ROLES[s.role].id + ' оруулна уу' });
+        if (!Api.online()) return set({ err: 'Нууц үг сэргээх нь сервертэй холбогдсон үед л ажиллана' });
+        set({ busy: true, err: '', info: '' });
+        const r = await Api.call('POST', '/auth/otp/request', { role: s.role, cx: s.cx, login });
+        if (!r.ok) return set({ busy: false, err: r.msg });
+        set({ busy: false, fp: 'code', info: r.msg, f: { login } });
+      },
+      fpAgain: () => set({ fp: 'req', err: '', info: '', f: { login: s.f.login } }),
+      otpReset: async () => {
+        const f = s.f;
+        if (!/^\d{6}$/.test(String(f.code || '').replace(/\s/g, ''))) return set({ err: '6 оронтой кодоо оруулна уу' });
+        set({ busy: true, err: '' });
+        const r = await Api.call('POST', '/auth/otp/reset', {
+          role: s.role,
+          cx: s.cx,
+          login: f.login,
+          code: String(f.code).replace(/\s/g, ''),
+          pw: f.pw || '',
+          pw2: f.pw2 || '',
+        });
+        if (!r.ok) return set({ busy: false, err: r.msg, shake: s.shake + 1 });
+        set({ busy: false, step: 'login', id: f.login, pw: '', f: {}, info: r.msg, err: '' });
       },
       reg: async () => {
         const f = s.f;

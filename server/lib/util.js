@@ -28,7 +28,6 @@ function local(t = new Date()) {
   };
 }
 const month = (t) => local(t).month;
-const today = (t) => local(t).date;
 /** 'YYYY-MM-DD' + n хоног */
 function addDays(date, n) {
   const [y, m, d] = date.split('-').map(Number);
@@ -101,7 +100,6 @@ module.exports = {
   TZ,
   local,
   month,
-  today,
   addDays,
   addMonths,
   monthLabel,

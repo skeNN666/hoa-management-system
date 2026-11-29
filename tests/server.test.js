@@ -66,7 +66,7 @@ class Client {
     return this.req('POST', u, b, h);
   }
   async login(role, cx, login, pw) {
-    const r = await this.post('/api/auth/login', { role, cx, login, pw });
+    const r = await this.post('/api/accounts/login', { role, cx, login, pw });
     assert.strictEqual(r.status, 200, JSON.stringify(r.j));
     return this;
   }
@@ -74,6 +74,12 @@ class Client {
 const as = (role, cx = 'narny') =>
   new Client().login(role, cx, ...{ admin: ['admin', 'admin2026'], staff: ['EMP-001', 'staff2026'], resident: ['9911 2233', 'bat2026'] }[role]);
 const one = async (sql, p) => (await db.query(sql, p)).rows[0];
+/** /api/boot — хуудас ачаалахад UI-ийн татдаг бүх өгөгдөл */
+const boot = async (c) => (await c.get('/api/boot')).j;
+const notifs = async (c) => {
+  const b = await boot(c);
+  return b.notifs[b.role];
+};
 const ok = (r) => assert.ok(r.status === 200, r.status + ' ' + JSON.stringify(r.j));
 
 server.listen(0, async () => {
@@ -99,7 +105,7 @@ server.listen(0, async () => {
   console.log('1. Нэвтрэлт');
   await test('нууц үг буруу → 400, cookie-гүй', async () => {
     const c = new Client();
-    const r = await c.post('/api/auth/login', { role: 'admin', cx: 'narny', login: 'admin', pw: 'xxxxxx' });
+    const r = await c.post('/api/accounts/login', { role: 'admin', cx: 'narny', login: 'admin', pw: 'xxxxxx' });
     assert.strictEqual(r.status, 400);
     assert.strictEqual(c.cookie, '');
   });
@@ -111,16 +117,16 @@ server.listen(0, async () => {
     assert.strictEqual((await resident.get('/api/accounts')).status, 403);
   });
   await test('/me: оршин суугч өөрийн айлтай', async () => {
-    const r = await resident.get('/api/auth/me');
+    const r = await resident.get('/api/boot');
     ok(r);
-    assert.strictEqual(r.j.acc.name, 'Бат');
-    assert.deepStrictEqual([r.j.unit.b, r.j.unit.n], [5, 34]);
-    assert.strictEqual(r.j.acc.pw, undefined);
+    assert.strictEqual(r.j.me.name, 'Бат');
+    assert.deepStrictEqual([r.j.me.b, r.j.me.n], [5, 34]);
+    assert.strictEqual(r.j.me.pw, undefined);
   });
   await test('8 удаа буруу оролдвол 429', async () => {
     const c = new Client();
     let r;
-    for (let i = 0; i < 9; i++) r = await c.post('/api/auth/login', { role: 'staff', cx: 'od', login: 'EMP-002', pw: 'bad' + i });
+    for (let i = 0; i < 9; i++) r = await c.post('/api/accounts/login', { role: 'staff', cx: 'od', login: 'EMP-002', pw: 'bad' + i });
     assert.strictEqual(r.status, 429);
   });
   await test('хуучин (cyrb53) hash-тай бүртгэл нэвтрэхэд scrypt болно', async () => {
@@ -135,8 +141,8 @@ server.listen(0, async () => {
     const a = await new Client().login('staff', 'narny', 'EMP-012', 'staff2026');
     const b = await new Client().login('staff', 'narny', 'EMP-012', 'staff2026');
     ok(await a.post('/api/auth/password', { old: 'staff2026', pw: 'newpass1', pw2: 'newpass1' }));
-    assert.strictEqual((await b.get('/api/auth/me')).status, 401);
-    ok(await a.get('/api/auth/me'));
+    assert.strictEqual((await b.get('/api/boot')).status, 401);
+    ok(await a.get('/api/boot'));
   });
   await test('SMS OTP-оор нууц үг сэргээх', async () => {
     const c = new Client();
@@ -153,7 +159,7 @@ server.listen(0, async () => {
   await test('гарах → session устна', async () => {
     const c = await as('resident');
     ok(await c.post('/api/auth/logout'));
-    assert.strictEqual((await c.get('/api/auth/me')).status, 401);
+    assert.strictEqual((await c.get('/api/boot')).status, 401);
   });
 
   console.log('Бүртгэл');
@@ -163,14 +169,13 @@ server.listen(0, async () => {
     const r = await c.post('/api/accounts/register', { role: 'resident', cx: 'narny', name: 'Д. Цэцэг', phone: '99001122', pw: 'tsetseg1', pw2: 'tsetseg1', b: 1, u: 7 });
     ok(r);
     regId = r.j.acc.id;
-    const l = await c.post('/api/auth/login', { role: 'resident', cx: 'narny', login: '99001122', pw: 'tsetseg1' });
+    const l = await c.post('/api/accounts/login', { role: 'resident', cx: 'narny', login: '99001122', pw: 'tsetseg1' });
     assert.strictEqual(l.j.status, 'pending');
-    const n = await admin.get('/api/notifications');
-    assert.ok(n.j.list.some((x) => x.title === 'Шинэ бүртгэлийн хүсэлт'));
+    assert.ok((await notifs(admin)).some((x) => x.t === 'Шинэ бүртгэлийн хүсэлт'));
     ok(await admin.req('PATCH', '/api/accounts/' + regId, { status: 'active' }));
     await c.login('resident', 'narny', '99001122', 'tsetseg1');
-    const me = await c.get('/api/auth/me');
-    assert.deepStrictEqual([me.j.unit.b, me.j.unit.n], [1, 7]);
+    const me = (await boot(c)).me;
+    assert.deepStrictEqual([me.b, me.n], [1, 7]);
   });
   await test('байхгүй тоотоор бүртгүүлэхгүй', async () => {
     const r = await new Client().post('/api/accounts/register', { role: 'resident', cx: 'narny', name: 'Х. Тест', phone: '99001133', pw: 'abcdef', pw2: 'abcdef', b: 1, u: 9999 });
@@ -183,7 +188,7 @@ server.listen(0, async () => {
   await test('идэвхгүй болговол session нь хаагдана', async () => {
     const c = await new Client().login('resident', 'narny', '99001122', 'tsetseg1');
     ok(await admin.req('PATCH', '/api/accounts/' + regId, { status: 'disabled' }));
-    assert.strictEqual((await c.get('/api/auth/me')).status, 401);
+    assert.strictEqual((await c.get('/api/boot')).status, 401);
   });
   await test('ажилтан үүсгэх → EMP-101, ангилал албан тушаалаас', async () => {
     const r = await admin.post('/api/accounts/staff', { name: 'Б. Шинэ', pos: 'Сантехникч', phone: '88112233', pw: 'staff123' });
@@ -201,7 +206,7 @@ server.listen(0, async () => {
     const cx = r.j.acc.cx;
     const u = await one('select count(*)::int n from units where cx_id = $1', [cx]);
     assert.strictEqual(u.n, r.j.layout.buildings.reduce((a, b) => a + b.units, 0));
-    ok(await sokh.get('/api/auth/me'));
+    ok(await sokh.get('/api/boot'));
     const L = r.j.layout;
     L.buildings = L.buildings.slice(0, 1);
     ok(await sokh.req('PUT', '/api/layouts/' + cx, L));
@@ -235,14 +240,14 @@ server.listen(0, async () => {
 
   console.log('4. Айл');
   await test('айлын жагсаалт өр, төлөвтэй; хайлт; засах', async () => {
-    const r = await admin.get('/api/units?q=5-34');
-    ok(r);
-    assert.strictEqual(r.j.length, 1);
-    assert.strictEqual(r.j[0].owner, 'Бат');
-    assert.strictEqual(r.j[0].st, 2); // энэ сарын төлбөр төлөөгүй
-    ok(await admin.req('PATCH', '/api/units/' + r.j[0].id, { tenant: 'Т. Түрээс', fee: 97000 }));
-    const s = await lift.get('/api/units?q=5-34');
-    assert.strictEqual(s.j[0].fee, undefined); // ажилтан төлбөр харахгүй
+    const u = (await boot(admin)).units.flat().find((x) => x.b === 5 && x.n === 34);
+    assert.strictEqual(u.owner, 'Бат');
+    assert.strictEqual(u.st, 2); // энэ сарын төлбөр төлөөгүй
+    ok(await admin.req('PATCH', '/api/units/' + u.id, { tenant: 'Т. Түрээс', fee: 97000 }));
+    assert.strictEqual((await one('select tenant from units where id = $1', [u.id])).tenant, 'Т. Түрээс');
+    const s = (await boot(lift)).units.flat().find((x) => x.b === 5 && x.n === 34);
+    assert.strictEqual(s.owner, undefined); // ажилтан эзэн, өр харахгүй
+    assert.strictEqual(s.amt, 0);
   });
 
   console.log('6. Засварын хүсэлт');
@@ -252,18 +257,15 @@ server.listen(0, async () => {
     ok(r);
     req = r.j;
     assert.ok(/^REQ-\d+$/.test(req.code));
-    const pool = await lift.get('/api/requests?scope=pool');
-    assert.ok(pool.j.some((x) => x.id === req.id));
+    assert.ok((await boot(lift)).reqs.some((x) => x.rid === req.id));
     const plumber = await new Client().login('staff', 'narny', 'EMP-003', 'staff2026');
-    assert.ok(!(await plumber.get('/api/requests?scope=pool')).j.some((x) => x.id === req.id));
-    assert.strictEqual((await plumber.get('/api/requests/' + req.id)).status, 404);
+    assert.ok(!(await boot(plumber)).reqs.some((x) => x.rid === req.id));
   });
   await test('хүлээж авах → зэрэг дарвал хоёр дахь нь авахгүй', async () => {
     ok(await lift.post('/api/requests/' + req.id + '/take'));
     const other = await new Client().login('staff', 'narny', 'EMP-010', 'staff2026');
     assert.ok([400, 404, 409].includes((await other.post('/api/requests/' + req.id + '/take')).status));
-    const n = await resident.get('/api/notifications');
-    assert.ok(n.j.list.some((x) => x.title === 'Хүсэлтийг хүлээн авлаа'));
+    assert.ok((await notifs(resident)).some((x) => x.t === 'Хүсэлтийг хүлээн авлаа'));
   });
   await test('зураггүй шийдэгдсэн болгохгүй; зурагтай бол тайланд бүртгэгдэнэ', async () => {
     ok(await lift.post('/api/requests/' + req.id + '/status', { status: 2 }));
@@ -273,9 +275,9 @@ server.listen(0, async () => {
     ok(await lift.post('/api/requests/' + req.id + '/status', { status: 4 }));
     const w = await one('select * from works where request_id = $1', [req.id]);
     assert.ok(w && w.by_name === 'Ж. Нарантуяа');
-    const d = await resident.get('/api/requests/' + req.id);
-    assert.strictEqual(d.j.photos.length, 1);
-    assert.deepStrictEqual(d.j.events.map((e) => e.status), [0, 1, 2, 4]);
+    assert.strictEqual((await boot(resident)).reqs.find((x) => x.rid === req.id).photos, 1);
+    const ev = await db.query('select status from request_events where request_id = $1 order by id', [req.id]);
+    assert.deepStrictEqual(ev.rows.map((e) => e.status), [0, 1, 2, 4]);
   });
   await test('буруу шилжилт (0 → 4) болон бусдын хүсэлтийг өөрчлөхгүй', async () => {
     const r = await resident.post('/api/requests', { title: 'Цонх хагарсан', cat: 'Засвар' });
@@ -284,8 +286,8 @@ server.listen(0, async () => {
   await test('SLA хэтэрвэл админд нэг удаа мэдэгдэнэ', async () => {
     const r = await resident.post('/api/requests', { title: 'Хаалга түгжигдэхгүй', cat: 'Засвар' });
     await db.query("update requests set created_at = now() - interval '2 hours' where id = $1", [r.j.id]);
-    await admin.get('/api/requests');
-    await admin.get('/api/requests');
+    await admin.get('/api/boot');
+    await admin.get('/api/boot');
     const n = await db.query(
       "select count(*)::int n from notifications where account_id = 'narny-admin' and title = 'SLA хэтэрсэн хүсэлт' and body like $1",
       [r.j.code + '%'],
@@ -323,7 +325,7 @@ server.listen(0, async () => {
     const cmds = await c.get('/api/iot/commands', dev(valve));
     assert.strictEqual(cmds.j[0].cmd, 'close');
     ok(await c.post('/api/iot/commands/' + cmds.j[0].id + '/ack', { ok: true }, dev(valve)));
-    const L = (await admin.get('/api/leaks')).j.find((x) => x.code === r.j.leak);
+    const L = await one('select * from leaks where code = $1', [r.j.leak]);
     assert.strictEqual(L.status, 'closed');
     const a = await admin.post('/api/leaks/' + L.id + '/assign');
     ok(a);
@@ -332,8 +334,8 @@ server.listen(0, async () => {
     ok(await pl.post('/api/requests/' + rq.id + '/status', { status: 2 }));
     ok(await pl.post('/api/requests/' + rq.id + '/photos?kind=after', PNG));
     ok(await pl.post('/api/requests/' + rq.id + '/status', { status: 4 }));
-    const done = (await admin.get('/api/leaks')).j.find((x) => x.id === L.id);
-    assert.strictEqual(done.status, 'fixed');
+    const done = (await boot(admin)).leaks.find((x) => x.lid === L.id);
+    assert.strictEqual(done.st, 'fixed');
     assert.ok(done.times.every(Boolean));
     assert.ok(await one("select 1 from outbox where body like 'Ус алдаж байна%'"));
   });
@@ -345,19 +347,19 @@ server.listen(0, async () => {
     ok(g);
     assert.ok(g.j.n > 1000);
     assert.strictEqual((await admin.post('/api/invoices/run', { month: next })).j.n, 0);
-    const bill = await resident.get('/api/me/bill');
-    assert.ok(bill.j.due > 0);
+    const bill = (await boot(resident)).bill;
+    assert.ok(bill.due > 0);
     const p = await resident.post('/api/payments', { channel: 'Хаан банк' });
     ok(p);
     assert.strictEqual(p.j.status, 'pending');
-    assert.strictEqual(p.j.amount, bill.j.due);
+    assert.strictEqual(p.j.amount, bill.due);
     const again = await resident.post('/api/payments', { channel: 'Хаан банк' });
     assert.strictEqual(again.j.id, p.j.id); // давхар нэхэмжлэх үүсгэхгүй
     const conf = await resident.post('/api/payments/' + p.j.id + '/mock-confirm');
     assert.strictEqual(conf.j.status, 'paid');
     assert.strictEqual((await resident.post('/api/payments/' + p.j.id + '/mock-confirm')).j.status, 'paid');
-    assert.strictEqual((await resident.get('/api/me/bill')).j.due, 0);
-    assert.ok((await admin.get('/api/payments')).j.some((x) => x.id === p.j.id));
+    assert.strictEqual((await boot(resident)).bill.due, 0);
+    assert.ok((await boot(admin)).payments.some((x) => x.inv === 'PAY-' + p.j.id));
     assert.strictEqual((await (await as('resident', 'altan')).get('/api/payments/' + p.j.id)).status, 404);
   });
   await test('бэлэн төлбөр бүртгэх, сануулга (апп + SMS)', async () => {
@@ -366,40 +368,41 @@ server.listen(0, async () => {
     ok(r);
     assert.ok(r.j.n > 10);
     assert.ok(await one("select 1 from outbox where body like 'СӨХ: Төлбөрийн сануулга%'"));
-    const s = await admin.get('/api/billing/summary');
-    assert.ok(s.j.billed > 0 && s.j.rate > 0.5 && s.j.rate <= 1);
+    assert.ok(await one("select 1 from payments where cx_id = 'narny' and channel = 'Бэлэн' and status = 'paid'"));
+    const h = (await boot(admin)).invHist;
+    assert.ok(h.length && h.every((x) => x.sum > 0 && x.rate >= 0 && x.rate <= 1));
   });
 
   console.log('9. Зогсоол');
   await test('захиалах → давхар захиалахгүй → цуцлах; бусдын түрээсийн зогсоол', async () => {
-    const slots = (await resident.get('/api/slots')).j;
-    assert.strictEqual(slots[0].plate, undefined); // оршин суугч дугаар харахгүй
-    const free = slots.find((s) => s.zone === 'p' && s.st === 0 && !s.rented);
+    const slots = (await boot(resident)).slots;
+    assert.ok(slots.every((s) => !s.plate || s.plate === '•••• •••' || s.mine)); // оршин суугч бусдын дугаар харахгүй
+    const free = slots.find((s) => s.zone === 'p' && s.st === 0 && !s.own);
     const r = await resident.post('/api/parking/reserve', { slot_id: free.id });
     ok(r);
-    const other = slots.find((s) => s.zone === 'p' && s.st === 0 && !s.rented && s.id !== free.id);
+    const other = slots.find((s) => s.zone === 'p' && s.st === 0 && !s.own && s.id !== free.id);
     const twice = await resident.post('/api/parking/reserve', { slot_id: other.id });
     assert.strictEqual(twice.status, 400, JSON.stringify(twice.j));
-    assert.strictEqual((await resident.get('/api/slots')).j.find((s) => s.id === free.id).st, 3);
+    assert.strictEqual((await boot(resident)).slots.find((s) => s.id === free.id).st, 3);
     ok(await resident.post('/api/parking/cancel'));
-    const rented = (await admin.get('/api/slots')).j.find((s) => s.own && s.own !== '5-34');
+    const rented = (await boot(admin)).slots.find((s) => s.own && s.own !== '5-34');
     assert.strictEqual((await resident.post('/api/parking/reserve', { slot_id: rented.id })).status, 400);
   });
   await test('хугацаа дуусвал захиалга өөрөө цуцлагдана', async () => {
-    const free = (await resident.get('/api/slots')).j.find((s) => s.zone === 'p' && s.st === 0 && !s.rented);
+    const free = (await boot(resident)).slots.find((s) => s.zone === 'p' && s.st === 0 && !s.own);
     ok(await resident.post('/api/parking/reserve', { slot_id: free.id }));
     await db.query("update slot_reservations set expires_at = now() - interval '1 minute' where status = 'held'");
-    assert.strictEqual((await resident.get('/api/slots')).j.find((s) => s.id === free.id).st, 0);
-    assert.strictEqual((await resident.get('/api/parking/me')).j.reservation, null);
+    assert.strictEqual((await boot(resident)).slots.find((s) => s.id === free.id).st, 0);
+    assert.strictEqual((await boot(resident)).park.stage, 'idle');
   });
   await test('мэдрэгч: захиалсан машин ирэхэд бүртгэнэ, гарахад дараалалд санал болгоно', async () => {
-    const free = (await resident.get('/api/slots')).j.find((s) => s.zone === 'p' && s.st === 0 && !s.rented);
+    const free = (await boot(resident)).slots.find((s) => s.zone === 'p' && s.st === 0 && !s.own);
     const d = await admin.post('/api/devices', { kind: 'slot', ref: free.id });
     const h = { 'x-device-id': d.j.device.id, 'x-device-key': d.j.key };
     ok(await resident.post('/api/parking/reserve', { slot_id: free.id }));
     const s1 = await new Client().post('/api/iot/slot', { occupied: true, plate: '1234 УБА', battery: 15 }, h);
     assert.strictEqual(s1.j.state, 1);
-    assert.strictEqual((await resident.get('/api/parking/me')).j.reservation.status, 'parked');
+    assert.strictEqual((await boot(resident)).park.stage, 'parked');
     // өөр оршин суугч дараалалд
     const r2 = await new Client().post('/api/accounts/register', { role: 'resident', cx: 'narny', name: 'Э. Дараа', phone: '99004455', pw: 'daraa123', pw2: 'daraa123', b: 2, u: 3 });
     ok(await admin.req('PATCH', '/api/accounts/' + r2.j.acc.id, { status: 'active' }));
@@ -407,32 +410,32 @@ server.listen(0, async () => {
     // бүх сул зогсоолыг дүүргэнэ → дараалалд зогсоно
     await db.query("update slots set state = 1 where cx_id = 'narny' and state = 0");
     ok(await c2.post('/api/parking/queue'));
-    assert.strictEqual((await c2.get('/api/parking/me')).j.queue.status, 'waiting');
+    assert.strictEqual((await boot(c2)).park.stage, 'waiting');
     ok(await new Client().post('/api/iot/slot', { occupied: false }, h));
-    const q = (await c2.get('/api/parking/me')).j.queue;
-    assert.strictEqual(q.status, 'offered');
-    assert.strictEqual(q.slot_id, free.id);
-    assert.strictEqual((await (await as('admin')).get('/api/slots')).j.find((s) => s.id === free.id).sens, 'low');
+    const q = (await boot(c2)).park;
+    assert.strictEqual(q.stage, 'found');
+    assert.strictEqual(q.slot, free.id);
+    assert.strictEqual((await boot(await as('admin'))).slots.find((s) => s.id === free.id).sens, 'low');
     ok(await c2.post('/api/parking/reserve', { slot_id: free.id }));
   });
   await test('сарын түрээс: нэг айлд нэг л зогсоол, нэг зогсоол нэг айлд', async () => {
-    const slots = (await admin.get('/api/slots')).j;
+    const slots = (await boot(admin)).slots;
     const s = slots.find((x) => x.zone === 'p' && !x.own);
     assert.strictEqual((await admin.post('/api/slots/' + s.id + '/rental', { unit: '5-34', fee: 60000 })).status, 409);
     ok(await admin.post('/api/slots/' + s.id + '/rental', { unit: '1-2', fee: '70,000' }));
     assert.strictEqual((await admin.post('/api/slots/' + s.id + '/rental', { unit: '1-3', fee: 1 })).status, 409);
-    const sum = (await admin.get('/api/parking/rentals')).j;
+    const sum = await one("select count(*)::int as n, sum(fee)::int as sum from slot_rentals where cx_id = 'narny' and end_at is null");
     assert.ok(sum.n >= 7 && sum.sum >= 6 * 60000 + 70000);
     ok(await admin.req('DELETE', '/api/slots/' + s.id + '/rental'));
   });
 
   console.log('10. Санхүү');
   await test('сан, зарлага нийтлэх → оршин суугчид мэдэгдэл', async () => {
-    const f0 = (await resident.get('/api/finance/fund')).j;
+    const f0 = (await boot(resident)).fund;
     ok(await admin.post('/api/finance/ledger', { cat: 'Засвар', title: 'Шатны бариул', amount: 450000, vendor: 'Төмөр ХХК' }));
-    const f1 = (await resident.get('/api/finance/fund')).j;
+    const f1 = (await boot(resident)).fund;
     assert.strictEqual(f1.spent - f0.spent, 450000);
-    assert.ok((await resident.get('/api/notifications')).j.list.some((n) => n.title === 'СӨХ шинэ зарлага нийтэллээ'));
+    assert.ok((await notifs(resident)).some((n) => n.t === 'СӨХ шинэ зарлага нийтэллээ'));
     assert.strictEqual((await resident.post('/api/finance/ledger', { title: 'x', amount: 1 })).status, 403);
   });
   await test('төлөвлөсөн зардал: үлдэгдэл хүрэлцэхгүй бол 409', async () => {
@@ -449,18 +452,19 @@ server.listen(0, async () => {
     const p = await admin.post('/api/reports/' + mon + '/publish');
     ok(p);
     assert.ok(p.j.summary.works >= 1);
-    assert.ok((await resident.get('/api/reports')).j.some((r) => r.month === mon));
-    assert.ok((await resident.get('/api/finance/months')).j.length >= 1);
+    const b = await boot(resident);
+    assert.ok(b.reportPub[mon]);
+    assert.ok(b.months.length >= 1);
   });
 
   console.log('11. Мэдэгдэл, sync, cron, audit');
   await test('мэдэгдэл хэрэглэгч бүрт тусдаа; бүгдийг уншсан болгох', async () => {
-    const a = (await resident.get('/api/notifications')).j;
-    assert.ok(a.unread > 0);
-    const other = (await (await as('resident', 'altan')).get('/api/notifications')).j;
-    assert.ok(!other.list.some((n) => a.list.find((m) => m.id === n.id)));
+    const a = await notifs(resident);
+    assert.ok(a.some((n) => n.unread));
+    const other = await notifs(await as('resident', 'altan'));
+    assert.ok(!other.some((n) => a.find((m) => m.id === n.id)));
     ok(await resident.post('/api/notifications/read'));
-    assert.strictEqual((await resident.get('/api/notifications')).j.unread, 0);
+    assert.ok(!(await notifs(resident)).some((n) => n.unread));
   });
   await test('sync: ver өөрчлөлтөөр нэмэгдэнэ', async () => {
     const v0 = (await resident.get('/api/sync')).j.ver;
@@ -476,15 +480,102 @@ server.listen(0, async () => {
     assert.ok(r.j.complexes.narny);
   });
   await test('audit log: админы үйлдлүүд бүртгэгдэнэ', async () => {
-    const r = await admin.get('/api/audit');
-    const acts = r.j.map((x) => x.action);
+    const r = await db.query("select action from audit_log where cx_id = 'narny'");
+    const acts = r.rows.map((x) => x.action);
     for (const a of ['account.update', 'ledger.add', 'slot.rent', 'light.fix', 'payment.manual']) assert.ok(acts.includes(a), a);
   });
+  console.log('Ус · дулаан · цахилгааны тоолуур');
+  const add = (m, n) => {
+    const [y, mm] = m.split('-').map(Number);
+    return new Date(Date.UTC(y, mm - 1 + n, 1)).toISOString().slice(0, 7);
+  };
+  let mt = null;
+  await test('заалт → хэрэглээ; өмнөхөөс бага / дараагийнхаас их заалтыг хүлээж авахгүй', async () => {
+    const sum = await admin.get('/api/meters/summary');
+    ok(sum);
+    assert.strictEqual(sum.j.months.length, 6);
+    const cur = sum.j.month;
+    const mine = await resident.get('/api/meters/unit');
+    ok(mine);
+    const { b, n } = mine.j;
+    mt = { cur, b, n, m2: add(cur, -2), m1: add(cur, -1) };
+    ok(await admin.post('/api/meters', { b, n, month: mt.m2, cold: 100, hot: 50, kwh: 8000 }));
+    const r = await admin.post('/api/meters', { b, n, month: mt.m1, cold: '104.5', hot: 52, kwh: 8210 });
+    ok(r);
+    assert.strictEqual(r.j.saved.find((x) => x.part === 'cold').use, 4.5);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: mt.m1, cold: 90 })).status, 400);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: mt.m2, cold: 200 })).status, 400);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: add(cur, 1), cold: 200 })).status, 400);
+    assert.strictEqual((await admin.post('/api/meters', { b, n, month: mt.m1, cold: 'abc' })).status, 400);
+    const u = await resident.get('/api/meters/unit');
+    const i = u.j.months.indexOf(mt.m1);
+    assert.strictEqual(u.j.use.cold[i], 4.5);
+    assert.strictEqual(u.j.use.kwh[i], 210);
+    assert.strictEqual(u.j.use.cold[i - 1], null); // анхны заалт — хэрэглээ тооцохгүй
+    assert.strictEqual(u.j.last.cold.v, 104.5);
+    const s2 = await resident.get('/api/meters/summary');
+    const B = s2.j.buildings.find((x) => x.b === b);
+    assert.ok(B.use.cold[i] >= 4.5 && B.read[i] >= 1);
+  });
+  await test('оршин суугч зөвхөн өөрийн айлын энэ сарын заалт илгээнэ; байрын жагсаалт харахгүй', async () => {
+    const r = await resident.post('/api/meters', { b: 1, n: 1, cold: 106, hot: 53 });
+    ok(r);
+    assert.strictEqual(r.j.b, mt.b);
+    assert.strictEqual(r.j.n, mt.n);
+    assert.strictEqual((await resident.post('/api/meters', { month: mt.m1, cold: 105 })).status, 403);
+    assert.strictEqual((await resident.get('/api/meters/building/' + mt.b)).status, 403);
+    const bld = await lift.get('/api/meters/building/' + mt.b);
+    ok(bld);
+    assert.ok(bld.j.units.find((x) => x.n === mt.n).val.cold.includes(106));
+    assert.strictEqual(bld.j.units[0].owner, ''); // ажилтан эзний нэр харахгүй
+    const src = (await resident.get('/api/meters/unit')).j.readings.find((x) => x.month === mt.cur && x.part === 'cold');
+    assert.strictEqual(src.source, 'resident');
+  });
+  await test('CSV импорт: буруу мөрийг алгасаж, бусдыг хадгална', async () => {
+    const r = await admin.post('/api/meters/import', {
+      month: mt.m2,
+      rows: [
+        { b: 2, n: 1, cold: 10, hot: 5 },
+        { b: 2, n: 2, kwh: 500 },
+        { b: 99, n: 1, cold: 1 },
+        { b: 2, n: 3, cold: -5 },
+      ],
+    });
+    ok(r);
+    assert.strictEqual(r.j.saved, 3);
+    assert.strictEqual(r.j.errors.length, 2);
+    assert.strictEqual((await resident.post('/api/meters/import', { month: mt.m2, rows: [{ b: 2, n: 1, cold: 1 }] })).status, 403);
+  });
+  await test('ухаалаг тоолуур (IoT) заалт илгээнэ', async () => {
+    const d = await admin.post('/api/devices', { kind: 'meter', ref: mt.b + '-' + mt.n });
+    ok(d);
+    const c = new Client();
+    const r = await c.post('/api/iot/meter', { kwh: 8300 }, { 'x-device-id': d.j.device.id, 'x-device-key': d.j.key });
+    ok(r);
+    assert.strictEqual(r.j.saved[0].use, 90);
+    assert.strictEqual((await c.post('/api/iot/meter', { kwh: 1 }, { 'x-device-id': d.j.device.id, 'x-device-key': 'x' })).status, 401);
+  });
+  await test('тариф тохируулах; өмнөх сарын ус нэхэмжлэлд орно', async () => {
+    assert.strictEqual((await admin.req('PUT', '/api/settings', { util: { tariffs: { cold: -1 } } })).status, 400);
+    const s = await admin.req('PUT', '/api/settings', { util: { tariffs: { cold: 2000, hot: 4000 } } });
+    ok(s);
+    assert.strictEqual(s.j.util.tariffs.cold, 2000);
+    assert.strictEqual((await admin.get('/api/meters/summary')).j.tariffs.hot, 4000);
+    const u = await one("select id from units where cx_id = 'narny' and b = $1 and n = $2", [mt.b, mt.n]);
+    await db.query('delete from invoices where unit_id = $1 and month = $2', [u.id, mt.cur]);
+    ok(await admin.post('/api/invoices/run', { month: mt.cur }));
+    const inv = await one('select items from invoices where unit_id = $1 and month = $2', [u.id, mt.cur]);
+    const w = inv.items.find((x) => /^Ус · /.test(x.t));
+    assert.ok(w, JSON.stringify(inv.items));
+    assert.strictEqual(w.amt, 4.5 * 2000 + 2 * 4000);
+  });
+
   await test('хотхоны тусгаарлалт: өөр хотхоны хүсэлт, айлыг харахгүй', async () => {
     const other = await as('admin', 'altan');
-    assert.strictEqual((await other.get('/api/requests/' + req.id)).status, 404);
+    assert.ok(!(await boot(other)).reqs.some((x) => x.rid === req.id));
+    assert.strictEqual((await other.post('/api/requests/' + req.id + '/status', { status: 2 })).status, 404);
     const u = await one("select id from units where cx_id = 'narny' limit 1");
-    assert.strictEqual((await other.get('/api/units/' + u.id)).status, 404);
+    assert.strictEqual((await other.req('PATCH', '/api/units/' + u.id, { tenant: 'x' })).status, 404);
   });
 
   console.log('\n' + passed + ' амжилттай, ' + failed + ' алдаатай');

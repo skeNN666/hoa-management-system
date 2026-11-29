@@ -1,9 +1,7 @@
 /*
  * 11. Мэдэгдэл · realtime · cron
- *   GET  /api/notifications?after=&limit=   хэрэглэгчийн өөрийн мэдэгдэл + уншаагүй тоо
  *   POST /api/notifications/read             { ids? } (ids өгөхгүй бол бүгдийг)
  *   GET  /api/sync?since=<notif id>          { ver, notifs, unread } — client 5–8 сек тутам
- *   GET  /api/stream?since=                  SSE: ~25 сек ажиллаад хаагдана, EventSource дахин холбогдоно
  *   GET  /api/cron/daily                     Cloudflare Cron Trigger (Authorization: Bearer CRON_SECRET):
  *                                            нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ
  */
@@ -39,17 +37,6 @@ async function snapshot(me, since) {
 }
 
 module.exports = (on) => {
-  on('GET', '/api/notifications', async (c) => {
-    const me = await c.need();
-    const after = int(c.query.after, 0) || 0;
-    const { rows } = await db.query(
-      `select id, kind, title, body, link, unread, created_at from notifications
-       where account_id = $1 and ($2 = 0 or id < $2) order by id desc limit $3`,
-      [me.id, after, int(c.query.limit, 1, 100) || 30],
-    );
-    const u = await db.query('select count(*)::int as n from notifications where account_id = $1 and unread', [me.id]);
-    return { list: rows, unread: u.rows[0].n };
-  });
   on('POST', '/api/notifications/read', async (c) => {
     const me = await c.need();
     const x = await c.json();
@@ -65,34 +52,6 @@ module.exports = (on) => {
     const me = await c.need();
     await housekeep(me.cx_id);
     return snapshot(me, int(c.query.since, 0) || 0);
-  });
-
-  on('GET', '/api/stream', async (c) => {
-    const me = await c.need();
-    const res = c.res;
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-store',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    res.write('retry: 2000\n\n');
-    let since = int(c.query.since || c.req.headers['last-event-id'], 0) || 0;
-    let ver = -1,
-      open = true;
-    c.req.on('close', () => (open = false));
-    const end = Date.now() + (Number(process.env.SSE_SECONDS) || 25) * 1000;
-    while (open && Date.now() < end) {
-      await housekeep(me.cx_id).catch(() => {});
-      const s = await snapshot(me, since);
-      if (s.ver !== ver || s.notifs.length) {
-        if (s.notifs.length) since = s.notifs[0].id;
-        ver = s.ver;
-        res.write('id: ' + since + '\nevent: sync\ndata: ' + JSON.stringify(s) + '\n\n');
-      }
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-    res.end();
   });
 
   on('GET', '/api/cron/daily', async (c) => {
@@ -113,10 +72,12 @@ module.exports = (on) => {
       }
     }
     const sms = await flush({ limit: 500 });
+    // Cloudflare: Postgres-д үлдсэн хуучин зургуудыг R2 руу (өдөрт 200 хүртэл)
+    const files = await C.moveFilesToR2(db.query, 200).catch((e) => ({ error: String(e.message || e) }));
     await db.query('delete from sessions where expires_at < now()');
     await db.query('delete from rate_limits where reset_at < now()');
     await db.query("delete from otps where expires_at < now() - interval '1 day'");
     await db.query("delete from notifications where not unread and created_at < now() - interval '180 days'");
-    return { ok: true, sms, complexes: out };
+    return { ok: true, sms, files, complexes: out };
   });
 };

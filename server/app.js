@@ -95,6 +95,7 @@ function csrfOk(req) {
   require('./routes/parking'),
   require('./routes/finance'),
   require('./routes/notify'),
+  require('./routes/meters'),
   require('./routes/boot'),
 ].forEach((m) => m(on));
 

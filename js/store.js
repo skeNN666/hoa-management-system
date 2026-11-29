@@ -3,7 +3,7 @@
  * • Төлөв localStorage-д хадгалагдана → admin.html, staff.html, resident.html-ийг өөр өөр табд нээвэл
  *   өгөгдөл нь шууд солилцоно (оршин суугчийн хүсэлт ажилтан, удирдлага дээр тэр дороо гарна).
  * • Секунд тутмын "шууд" симуляцыг зөвхөн нэг таб (leader) ажиллуулна.
- * Backend холбохдоо action-уудыг fetch('/api/...')-аар, tick()-ийг WebSocket/SSE-ээр солино.
+ * Сервертэй үед энэ файл ажиллахгүй — js/remote.js store-ыг үүсгэнэ (/api/boot, /api/live).
  */
 (function () {
   if (window.S) return; // server-тэй үед js/remote.js store-ыг үүсгэсэн
@@ -139,13 +139,14 @@
       works: D.WORKS.map((x) => ({ ...x })),
       obligations: D.OBLIGATIONS.map((x) => ({ ...x, paid: false })),
       reportPub: { '2026-09': '10/01 09:00' },
+      // оршин суугчийн (Бат) тоолуурт энэ сар шууд нэмэгдсэн хэрэглээ (м³, Гкал, кВт·ц)
     };
   }
 
   // хотхон солигдох эсвэл бүтэц нь өөрчлөгдвөл өгөгдөл шинээр үүснэ (theme хадгалагдана)
   const store = Nar.createStore({
     key: KEY,
-    version: '6:' + Layout.rev(D.LAYOUT),
+    version: '8:' + Layout.rev(D.LAYOUT),
     init: fresh,
     keep: ['theme'],
   });
@@ -703,8 +704,16 @@
       emit(T);
     },
   };
+  // ус · дулаан · цахилгаан: заалт зөвхөн серверт хадгалагдана — сервергүй (демо) үед хоосон
+  Meters.install(S, { online: false });
   window.S = S;
 
+  // Server-тэй (production) үед демо симуляц огт ажиллахгүй: энд ирсэн бол /api/boot амжилтгүй
+  // болсон гэсэн үг → хуурамч өөрчлөлт үүсгэхгүй, хэрэглэгчид дахин ачаалахыг сануулна.
+  if (window.Api && Api.online()) {
+    setTimeout(() => Nar.toast('Сервертэй холбогдож чадсангүй', 'Хуудсаа дахин ачаална уу', 'bad'), 300);
+    return;
+  }
   // олон таб нээлттэй үед "шууд" симуляцыг зөвхөн нэг таб ажиллуулна
   Nar.leader(LEAD, () => S.tick(), 1000);
 })();

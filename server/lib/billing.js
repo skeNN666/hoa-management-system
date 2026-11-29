@@ -7,13 +7,20 @@
 const db = require('../db');
 const C = require('./core');
 const Pay = require('./pay');
+const M = require('./meters');
 const { notify, sms } = require('./notify');
-const { local, month, addDays, monthLabel, money, next } = require('./util');
+const { local, month, addDays, addMonths, monthLabel, money, next } = require('./util');
 
-/** → үүссэн нэхэмжлэлийн тоо */
+/**
+ * → үүссэн нэхэмжлэлийн тоо.
+ * Ус: өмнөх сарын тоолуурын хэрэглээ (хүйтэн + халуун) энэ сарын нэхэмжлэлд орно (settings.util.billWater).
+ */
 async function generate(q, cxRow, mon) {
   const cx = cxRow.id;
   const s = C.settingsOf(cxRow).invoice;
+  const ut = C.settingsOf(cxRow).util;
+  const wMon = addMonths(mon, -1);
+  const water = ut.billWater ? await M.usage(q, cx, wMon, ['cold', 'hot']) : new Map();
   const due = mon + '-' + String(s.due).padStart(2, '0');
   const { rows: units } = await q(
     `select u.id, u.b, u.n, u.fee, r.fee as rent, r.slot_id from units u
@@ -27,6 +34,13 @@ async function generate(q, cxRow, mon) {
     const items = [];
     if (u.fee > 0) items.push({ t: 'СӨХ-ийн хураамж', amt: u.fee });
     if (u.rent > 0) items.push({ t: 'Зогсоолын түрээс ' + u.slot_id, amt: u.rent });
+    const w = water.get(u.id);
+    if (w) {
+      const m3 = (w.cold || 0) + (w.hot || 0);
+      const amt = Math.round((w.cold || 0) * ut.tariffs.cold + (w.hot || 0) * ut.tariffs.hot);
+      if (amt > 0)
+        items.push({ t: 'Ус · ' + monthLabel(wMon) + ' (' + (Math.round(m3 * 100) / 100) + ' м³)', amt });
+    }
     const amount = items.reduce((a, x) => a + x.amt, 0);
     if (!amount) continue;
     const code = 'INV-' + mon.slice(0, 4) + '-' + (await next(q, cx, 'inv-' + mon.slice(0, 4), 1001));

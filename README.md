@@ -199,18 +199,19 @@ wrangler.jsonc           ← Cloudflare: assets, Hyperdrive, cron (өдөр бү
 
 | Хэсэг | Endpoint |
 |---|---|
-| **Нэвтрэлт** | `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` · `POST /api/auth/password` · `POST /api/auth/otp/request` · `POST /api/auth/otp/reset` |
+| **Нэвтрэлт** | `POST /api/accounts/login` · `POST /api/auth/logout` · `POST /api/auth/password` · `POST /api/auth/otp/request` · `POST /api/auth/otp/reset` |
 | **Бүртгэл** | `POST /api/accounts/register` (СӨХ: хотхон+map+админ нэг гүйлгээнд / оршин суугчийн хүсэлт) · `GET /api/accounts` · `POST /api/accounts/staff` · `POST /api/accounts/resident` · `PATCH /api/accounts/:id` |
-| **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `GET/PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id` |
-| **Айл** | `GET /api/units?q=5-34&debt=1` · `GET/PATCH /api/units/:id` · `GET /api/audit` |
-| **Төлбөр** | `POST /api/invoices/run` · `GET /api/invoices` · `GET /api/billing/summary` · `GET /api/me/bill` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments[/:id]` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders` |
-| **Хүсэлт** | `POST/GET /api/requests` · `GET /api/requests/:id` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after` · `GET /api/staff` |
-| **Ус алдалт** | `GET/POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign` |
-| **Гэрэл** | `GET /api/lights` · `POST /api/lights/:id/report` · `POST /api/lights/:id/fix` |
-| **Зогсоол** | `GET /api/slots` · `GET /api/parking/me` · `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental` · `GET /api/parking/rentals` |
-| **Санхүү** | `GET /api/finance/fund` · `GET/POST /api/finance/ledger` · `GET/POST /api/finance/obligations` · `POST …/:id/pay` · `GET/POST /api/works` · `GET /api/reports` · `POST /api/reports/:month/publish` · `GET /api/finance/months` |
-| **Мэдэгдэл** | `GET /api/notifications` · `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/stream` (SSE) |
-| **IoT** | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`) |
+| **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id` |
+| **Айл** | `PATCH /api/units/:id` |
+| **Төлбөр** | `POST /api/invoices/run` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments/:id` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders` |
+| **Хүсэлт** | `POST /api/requests` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after` |
+| **Ус алдалт** | `POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign` |
+| **Гэрэл** | `POST /api/lights/:id/report` · `POST /api/lights/:id/fix` |
+| **Зогсоол** | `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental` |
+| **Санхүү** | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish` |
+| **Тоолуур** | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV) |
+| **Мэдэгдэл** | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket) |
+| **IoT** | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·meter·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`) |
 | **Cron** | `GET /api/cron/daily` (`Authorization: Bearer $CRON_SECRET`): нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ |
 
 ### Cloudflare Workers дээр байршуулах (үнэгүй багц)
@@ -225,7 +226,8 @@ worker/index.js          ← Worker: /api/* → server/app.js, scheduled() → /
 worker/node-adapter.js   ← Fetch Request/Response ↔ Node req/res (server/ код өөрчлөгдөхгүй)
 worker/setup.js          ← хүсэлт бүрт DB pool (AsyncLocalStorage), migration-ууд
 scripts/build-worker.js  ← dist/ + worker/migrations.gen.js (deploy, dev бүрт автоматаар)
-wrangler.jsonc           ← assets, hyperdrive, cron, vars
+wrangler.jsonc           ← assets, hyperdrive, cron, vars, D1/KV/R2/DO (самбар)
+worker/edge/             ← Хотхоны самбар: D1 · R2 · KV · Durable Object (доор)
 ```
 
 1. `npx wrangler@4 login`
@@ -241,6 +243,16 @@ wrangler.jsonc           ← assets, hyperdrive, cron, vars
 
 Локалаар Worker-ээр турших: `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://… npm run cf:dev`.
 
+**Үндсэн системд Cloudflare-ийн үйлчилгээ** (`server/lib/edge.js`; локал Node дээр binding байхгүй тул хуучнаараа):
+
+| | Юу хийдэг | Хаана |
+|---|---|---|
+| **R2** `FILES` | Хүсэлтийн болон map-ын зураг `files/<хотхон>/<id>` түлхүүрээр R2-д; Postgres-ийн `files`-д зөвхөн мета (`r2_key`). Хуучин bytea зургуудыг өдөр бүрийн cron 200-аар R2 руу зөөнө | `core.saveFile/fileBody/moveFilesToR2`, migration `002_files_r2.sql` |
+| **KV** `KV` | `GET /api/layouts` (хуудас бүр ачаалахдаа татдаг map) 5 мин кэш; map хадгалах/буцаах, СӨХ бүртгэх үед устгана | `routes/complexes.js`, `routes/auth.js` |
+| **DO** `LIVE` | `GET /api/live` WebSocket: хотхон бүрт нэг `LiveHub`. `touch()`/`notify()` хотхоныг тэмдэглэж, хариуны дараа Worker бүх browser руу `{type:'sync'}` дохио явуулна → browser шууд `/api/sync`. Холболттой үед polling 5с → 30с | `worker/live-hub.js`, `worker/index.js`, `js/remote.js` |
+
+Тест: `node tests/edge.test.js` (PGlite + санах ойн R2/KV).
+
 **Үнэгүй багцын хязгаар:** 100 000 хүсэлт/өдөр (статик файл тоологдохгүй), хүсэлт бүрт 10ms CPU
 (DB-г хүлээх хугацаа тоологдохгүй). Нэвтрэх үеийн scrypt CPU их зарцуулдаг тул нэвтрэхэд алдаа (1102)
 гарвал Workers Paid ($5) руу шилжинэ.
@@ -250,6 +262,33 @@ wrangler.jsonc           ← assets, hyperdrive, cron, vars
 (`S.pay`, `S.newRequest`, `S.reserveSlot` …) API руу явна, 5 сек тутам `/api/sync`-ээр бусдын өөрчлөлтийг
 татна. Server-гүй үед `js/store.js` өмнөх шигээ демо симуляцаар ажиллана. Нэг browser нэг session-тэй тул
 гурван эрхийг зэрэг турших бол өөр browser / incognito цонх ашиглана.
+
+### Хотхоны самбар — Cloudflare edge лаб (`edge.html`)
+
+Cloudflare-ийн 5 үйлчилгээг нэг хуудсанд ашигласан жишээ. Postgres-оос тусдаа (`/api/edge/*`),
+нэвтрэлт шаардахгүй. Browser-оор: `http://127.0.0.1:8787/edge` (локал) · `…workers.dev/edge`.
+
+| Үйлчилгээ | Юунд | Код |
+|---|---|---|
+| **Worker** | API endpoint (`/api/edge/*`), алдаа, `X-Edge-Time`/`X-Edge-Colo` толгой | `worker/edge/index.js` |
+| **D1** (`env.DB`) | Зарлалын SQL хүснэгт — INSERT/SELECT/UPDATE/DELETE … RETURNING | `worker/edge/migrations/*.sql` |
+| **R2** (`env.FILES`) | Хэрэглэгчийн зураг (≤5MB, JPG/PNG/WEBP/GIF), ETag/304 | `POST /upload`, `GET /files/<key>` |
+| **KV** (`env.KV`) | Зарлалын жагсаалтын кэш 60 сек (`X-Cache: HIT/MISS`) + баннер | `GET /posts`, `GET/PUT /banner` |
+| **Durable Object** (`env.CHAT`) | WebSocket чат (өрөө бүр нэг объект, SQLite-д 50 мессеж) + самбарын realtime мэдэгдэл | `worker/edge/chat-room.js` |
+
+Урсгал: зураг → R2 → түлхүүр → зарлал D1-д → KV кэш устгана → DO «board» өрөөгөөр бүх нээлттэй
+browser-т шууд түлхэнэ. (KV нь эцсийн дүндээ тогтвортой — өөр дата төвд 60 сек хуучин байж болох тул
+шинэ зарлалыг DO-оор түлхдэг.)
+
+```
+npm run d1:migrate:local                 # локал D1 хүснэгт (нэг удаа)
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://localhost/sokh npm run cf:dev
+#   → http://127.0.0.1:8787/edge   (D1, R2, KV, DO бүгд .wrangler/state-д локалаар ажиллана)
+npm run d1:migrate                       # Cloudflare дээрх D1 (sokh-edge, APAC)
+npx wrangler@4 r2 bucket create sokh-files   # R2-г Dashboard-аас идэвхжүүлсний дараа (карт шаардана, 10GB үнэгүй)
+npx wrangler@4 secret put EDGE_ADMIN_KEY     # заавал биш: баннер/устгалд X-Edge-Key шаардана
+npm run cf:deploy
+```
 
 ## Responsive
 

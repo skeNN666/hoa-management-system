@@ -1,11 +1,7 @@
 /*
  * 5. Төлбөр ба нэхэмжлэл
  *   POST /api/invoices/run                (админ) { month? } нэхэмжлэл одоо илгээх
- *   GET  /api/invoices?month=&unit=       админ: бүгд · оршин суугч: өөрийн айлынх
- *   GET  /api/billing/summary?month=      (админ) нэхэмжилсэн, хураасан, хувь, өр
- *   GET  /api/me/bill                     (оршин суугч) төлөх дүн, нэхэмжлэл, түрээс
  *   POST /api/payments                    (оршин суугч) { channel } → QPay нэхэмжлэх (QR, банкны холбоос)
- *   GET  /api/payments?limit=             админ: орж ирсэн төлбөр · оршин суугч: өөрийнх
  *   GET  /api/payments/:id                төлөв (pending бол provider-оос шалгана)
  *   GET|POST /api/pay/qpay/callback?pid=  QPay callback (нээлттэй; QPay API-аар дахин шалгана)
  *   POST /api/payments/:id/mock-confirm   хөгжүүлэлтэд л
@@ -68,45 +64,6 @@ module.exports = (on) => {
     return { ok: true, n, msg: n ? monthLabel(mon) + ' · ' + n + ' айлд нэхэмжлэл илгээгдлээ' : 'Шинэ нэхэмжлэл үүссэнгүй (аль хэдийн илгээсэн)' };
   });
 
-  on('GET', '/api/invoices', async (c) => {
-    const me = await c.need('admin', 'resident');
-    const p = [me.cx_id];
-    let w = '';
-    if (me.role === 'resident') {
-      if (!me.unit_id) return [];
-      w += ' and i.unit_id = $' + p.push(me.unit_id);
-    } else if (c.query.unit) w += ' and i.unit_id = $' + p.push(int(c.query.unit, 1) || 0);
-    if (c.query.month) {
-      if (!isMonth(c.query.month)) throw bad('Сар буруу');
-      w += ' and i.month = $' + p.push(c.query.month);
-    }
-    if (c.query.status) w += ' and i.status = $' + p.push(clean(c.query.status, 10));
-    const { rows } = await db.query(
-      `select i.*, u.b, u.n from invoices i join units u on u.id = i.unit_id
-       where i.cx_id = $1 ${w} order by i.month desc, u.b, u.n limit $${p.push(int(c.query.limit, 1, 5000) || 2000)}`,
-      p,
-    );
-    return rows;
-  });
-
-  on('GET', '/api/billing/summary', async (c) => {
-    const me = await c.need('admin');
-    const mon = c.query.month || month();
-    if (!isMonth(mon)) throw bad('Сар буруу');
-    return summary(db.query, me.cx_id, mon);
-  });
-
-  on('GET', '/api/me/bill', async (c) => {
-    const me = await c.need('resident');
-    if (!me.unit_id) throw bad('Таны бүртгэл айлтай холбогдоогүй байна');
-    const [d, inv, rent] = await Promise.all([
-      B.dueOf(db.query, me.unit_id),
-      db.query('select * from invoices where unit_id = $1 order by month desc limit 12', [me.unit_id]),
-      db.query('select slot_id, fee from slot_rentals where unit_id = $1 and end_at is null', [me.unit_id]),
-    ]);
-    return { due: d.due, invoices: inv.rows, rental: rent.rows[0] || null, provider: Pay.provider() };
-  });
-
   /* ---------- төлөх ---------- */
   on('POST', '/api/payments', async (c) => {
     const me = await c.need('resident');
@@ -148,25 +105,6 @@ module.exports = (on) => {
       ]);
       throw new HttpError(502, 'Төлбөрийн системтэй холбогдож чадсангүй. Дахин оролдоно уу.');
     }
-  });
-
-  on('GET', '/api/payments', async (c) => {
-    const me = await c.need('admin', 'resident');
-    const p = [me.cx_id];
-    let w = '';
-    if (me.role === 'resident') {
-      if (!me.unit_id) return [];
-      w = ' and p.unit_id = $' + p.push(me.unit_id);
-    } else w = " and p.status = 'paid'";
-    const { rows } = await db.query(
-      `select p.id, p.amount, p.channel, p.status, p.payer, p.month, p.created_at, p.paid_at, p.ebarimt,
-         u.b, u.n, i.code as inv
-       from payments p left join units u on u.id = p.unit_id
-       left join lateral (select code from invoices where unit_id = p.unit_id order by month desc limit 1) i on true
-       where p.cx_id = $1 ${w} order by coalesce(p.paid_at, p.created_at) desc limit $${p.push(int(c.query.limit, 1, 500) || 50)}`,
-      p,
-    );
-    return rows;
   });
 
   on('GET', '/api/payments/:id', async (c) => {
