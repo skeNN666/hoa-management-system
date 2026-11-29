@@ -37,9 +37,53 @@
     }
   };
   const SHADOW = () => (weak() ? 1024 : 2048);
+  /** CSS токеноос (nar.css) өнгө уншина → THREE-д ойлгогдох '#rrggbb'.
+      Ингэснээр nar.css-ийн --brand-ийг солиход 3D-ийн өнгө ч солигдоно. */
+  const TOK_CACHE = {};
+  const TOK = (name, fb) => {
+    // кэш: dark/light солигдох хүртэл DOM-оос дахин уншихгүй
+    const de = document.documentElement,
+      bd = document.body;
+    const key = name + '|' + (de ? de.className : '') + '|' + (bd ? bd.className : '');
+    if (TOK_CACHE[key]) return TOK_CACHE[key];
+    return (TOK_CACHE[key] = tokRead(name, fb));
+  };
+  const tokRead = (name, fb) => {
+    try {
+      const el = document.createElement('i');
+      el.style.cssText = 'position:absolute;display:none;color:var(' + name + ')';
+      document.body.appendChild(el);
+      const c = getComputedStyle(el).color;
+      el.remove();
+      const n = (c.match(/[\d.]+/g) || []).map(Number);
+      if (n.length < 3) return fb;
+      const k = c.startsWith('color(') ? 255 : 1; // color(srgb 0.1 0.2 0.3) | rgb(26 51 77)
+      return (
+        '#' +
+        n
+          .slice(0, 3)
+          .map((v) =>
+            Math.round(v * k)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')
+      );
+    } catch (e) {
+      return fb;
+    }
+  };
+  const BAD = () => TOK('--bad-solid', '#E0525A');
   const MAX_LAMP_LIGHTS = 8; // шөнө гэрэлтүүлэх PointLight-ын дээд тоо (олон байвал маш удаан)
   /** Мэдрэгчийн өнгө: салсан → саарал, цэнэг бага → шар, бусад нь зогсоолын төлвөөр */
-  const SENSOR_COL = { off: '#64748B', low: '#F0B03E', free: '#3DDC84', busy: '#E0525A' };
+  const SENSOR_COL = {
+    off: '#64748B',
+    low: '#F0B03E',
+    free: '#3DDC84',
+    get busy() {
+      return BAD();
+    },
+  };
   const sensorColor = (sens, stt) =>
     sens === 'off' || sens === 'low'
       ? SENSOR_COL[sens]
@@ -232,10 +276,14 @@
      ====================================================================== */
   const ST_COL = {
     free: '#2EAE68',
-    occ: '#E0525A',
+    get occ() {
+      return BAD();
+    },
     guest: '#F0B03E',
     res: '#7C5CFC',
-    mine: '#2F8FE0',
+    get mine() {
+      return TOK('--accent-bright', '#2F8FE0');
+    },
     own: '#14B8A6', // айлд түрээслүүлсэн, одоо хоосон
   };
   const targetOf = (sl) =>
@@ -551,7 +599,7 @@
     const halo = new THREE.Mesh(
       new THREE.RingGeometry(1, 1.25, 48).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
-        color: '#E0525A',
+        color: BAD(),
         transparent: true,
         opacity: 0.8,
         depthWrite: false,
@@ -560,7 +608,7 @@
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.5, 0.9, 14, 20, 1, true),
       new THREE.MeshBasicMaterial({
-        color: '#FF6B6B',
+        color: TOK('--bad-mid', '#FF6B6B'),
         transparent: true,
         opacity: 0.22,
         depthWrite: false,
@@ -666,7 +714,7 @@
             G.dir = d.dir;
             guide.rotation.y = Math.atan2(d.dir[1], -d.dir[0]);
             const info = debtInfo[G.bi];
-            const col = info && info.n ? '#E0525A' : '#2EAE68';
+            const col = info && info.n ? BAD() : '#2EAE68';
             halo.material.color.set(col);
             beam.material.color.set(col);
             halo.position.set(d.cx, 0.34, d.cz);
@@ -879,13 +927,13 @@
           sub = '',
           tone = '';
         if (s.mode === 'pay') {
-          color = paid >= 0.85 ? '#BFE3C8' : paid >= 0.7 ? '#F4DDA4' : '#F2B8B1';
+          color = paid >= 0.85 ? '#BFE3C8' : paid >= 0.7 ? '#F4DDA4' : TOK('--bad-tint', '#F2B8B1');
           sub = Math.round(paid * 100) + '% төлсөн';
           tone = paid >= 0.85 ? 'ok' : paid >= 0.7 ? 'warn' : 'bad';
         }
         if (s.mode === 'leak') {
           if (leakB.has(b.n)) {
-            color = '#F07C74';
+            color = TOK('--bad-mid', '#F07C74');
             sub = 'Ус алдалт';
             tone = 'bad';
           } else {
@@ -995,7 +1043,7 @@
         });
         if (s.mode === 'leak' && leakB.has(b.n)) {
           alarm.push(main.m);
-          const pl = new THREE.PointLight('#FF5A4E', 30, 14);
+          const pl = new THREE.PointLight(BAD(), 30, 14);
           pl.position.set((dx * w) / 2 + dx, h / 2, (dz * d) / 2 + dz);
           g.add(pl);
         }
@@ -1051,7 +1099,7 @@
         const arm = box(toMain ? 0.06 : 0.9, 0.06, toMain ? 0.9 : 0.06, poleM);
         arm.position.set(toMain ? 0 : dir * 0.45, 3.35, toMain ? dir * 0.45 : 0);
         g.add(arm);
-        const col = l.st === 'on' ? '#FFF1C8' : l.st === 'off' ? '#E0525A' : '#F0B03E';
+        const col = l.st === 'on' ? '#FFF1C8' : l.st === 'off' ? BAD() : '#F0B03E';
         const bm = mat(col, {
           emissive: col,
           emissiveIntensity: l.st === 'on' ? (s.night ? 3 : 0.9) : 1,
@@ -1276,7 +1324,7 @@
       post.position.set(x0 - 8.6, 1.1, z - 2.4);
       post.castShadow = true;
       scene.add(post);
-      const bar = box(0.12, 0.12, 4.2, mat('#E0525A'));
+      const bar = box(0.12, 0.12, 4.2, mat(BAD()));
       bar.position.set(x0 - 8.6, 2.15, z - 0.3);
       bar.rotation.x = -1.2; // өргөгдсөн (нээлттэй) хаалт
       scene.add(bar);

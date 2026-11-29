@@ -30,6 +30,7 @@
     wkOpen: false, // тайлан: хийсэн ажил нэмэх маягт
     lyMore: false, // хотхоны бүтэц: нэмэлт тохиргоо
     resF: 'all', // орон сууц: бүх айл | зөвхөн өртэй
+    reqTab: 'new', // хүсэлт: new | run | done
   };
   const set = (p) => {
     Object.assign(ui, p);
@@ -68,13 +69,13 @@
     const sLow = s.slots.filter((x) => x.sens === 'low');
 
     // 1. Яг одоо: ус алдаж байгаа, хугацаа хэтэрсэн хүсэлт, холбогдохгүй мэдрэгч
+    // Мөр бүр 2 мөр текст: юу болсон + хаана/хэр удсан. Дүрс нь төрлийг нь хэлнэ.
     const urgent = [
       ...act.map((x) => ({
         key: x.id,
         icon: 'droplet',
-        tag: 'Ус алдаж байна',
-        title: x.b + '-р байр, ' + x.u + ' тоот',
-        sub: x.room + ' · хавхлага автоматаар хаагдана',
+        title: 'Ус алдаж байна',
+        sub: x.b + '-р байр, ' + x.u + ' тоот · ' + x.room,
         cta: 'Хавхлага хаах',
         act: 'closeLeak',
         arg: x.id,
@@ -82,23 +83,31 @@
       ...late.map((q) => ({
         key: q.id,
         icon: 'wrench',
-        tag: 'Хугацаа хэтэрсэн · ' + ago(now - q.stAt) + ' хүлээгдэж байна',
         title: q.title,
-        sub: D.where(q) + ' · ' + q.cat,
-        cta: 'Хүсэлтийг нээх',
+        sub:
+          (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр') +
+          ' · ' +
+          ago(now - q.stAt) +
+          ' хүлээж байна',
+        cta: 'Нээх',
         act: 'openReq',
         arg: q.id,
       })),
-      ...sOff.map((x) => ({
-        key: 's' + x.id,
-        icon: 'radio',
-        tag: 'Мэдрэгч холбогдохгүй',
-        title: 'Зогсоолын мэдрэгч ' + x.id,
-        sub: 'Дохио ирэхгүй байна',
-        cta: 'Техникч илгээх',
-        act: 'task',
-        arg: x.id + ' шалгах',
-      })),
+      // холбогдохгүй мэдрэгчүүдийг нэг мөрөнд нэгтгэнэ
+      ...(sOff.length
+        ? [
+            {
+              key: 's-off',
+              icon: 'radio',
+              title:
+                sOff.length === 1 ? 'Мэдрэгч холбогдохгүй' : sOff.length + ' мэдрэгч холбогдохгүй',
+              sub: 'Зогсоол ' + sOff.map((x) => x.id).join(', '),
+              cta: 'Техникч илгээх',
+              act: 'task',
+              arg: sOff.map((x) => x.id).join(', ') + ' шалгах',
+            },
+          ]
+        : []),
     ];
 
     // 2. Өнөөдөр: тоо + нэг үйлдэл
@@ -143,20 +152,56 @@
     const hello = hr < 12 ? 'Өглөөний мэнд' : hr < 18 ? 'Өдрийн мэнд' : 'Оройн мэнд';
     const pct = debtors.length ? Math.round((overdue.length / debtors.length) * 100) : 0;
 
+    const pad = (n) => (n < 10 ? '0' + n : String(n));
+    const nums = [
+      [leaks.length, 'ус алдалт', '#/leak'],
+      [open.length, 'нээлттэй хүсэлт', '#/requests'],
+      [debtors.length, 'өртэй айл', '#/payments'],
+    ];
+    // Ландшафт (js/landscape.js) байвал нэвтрэх хуудастай ижил уул, сар, нуур; үгүй бол gradient
+    const LAND = typeof window !== 'undefined' && window.SokhScene;
+    const SKY = !LAND && typeof window !== 'undefined' && window.SokhSkyline; // js/nav-motion.js
+    const land = LAND
+      ? Nar.raw(
+          LAND(D.LAYOUT, {
+            cityX: 1150,
+            orbX: 1430,
+            orbY: 470,
+            k: 0.75,
+            id: 'hero',
+            vb: '0 260 1600 600',
+          }),
+        )
+      : '';
+    const sky = SKY
+      ? Nar.raw(SKY(D.LAYOUT, { w: 560, h: 170, cls: 'hero-sky', id: 'hero-clip', sky: false }))
+      : '';
+
     return html`<div class="dash">
-      <header class="d-head">
-        <div class="d-date">
-          <span class="d-day">${d.getDate()}</span>
-          <span class="d-date-t"
-            ><span>${WD[d.getDay()]},</span><span>${MN[d.getMonth()]}</span></span
+      <header class="${cx('hero', LAND && 'has-land')}">
+        ${LAND
+          ? html`<div class="hero-land" aria-hidden="true">${land}</div>`
+          : html`<div class="hero-bg" aria-hidden="true">
+                <i class="hb1"></i><i class="hb2"></i><i class="hb3"></i>
+              </div>
+              ${sky}`}
+        <div class="hero-txt">
+          <span class="hero-k"
+            >${WD[d.getDay()]} · ${MN[d.getMonth()]}ын ${d.getDate()} · ${D.LAYOUT.n}</span
           >
-        </div>
-        <div class="d-hello">
-          <h2 class="d-h1">${hello}.</h2>
-          <p class="d-h1 d-mu">
+          <h2 class="hero-h">${hello}.</h2>
+          <p class="hero-p">
             ${todo ? 'Өнөөдөр ' + todo + ' зүйл таныг хүлээж байна' : 'Өнөөдөр бүх зүйл хэвийн'}
           </p>
         </div>
+        <nav class="hero-nums" aria-label="Товч тойм">
+          ${nums.map(
+            ([n, l, h]) =>
+              html`<a class="hero-num" href="${h}"
+                ><span class="hero-n">${pad(n)}</span><span class="hero-l">${l}</span></a
+              >`,
+          )}
+        </nav>
       </header>
 
       <div class="d-grid">
@@ -167,7 +212,6 @@
                   html`<div class="d-urow" data-key="${u.key}">
                     <span class="d-ic bad">${ic(u.icon, 20)}</span>
                     <div class="d-utext">
-                      <span class="d-tag">${u.tag}</span>
                       <span class="d-title">${u.title}</span>
                       <span class="d-sub">${u.sub}</span>
                     </div>
@@ -187,9 +231,7 @@
             html`<section class="d-card" data-key="${c.key}">
               <div class="d-top">
                 <span class="d-ic">${ic(c.icon, 18)}</span>
-                <span class="${cx('d-chip', c.bad && 'bad')}"
-                  ><i></i>${c.bad ? 'Яаралтай' : 'Өнөөдөр'}</span
-                >
+                ${c.bad ? html`<span class="d-chip bad"><i></i>Яаралтай</span>` : ''}
               </div>
               <div>
                 <div class="d-big"><span class="d-n">${nf(c.n)}</span><span>${c.l}</span></div>
@@ -202,7 +244,7 @@
         <section class="d-card d-wide" aria-label="Төлбөр">
           <div class="d-top">
             <span class="d-ic">${ic('wallet', 18)}</span>
-            <span class="d-chip acc"><i></i>Хугацаа хэтэрсэн төлбөр</span>
+            <span class="d-sub">Өр</span>
           </div>
           ${debtors.length
             ? html`<span class="d-n"
@@ -218,10 +260,9 @@
                 >
                   <i style="${'width:' + pct + '%'}"></i>
                 </div>
-                <div class="d-row">
-                  <span>${nf(overdue.length)} айл 2-оос дээш сар төлөөгүй</span>
-                  <span>нийт ${nf(debtors.length)} өртэй айл</span>
-                </div>`
+                <span class="d-sub"
+                  >${nf(debtors.length)} айл, үүнээс ${nf(overdue.length)} нь 2+ сар</span
+                >`
             : html`<span class="d-title">Өртэй айл алга</span>`}
           ${goBtn('Жагсаалт ба сануулга', '#/payments')}
         </section>
@@ -230,11 +271,10 @@
           ? html`<section class="d-card" aria-label="Ус алдалт">
               <div class="d-top">
                 <span class="d-ic">${ic('droplet', 18)}</span>
-                <span class="d-chip acc"><i></i>Явцад</span>
               </div>
               <div>
-                <span class="d-title">${calm.length} айлд засвар хийгдэж байна</span>
-                <p class="d-sub">Танаас одоогоор арга хэмжээ шаардлагагүй.</p>
+                <span class="d-title">${calm.length} айлд засвар явж байна</span>
+                <p class="d-sub">Танаас юу ч шаардлагагүй</p>
               </div>
               ${goBtn('Явцыг харах', '#/leak')}
             </section>`
@@ -885,18 +925,20 @@
     const pct = Math.round(f.cover * 100);
     return html`<div class="fund-alert view-in" role="alert">
       <span class="fa-ic">${ic('coins', 22)}</span>
-      <div class="grow col g1 fa-txt">
-        <b class="t14">СӨХ-ийн сан ${money(f.short)} дутуу байна</b>
-        <span class="t12 fa-sub"
-          >Энэ сард төлөх ${money(f.due)} зардлын ${pct}%-ийг л хангаж байна · ${nf(f.debtors)} айл
-          ${money(f.debt)} өртэй</span
-        >
-        <div class="fa-bar"><i style="${'width:' + pct + '%'}"></i></div>
+      <div class="grow col g2 fa-txt">
+        <span class="t14">Сан ${money(f.short)} дутуу</span>
+        <div class="fa-line">
+          <div
+            class="fa-bar"
+            role="img"
+            aria-label="${'Энэ сарын зардлын ' + pct + '% хангагдсан'}"
+          >
+            <i style="${'width:' + pct + '%'}"></i>
+          </div>
+          <span class="t12 fa-sub">${pct}%</span>
+        </div>
       </div>
-      <div class="flex g2 fa-btns">
-        <button class="btn s" data-act="remindAll">Сануулга илгээх</button
-        ><a href="#/report" class="btn s p">Тайлан</a>
-      </div>
+      <button class="d-btn fa-btns" data-act="remindAll">Сануулга илгээх</button>
     </div>`;
   }
 
@@ -1312,54 +1354,127 @@
   }
 
   /* ------------------------------ Хүсэлт ------------------------------ */
-  const COL = ['badbg', 'accbg', 'warnbg', 'faintbg', 'okbg'];
+  // Өгөгдөл 5 төлөвтэй хэвээр (REQ_STATUS), харин админд 3 таб л харагдана:
+  // Шинэ (0) · Явагдаж буй (1–3) · Дууссан (4)
+  const REQ_TABS = [
+    ['new', 'Шинэ', (q) => q.st === 0],
+    ['run', 'Явагдаж буй', (q) => q.st > 0 && q.st < 4],
+    ['done', 'Дууссан', (q) => q.st === 4],
+  ];
+  const RUN_NAME = ['', 'Хүлээн авсан', 'Хийгдэж байна', 'Оршин суугч шалгаж байна', 'Дууссан'];
+  const SLA_OPTS = [15, 30, 60, 120];
+  const slaName = (m) => (m < 60 ? m + ' минут' : m / 60 + ' цаг');
+  // Хүний хэлээр хугацаа: «Дөнгөж сая», «12 мин», «3 цаг», «2 өдөр»
+  const since = (ms) => {
+    const m = Math.floor(ms / 60000);
+    if (m < 1) return 'Дөнгөж сая';
+    if (m < 60) return m + ' мин';
+    const h = Math.floor(m / 60);
+    return h < 24 ? h + ' цаг' : Math.floor(h / 24) + ' өдөр';
+  };
+  const reqAddr = (q) => (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр, нийтийн');
+  const PRIO_W = { high: 0, med: 1, low: 2 };
+
   function requests() {
     const s = st();
     const now = Date.now();
     const late = (q) => q.st <= 1 && now - q.stAt >= ui.sla * 60000;
-    return html`<div class="col g4">
-      <div class="flex wrap ic jb g3">
-        <span class="muted t13">
-          Хүлээн авах хугацаа — хэтэрвэл тухайн ажилтнуудад сануулга очно
+    const tab = REQ_TABS.find((t) => t[0] === ui.reqTab) || REQ_TABS[0];
+    const cnt = (t) => s.reqs.filter(t[2]).length;
+    const lateN = s.reqs.filter(late).length;
+    const list = s.reqs
+      .filter(tab[2])
+      .sort((p, q) =>
+        tab[0] === 'done'
+          ? q.stAt - p.stAt
+          : late(q) - late(p) || (PRIO_W[p.p] ?? 1) - (PRIO_W[q.p] ?? 1) || p.stAt - q.stAt,
+      );
+    const nNew = cnt(REQ_TABS[0]);
+
+    const row = (q) => {
+      const hot = late(q);
+      const right =
+        tab[0] === 'new'
+          ? html`<span class="r-go">Хуваарилах</span>`
+          : html`<span class="r-who">${q.by || 'Хариуцагчгүй'}</span>`;
+      return html`<button
+        class="${cx('r-row', hot && 'late')}"
+        data-act="openReq"
+        data-arg="${q.id}"
+        data-key="${q.id}"
+      >
+        <span class="${cx('r-dot', q.p === 'high' && 'hi')}" aria-hidden="true"></span>
+        <span class="r-main">
+          <span class="r-title">${q.title}</span>
+          <span class="r-sub"
+            >${reqAddr(q)} ·
+            ${q.cat}${tab[0] === 'run' ? ' · ' + RUN_NAME[q.st] : ''}${q.p === 'high'
+              ? html` · <span class="r-hi">Яаралтай</span>`
+              : ''}</span
+          >
         </span>
-        ${seg(
-          [15, 30, 60, 120].map((m) => [m, m < 60 ? m + ' мин' : m / 60 + ' цаг']),
-          ui.sla,
-          'sla',
-        )}
-      </div>
-      <div class="cols gs c1 sm-c2 xl-c5">
-        ${REQ_STATUS.map((l, k) => {
-          const items = s.reqs.filter((x) => x.st === k);
-          return html`<section class="kan">
-            <div class="flex ic g2 p2">
-              <i class="${'dot ' + COL[k]}"></i><b class="t13 grow">${l}</b
-              ><span class="chip c-mute">${items.length}</span>
-            </div>
-            ${items.map(
-              (x) =>
-                html`<button
-                  class="${cx('card lift p3 col g1 kan-card', late(x) && 'hot')}"
-                  data-act="openReq"
-                  data-arg="${x.id}"
-                  data-key="${x.id}"
-                >
-                  <div class="flex jb">
-                    <span class="num faint t11 b">${x.id}</span>${prio(x.p)}
-                  </div>
-                  <b class="t13">${x.title}</b
-                  ><span class="muted t12">${D.where(x)} · ${x.cat}</span>
-                  <div class="flex jb t11">
-                    <span class="muted">${x.by || 'Хуваарилаагүй'}</span
-                    ><span class="${cx('num b', late(x) ? 'badc' : 'faint')}"
-                      >${late(x) ? 'Хугацаа хэтэрсэн · ' : ''}${ago(now - x.stAt)}</span
-                    >
-                  </div>
-                </button>`,
-            )}
-          </section>`;
+        <span class="r-time"
+          >${hot ? 'Хугацаа хэтэрсэн · ' : ''}${tab[0] === 'done'
+            ? since(now - q.stAt) + ' өмнө'
+            : since(now - q.stAt)}</span
+        >
+        ${right}
+      </button>`;
+    };
+
+    return html`<div class="dash">
+      <header class="d-head">
+        <div>
+          <h2 class="d-h1">Хүсэлт</h2>
+          <p class="d-h1 d-mu">
+            ${lateN
+              ? lateN + ' хүсэлт удаж байна'
+              : nNew
+                ? nNew + ' хүсэлт хариуцагч хүлээж байна'
+                : 'Бүх хүсэлт хариуцагчтай'}
+          </p>
+        </div>
+        <button
+          class="d-btn"
+          data-act="slaNext"
+          title="Энэ хугацаанд хүлээж авахгүй бол ажилтнуудад сануулга очно"
+        >
+          ${ic('history', 15)}Хүлээн авах хугацаа: ${slaName(ui.sla)}
+        </button>
+      </header>
+
+      <div class="d-pills" role="tablist" aria-label="Хүсэлтийн төлөв">
+        ${REQ_TABS.map((t) => {
+          const n = cnt(t);
+          const on = t === tab;
+          return html`<button
+            role="tab"
+            aria-selected="${on}"
+            class="${cx('d-pill', on && 'on')}"
+            data-act="reqTab"
+            data-arg="${t[0]}"
+          >
+            ${t[1]}${t[0] === 'done'
+              ? ''
+              : n
+                ? html`<span class="${cx('r-n', t[0] === 'new' && 'hot')}">${n}</span>`
+                : ''}
+          </button>`;
         })}
       </div>
+
+      ${list.length
+        ? html`<section class="d-card r-list" aria-label="${tab[1]}">${list.map(row)}</section>`
+        : html`<section class="d-card r-empty">
+            <span class="d-ic ok">${ic('check', 20)}</span>
+            <span class="d-sub"
+              >${tab[0] === 'new'
+                ? 'Шинэ хүсэлт алга. Бүгд хариуцагчтай.'
+                : tab[0] === 'run'
+                  ? 'Одоогоор хийгдэж буй ажил алга.'
+                  : 'Дууссан хүсэлт алга.'}</span
+            >
+          </section>`}
     </div>`;
   }
   let openReqId = null;
@@ -1367,20 +1482,20 @@
     const q = st().reqs.find((x) => x.id === openReqId);
     if (!q) return '';
     return html`<div class="flex jb">
-        <span class="num faint t12 b">${q.id} · ${q.cat}</span
+        <span class="faint t12">${q.cat} · ${q.id}</span
         ><button data-act="__close" aria-label="Хаах">${ic('x', 18)}</button>
       </div>
-      <h2 class="t20 b">${q.title}</h2>
+      <h2 class="t20">${q.title}</h2>
       <p class="muted t13">
-        ${D.where(q)} ·
+        ${reqAddr(q)} ·
         ${q.from === 'resident' ? 'Оршин суугчаас' : q.from === 'sensor' ? 'Мэдрэгчээс' : 'Админ'}
       </p>
       <div class="card flat p3 t13">${q.desc}</div>
       <div class="flex wrap g1">
-        ${REQ_STATUS.map(
+        ${RUN_NAME.map((l, i) => (i ? l : 'Шинэ')).map(
           (l, i) =>
             html`<button
-              class="${cx('chip lg', q.st === i ? 'c-solid' : 'c-mute')}"
+              class="${cx('d-pill r-st', q.st === i && 'on')}"
               data-act="reqSt"
               data-arg="${q.id + ':' + i}"
             >
@@ -2724,6 +2839,18 @@ ${y.text}</textarea
         set({ sla: Number(m) });
         if (S.setSla) S.setSla(Number(m));
       },
+      slaNext: () => {
+        const m = SLA_OPTS[(SLA_OPTS.indexOf(ui.sla) + 1) % SLA_OPTS.length];
+        set({ sla: m });
+        if (S.setSla) S.setSla(m);
+        S.toast &&
+          S.toast(
+            'Хүлээн авах хугацаа: ' + slaName(m),
+            'Хэтэрвэл ажилтнуудад сануулга очно',
+            'acc',
+          );
+      },
+      reqTab: (k) => set({ reqTab: k }),
       openReq: (id) => {
         openReqId = id;
         Nar.modal.open(reqDrawer, { side: true });

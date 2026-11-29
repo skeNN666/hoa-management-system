@@ -65,6 +65,7 @@
   const set = (p) => {
     Object.assign(s, p);
     app.refresh(['ui']);
+    if ('cx' in p || 'step' in p) paintScene();
   };
   const C = () => COMPLEXES.find((c) => c.id === s.cx);
   const isOnline = () => {
@@ -308,6 +309,36 @@
     </div>`;
   }
 
+  /* ---------- Арын зураг: js/landscape.js (SokhScene) ---------- */
+  const sceneSvg = (L) => (window.SokhScene ? window.SokhScene(L) : '');
+  let sceneFor = undefined;
+  function paintScene() {
+    const id = s.cx || '';
+    if (sceneFor === id) return;
+    sceneFor = id;
+    let el = document.getElementById('lg-scene');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'lg-scene';
+      el.className = 'lg-scene';
+      document.body.prepend(el);
+      const w = document.createElement('div');
+      w.className = 'lg-welcome';
+      w.setAttribute('aria-hidden', 'true');
+      document.body.prepend(w);
+    }
+    let L = null;
+    try {
+      L = id ? Layout.get(id) : null;
+    } catch (e) {}
+    el.innerHTML = sceneSvg(L);
+    const c = C();
+    document.querySelector('.lg-welcome').innerHTML =
+      '<span class="lg-mark">СӨХ PLATFORM</span><span class="lg-hi">Тавтай<br>морил.</span><span class="lg-sub">' +
+      (c ? String(c.n).replace(/[<>&]/g, '') : 'Хотхоныхоо амьдралыг нэг дороос') +
+      '</span>';
+  }
+
   function view() {
     if (s.step === 'reg') return regForm();
     if (s.step === 'sokh') return sokhForm();
@@ -340,6 +371,12 @@
     if (st && st.theme) document.documentElement.classList.toggle('dark', st.theme === 'dark');
   } catch (e) {}
   // бүтэц (#card) нь index.html-д бичигдсэн
+  document.body.classList.add('lg-scenic');
+  try {
+    paintScene();
+  } catch (e) {
+    console.error(e);
+  }
   app = Nar.app({
     regions: [
       {

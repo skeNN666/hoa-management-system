@@ -4,39 +4,50 @@
    Breakpoint: sm 640 · md 768 · lg 1024 · xl 1280
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;400&display=swap');
 
 /* 1. Tokens ---------------------------------------------------------------- */
 :root {
   /* дэвсгэр, гадаргуу: зөвхөн саармаг (R=G=B) саарал */
-  --bg: #f1f1f1;
+  --bg: #ebebeb;
   --surface: #ffffff;
-  --surface2: #f5f5f5;
-  --line: #ebebeb;
+  --surface2: #f2f2f2;
+  --line: #e2e2e2;
   --ink: #1a1a1a;
-  --muted: #6e6e6e;
-  --faint: #767676;
-  /* нэг accent: шүрэн улбар шар */
-  --accent: #c94a25;
-  --accent-bright: #ec6a43;
+  --muted: #575757;
+  --faint: #6b6b6b;
+  /* ★ ГОЛ ӨНГӨ — зөвхөн энэ мөрийг солиход бүх апп (товч, цэс, анхааруулга, 3D) солигдоно ★ */
+  --brand: #1aa06a;
+  /* доорх бүгд --brand-аас автоматаар гарна, гараар бүү өөрчил */
+  --accent: color-mix(in srgb, var(--brand), #000 18%);
+  --accent-bright: var(--brand);
   --on-accent: #ffffff;
-  --accent-soft: #fdeee8;
-  --accent-ring: rgba(236, 106, 67, 0.28);
+  --accent-soft: color-mix(in srgb, var(--brand) 13%, #fff);
+  --accent-ring: color-mix(in srgb, var(--brand) 28%, transparent);
+  /* gradient-ийн хамтрагч өнгө — бас --brand-аас автоматаар (доорх @supports) */
+  --brand-2: #3cc489;
+  --brand-3: #a8ebcb;
+  --deep: #164a37;
   --ok: #2b7a4b;
   --ok-soft: #e8f4ec;
   --ok-solid: #2f9e5e;
   --warn: #8a5a00;
   --warn-soft: #fcf2df;
   --warn-solid: #e3a21a;
-  --bad: #b3261e;
-  --bad-soft: #fde9e7;
-  --bad-solid: #d93a2f;
+  /* анхааруулга (өр, алдалт, хугацаа хэтэрсэн) — гол өнгөөр.
+     Тусдаа улаан хэрэгтэй бол --alert: #d93a2f; гэж солиход хангалттай */
+  --alert: var(--brand);
+  --bad: color-mix(in srgb, var(--alert), #000 18%);
+  --bad-soft: color-mix(in srgb, var(--alert) 13%, #fff);
+  --bad-solid: var(--alert);
+  --bad-tint: color-mix(in srgb, var(--alert) 35%, #fff);
+  --bad-mid: color-mix(in srgb, var(--alert) 65%, #fff);
   --side: #ffffff;
   --side-fg: #1a1a1a;
-  --side-mu: #6e6e6e;
-  --side-soft: #f3f3f3;
+  --side-mu: #3d3d3d;
+  --side-soft: #efefef;
   --side-line: #ffffff;
-  --gold: #ec6a43;
+  --gold: var(--brand);
   --sh-card: none;
   --sh-pop: 0 24px 60px -28px rgba(0, 0, 0, 0.22);
   --r: 24px;
@@ -52,20 +63,22 @@
   --ink: #f2f2f2;
   --muted: #a6a6a6;
   --faint: #969696;
-  --accent: #ff7d55;
-  --accent-bright: #ff7d55;
+  --accent: color-mix(in srgb, var(--brand), #fff 35%);
+  --accent-bright: color-mix(in srgb, var(--brand), #fff 35%);
   --on-accent: #1a1a1a;
-  --accent-soft: #3a2119;
-  --accent-ring: rgba(255, 125, 85, 0.3);
+  --accent-soft: color-mix(in srgb, var(--brand) 18%, #1a1a1a);
+  --accent-ring: color-mix(in srgb, var(--brand) 30%, transparent);
   --ok: #6fcf97;
   --ok-soft: #17291e;
   --ok-solid: #3fae6c;
   --warn: #f0c060;
   --warn-soft: #2e2512;
   --warn-solid: #e3a21a;
-  --bad: #ff8a80;
-  --bad-soft: #3a1a17;
-  --bad-solid: #e5483d;
+  --bad: color-mix(in srgb, var(--alert), #fff 35%);
+  --bad-soft: color-mix(in srgb, var(--alert) 18%, #1a1a1a);
+  --bad-solid: color-mix(in srgb, var(--alert), #fff 15%);
+  --bad-tint: color-mix(in srgb, var(--alert) 45%, #1a1a1a);
+  --bad-mid: color-mix(in srgb, var(--alert) 70%, #1a1a1a);
   --side: #1a1a1a;
   --side-fg: #f2f2f2;
   --side-mu: #a6a6a6;
@@ -74,6 +87,15 @@
   --sh-card: none;
   --sh-pop: 0 24px 60px -28px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
+}
+
+/* --brand-аас gradient-ийн хамтрагч өнгө гаргана — ижил өнгөний гэр бүлд (цэнхэр → тэнгэрийн цэнхэр) */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --brand-2: oklch(from var(--brand) 0.74 c h);
+    --brand-3: oklch(from var(--brand) 0.88 calc(c * 0.6) h);
+    --deep: oklch(from var(--brand) 0.36 0.07 h);
+  }
 }
 
 /* 2. Reset ----------------------------------------------------------------- */
@@ -602,8 +624,8 @@ i {
   color: #fff;
 }
 .btn.danger {
-  background: #c62f3a;
-  border-color: #c62f3a;
+  background: var(--bad-solid);
+  border-color: var(--bad-solid);
   color: #fff;
 }
 .btn.s {

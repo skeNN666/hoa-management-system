@@ -33,7 +33,7 @@
         <div class="cols gs c2 sm-c4">
           ${[
             ['Өнөөдөр', total, '#5FB4F0'],
-            ['Яаралтай', active.filter((q) => q.p === 'HIGH').length, '#E0525A'],
+            ['Яаралтай', active.filter((q) => q.p === 'HIGH').length, 'var(--bad-solid)'],
             ['Дууссан', done, '#2EAE68'],
             ['Хүлээгдэж', active.filter((q) => q.st === 3).length, '#F0B03E'],
           ].map(
