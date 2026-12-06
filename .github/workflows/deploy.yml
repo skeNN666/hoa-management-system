@@ -1,0 +1,61 @@
+# main руу push хийх бүрт: тест → D1 migration → Cloudflare Worker deploy (автоматаар).
+# Pull request дээр зөвхөн тест ажиллана (deploy хийхгүй).
+#
+# GitHub → Settings → Secrets and variables → Actions → New repository secret:
+#   CLOUDFLARE_API_TOKEN   — dash.cloudflare.com/profile/api-tokens → «Edit Cloudflare Workers» template
+#                            (+ Account › D1 › Edit эрх нэмнэ)
+#   CLOUDFLARE_ACCOUNT_ID  — 849e749f2ac3c1f4fb134069ae9b2653
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Нэг зэрэг хоёр deploy ажиллахгүй (сүүлийнх нь ялна)
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: D1 migrations (remote)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: d1 migrations apply sokh-edge --remote
+
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4'
+          command: deploy

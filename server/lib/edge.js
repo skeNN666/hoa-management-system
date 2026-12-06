@@ -2,7 +2,7 @@
  * Cloudflare-ийн binding-ууд (R2, KV, Durable Object) — server/ кодоос ашиглах цэг.
  *   • Worker дээр: worker/index.js хүсэлт бүрт env-ийг scope-д (AsyncLocalStorage) хийнэ
  *   • Локал Node / тест дээр: env байхгүй → бүх функц хуучин аргаараа ажиллана
- *     (зураг Postgres-д, кэшгүй, realtime-гүй — 5 сек тутмын /api/sync)
+ *     (зураг DB-д, кэшгүй, realtime-гүй — 5 сек тутмын /api/sync)
  */
 function store() {
   const s = globalThis.__SOKH_DB_SCOPE;

@@ -22,14 +22,14 @@ async function fund(q, cxRow, mon) {
   const since = s.since || '0000-00';
   const prior = await q(
     `select
-       (select coalesce(sum(amount), 0) from payments where cx_id = $1 and status = 'paid' and month >= $2 and month < $3)::float8 as inflow,
-       (select coalesce(sum(amount), 0) from ledger where cx_id = $1 and month >= $2 and month < $3)::float8 as outflow`,
+       (select coalesce(sum(amount), 0) from payments where cx_id = $1 and status = 'paid' and month >= $2 and month < $3) as inflow,
+       (select coalesce(sum(amount), 0) from ledger where cx_id = $1 and month >= $2 and month < $3) as outflow`,
     [cx, since, mon],
   );
   const opening = Number(s.opening || 0) + prior.rows[0].inflow - prior.rows[0].outflow;
   const b = await summary(q, cx, mon);
-  const spent = (await q('select coalesce(sum(amount), 0)::float8 as s from ledger where cx_id = $1 and month = $2', [cx, mon])).rows[0].s;
-  const due = (await q('select coalesce(sum(amount), 0)::float8 as s from obligations where cx_id = $1 and paid_at is null', [cx])).rows[0].s;
+  const spent = (await q('select coalesce(sum(amount), 0) as s from ledger where cx_id = $1 and month = $2', [cx, mon])).rows[0].s;
+  const due = (await q('select coalesce(sum(amount), 0) as s from obligations where cx_id = $1 and paid_at is null', [cx])).rows[0].s;
   const balance = opening + b.collected - spent;
   return {
     month: mon,
@@ -90,7 +90,7 @@ module.exports = (on) => {
     const me = await c.need('admin');
     return db.tx(async (q) => {
       const cxRow = await C.getComplex(q, me.cx_id, true); // хотхоны мөрийг түгжинэ → зэрэг төлөхгүй
-      const o = (await q('select * from obligations where id = $1 and cx_id = $2 for update', [int(c.params.id, 1) || 0, me.cx_id])).rows[0];
+      const o = (await q('select * from obligations where id = $1 and cx_id = $2', [int(c.params.id, 1) || 0, me.cx_id])).rows[0];
       if (!o) throw notFound();
       if (o.paid_at) throw bad('Аль хэдийн төлөгдсөн');
       const f = await fund(q, cxRow, month());
@@ -132,10 +132,10 @@ module.exports = (on) => {
     if (!isMonth(mon)) throw bad('Сар буруу');
     return db.tx(async (q) => {
       const f = await fund(q, await C.getComplex(q, me.cx_id, true), mon);
-      const works = (await q('select count(*)::int as n from works where cx_id = $1 and month = $2', [me.cx_id, mon])).rows[0].n;
+      const works = (await q('select count(*) as n from works where cx_id = $1 and month = $2', [me.cx_id, mon])).rows[0].n;
       const s = { ...f, works };
       await q(
-        `insert into reports (cx_id, month, summary, published_by) values ($1, $2, $3::jsonb, $4)
+        `insert into reports (cx_id, month, summary, published_by) values ($1, $2, $3, $4)
          on conflict (cx_id, month) do update set summary = excluded.summary, published_at = now(), published_by = excluded.published_by`,
         [me.cx_id, mon, JSON.stringify(s), me.login],
       );

@@ -16,15 +16,15 @@ function target(to, params) {
   const w = ["a.cx_id = $1", "a.status = 'active'"];
   const p = (v) => (params.push(v), '$' + params.length);
   if (to.account) w.push('a.id = ' + p(to.account));
-  if (to.accounts) w.push('a.id = any(' + p(to.accounts) + ')');
+  if (to.accounts) w.push('a.id in (select value from json_each(' + p(to.accounts) + '))');
   if (to.role) w.push('a.role = ' + p(to.role));
   if (to.unit) w.push('a.unit_id = ' + p(to.unit));
   if (to.cat) {
     const k = p(to.cat);
     w.push(
-      `(a.role <> 'staff' or ${k} = any(a.cats) or not exists (
-         select 1 from accounts s where s.cx_id = $1 and s.role = 'staff' and s.status = 'active'
-         and ${k} = any(s.cats)))`,
+      `(a.role <> 'staff' or exists (select 1 from json_each(a.cats) where value = ${k}) or not exists (
+         select 1 from accounts s, json_each(s.cats) sc where s.cx_id = $1 and s.role = 'staff'
+         and s.status = 'active' and sc.value = ${k}))`,
     );
   }
   return w.join(' and ');
@@ -51,7 +51,7 @@ async function notify(q, cx, to, n, opt = {}) {
       params.concat([txt]),
     );
   }
-  return r.affectedRows != null ? r.affectedRows : r.rowCount || 0;
+  return r.rowCount || 0;
 }
 
 /** Утасны дугааруудад SMS (outbox) → үүссэн id-ууд */
@@ -60,7 +60,7 @@ async function sms(q, cx, phones, text) {
   if (!list.length) return [];
   const { rows } = await q(
     `insert into outbox (cx_id, channel, to_addr, body)
-     select $1, 'sms', x, $3 from unnest($2::text[]) x returning id`,
+     select $1, 'sms', x.value, $3 from json_each($2) x where true returning id`,
     [cx, list, text],
   );
   return rows.map((r) => r.id);
@@ -75,7 +75,7 @@ async function flush({ ids, limit = 50 } = {}) {
   const tok = { sms: process.env.SMS_WEBHOOK_TOKEN, push: process.env.PUSH_WEBHOOK_TOKEN };
   const { rows } = await db.query(
     `select * from outbox where status = 'queued' and tries < 5
-     ${ids ? 'and id = any($2)' : ''} order by id limit $1`,
+     ${ids ? 'and id in (select value from json_each($2))' : ''} order by id limit $1`,
     ids ? [limit, ids] : [limit],
   );
   let sent = 0;

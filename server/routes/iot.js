@@ -77,7 +77,7 @@ async function closeCmd(q, cx, l) {
   const ex = await q("select id from device_commands where device_id = $1 and cmd = 'close' and status in ('queued', 'sent')", [v.rows[0].id]);
   if (ex.rows[0]) return ex.rows[0].id;
   const { rows } = await q(
-    "insert into device_commands (cx_id, device_id, cmd, payload) values ($1, $2, 'close', $3::jsonb) returning id",
+    "insert into device_commands (cx_id, device_id, cmd, payload) values ($1, $2, 'close', $3) returning id",
     [cx, v.rows[0].id, JSON.stringify({ leak: l.id })],
   );
   return rows[0].id;
@@ -173,7 +173,7 @@ module.exports = (on) => {
     const x = await c.json();
     await seen(d, x);
     return db.tx(async (q) => {
-      const { rows } = await q('select * from lights where cx_id = $1 and id = $2 for update', [d.cx_id, d.ref]);
+      const { rows } = await q('select * from lights where cx_id = $1 and id = $2', [d.cx_id, d.ref]);
       const l = rows[0];
       if (!l) throw notFound();
       if (!x.on && l.status === 'on') {
@@ -232,7 +232,7 @@ module.exports = (on) => {
   on('POST', '/api/leaks/:id/close', async (c) => {
     const me = await c.need('admin', 'staff');
     return db.tx(async (q) => {
-      const { rows } = await q('select * from leaks where id = $1 and cx_id = $2 for update', [int(c.params.id, 1) || 0, me.cx_id]);
+      const { rows } = await q('select * from leaks where id = $1 and cx_id = $2', [int(c.params.id, 1) || 0, me.cx_id]);
       const l = rows[0];
       if (!l) throw notFound();
       if (l.status !== 'active') throw bad('Хавхлага аль хэдийн хаагдсан');
@@ -246,7 +246,7 @@ module.exports = (on) => {
     const me = await c.need('admin');
     const x = await c.json();
     return db.tx(async (q) => {
-      const { rows } = await q('select * from leaks where id = $1 and cx_id = $2 for update', [int(c.params.id, 1) || 0, me.cx_id]);
+      const { rows } = await q('select * from leaks where id = $1 and cx_id = $2', [int(c.params.id, 1) || 0, me.cx_id]);
       const l = rows[0];
       if (!l) throw notFound();
       if (l.status === 'fixed' || l.request_id) throw bad('Сантехникч аль хэдийн дуудагдсан');
@@ -296,7 +296,7 @@ module.exports = (on) => {
   on('POST', '/api/lights/:id/fix', async (c) => {
     const me = await c.need('admin');
     return db.tx(async (q) => {
-      const { rows } = await q('select * from lights where cx_id = $1 and id = $2 for update', [me.cx_id, c.params.id]);
+      const { rows } = await q('select * from lights where cx_id = $1 and id = $2', [me.cx_id, c.params.id]);
       const l = rows[0];
       if (!l) throw notFound('Гэрэл олдсонгүй');
       if (l.status === 'fixing') throw bad('Засварын хүсэлт аль хэдийн үүссэн');

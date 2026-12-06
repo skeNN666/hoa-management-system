@@ -1,13 +1,13 @@
 /*
  * Cloudflare-ийн R2 / KV / LiveHub дохионы логик (server/lib/edge.js, core.saveFile …):
  *   node tests/edge.test.js
- * Worker-гүйгээр: PGlite + санах ойн хуурамч R2, KV-г Worker-тэй ижил scope-оор (AsyncLocalStorage) өгнө.
+ * Worker-гүйгээр: SQLite (санах ойд) + хуурамч R2, KV-г Worker-тэй ижил scope-оор (AsyncLocalStorage) өгнө.
  */
 const assert = require('assert');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 
-process.env.PGLITE_DIR = 'memory';
+process.env.SQLITE_PATH = 'memory';
 process.env.QUIET = '1';
 const db = require(path.join(__dirname, '..', 'server', 'db.js'));
 const { seed } = require(path.join(__dirname, '..', 'server', 'seed.js'));
@@ -70,7 +70,7 @@ function fakeKV() {
 }
 
 (async () => {
-  await db.ready(); // PGlite-ийг scope-гүйгээр холбоно (scope байвал db.js pg pool хайдаг)
+  await db.ready(); // локал SQLite-ийг scope-гүйгээр холбоно (scope байвал db.js D1 хайдаг)
   await seed();
   const scope = new AsyncLocalStorage();
   globalThis.__SOKH_DB_SCOPE = scope;
@@ -81,7 +81,7 @@ function fakeKV() {
 
   console.log('edge (R2 · KV · LiveHub):');
 
-  await test('R2: Worker дээр зураг R2-д, Postgres-д зөвхөн мета', async () => {
+  await test('R2: Worker дээр зураг R2-д, D1-д зөвхөн мета', async () => {
     const f = await inWorker(() => C.saveFile(db.query, 'narny', PNG, 'tester', false));
     const r = await row(f.id);
     assert.strictEqual(r.data, null);
@@ -92,7 +92,7 @@ function fakeKV() {
     assert.ok(body.equals(PNG));
   });
 
-  await test('R2 binding-гүй (локал Node) бол хуучнаараа bytea', async () => {
+  await test('R2 binding-гүй (локал Node) бол DB-ийн blob баганад', async () => {
     const f = await C.saveFile(db.query, 'narny', PNG, 'tester', false);
     const r = await row(f.id);
     assert.ok(r.data && Buffer.from(r.data).equals(PNG));
@@ -100,14 +100,14 @@ function fakeKV() {
     assert.ok((await C.fileBody(r)).equals(PNG));
   });
 
-  await test('cron: хуучин bytea файлууд R2 руу зөөгдөнө', async () => {
-    const before = (await db.query('select count(*)::int n from files where r2_key is null'))
+  await test('cron: хуучин blob файлууд R2 руу зөөгдөнө', async () => {
+    const before = (await db.query('select count(*) n from files where r2_key is null'))
       .rows[0].n;
     assert.ok(before >= 1);
     const r = await inWorker(() => C.moveFilesToR2(db.query, 500));
     assert.strictEqual(r.moved, before);
     assert.strictEqual(r.left, 0);
-    const bad = (await db.query('select count(*)::int n from files where data is not null')).rows[0]
+    const bad = (await db.query('select count(*) n from files where data is not null')).rows[0]
       .n;
     assert.strictEqual(bad, 0);
     // R2-гүй (локал) бол юу ч хийхгүй

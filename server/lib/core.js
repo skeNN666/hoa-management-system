@@ -41,11 +41,8 @@ function merge(a, b) {
 }
 const settingsOf = (cx) => merge(DEFAULTS, (cx && cx.settings) || {});
 
-async function getComplex(q, id, lock) {
-  const { rows } = await q(
-    'select * from complexes where id = $1' + (lock ? ' for update' : ''),
-    [id],
-  );
+async function getComplex(q, id) {
+  const { rows } = await q('select * from complexes where id = $1', [id]);
   if (!rows[0]) throw notFound('Хотхон олдсонгүй');
   return rows[0];
 }
@@ -64,36 +61,37 @@ const touch = (q, cx) => {
  */
 async function syncLayout(q, cx, L, fee) {
   const d = derive(L);
+  // INSERT … SELECT … ON CONFLICT: SQLite-д SELECT-д заавал WHERE хэрэгтэй (parsing ambiguity)
   await q(
     `insert into units (cx_id, b, n, floor, fee)
-     select $1, (u->>'b')::int, (u->>'n')::int, (u->>'floor')::int, $3
-     from jsonb_array_elements($2::jsonb) u
+     select $1, u.value ->> 'b', u.value ->> 'n', u.value ->> 'floor', $3
+     from json_each($2) u where true
      on conflict (cx_id, b, n) do update set floor = excluded.floor, active = true`,
     [cx, JSON.stringify(d.units), fee],
   );
   await q(
     `update units set active = false where cx_id = $1 and active and (b, n) not in
-     (select (u->>'b')::int, (u->>'n')::int from jsonb_array_elements($2::jsonb) u)`,
+     (select u.value ->> 'b', u.value ->> 'n' from json_each($2) u)`,
     [cx, JSON.stringify(d.units)],
   );
   await q(
     `insert into slots (cx_id, id, zone)
-     select $1, s->>'id', s->>'zone' from jsonb_array_elements($2::jsonb) s
+     select $1, s.value ->> 'id', s.value ->> 'zone' from json_each($2) s where true
      on conflict (cx_id, id) do update set zone = excluded.zone, active = true`,
     [cx, JSON.stringify(d.slots)],
   );
-  await q('update slots set active = false where cx_id = $1 and not (id = any($2))', [
+  await q('update slots set active = false where cx_id = $1 and id not in (select value from json_each($2))', [
     cx,
     d.slots.map((s) => s.id),
   ]);
   await q(
     `insert into lights (cx_id, id, loc, x, z)
-     select $1, l->>'id', l->>'loc', (l->>'x')::real, (l->>'z')::real
-     from jsonb_array_elements($2::jsonb) l
+     select $1, l.value ->> 'id', l.value ->> 'loc', l.value ->> 'x', l.value ->> 'z'
+     from json_each($2) l where true
      on conflict (cx_id, id) do update set loc = excluded.loc, x = excluded.x, z = excluded.z`,
     [cx, JSON.stringify(d.lights)],
   );
-  await q('delete from lights where cx_id = $1 and not (id = any($2))', [
+  await q('delete from lights where cx_id = $1 and id not in (select value from json_each($2))', [
     cx,
     d.lights.map((l) => l.id),
   ]);
@@ -104,7 +102,7 @@ async function audit(q, c, action, entity, entityId, data) {
   const u = c && c.me;
   await q(
     `insert into audit_log (cx_id, account_id, action, entity, entity_id, data, ip)
-     values ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+     values ($1, $2, $3, $4, $5, $6, $7)`,
     [
       (u && u.cx_id) || (data && data.cx) || null,
       u ? u.id : null,
@@ -130,9 +128,9 @@ async function unitByBN(q, cx, b, n) {
 /** Тухайн ангиллын хамгийн бага ачаалалтай идэвхтэй ажилтан */
 async function pickStaff(q, cx, cat) {
   const { rows } = await q(
-    `select a.id, a.name, count(r.id)::int as busy from accounts a
+    `select a.id, a.name, count(r.id) as busy from accounts a
      left join requests r on r.assignee_id = a.id and r.status between 1 and 3
-     where a.cx_id = $1 and a.role = 'staff' and a.status = 'active' and $2 = any(a.cats)
+     where a.cx_id = $1 and a.role = 'staff' and a.status = 'active' and exists (select 1 from json_each(a.cats) where value = $2)
      group by a.id order by busy, a.created_at limit 1`,
     [cx, cat],
   );
@@ -163,8 +161,8 @@ function sniff(buf) {
 const r2Key = (cx, id) => 'files/' + cx + '/' + id;
 /**
  * Зураг хадгална (PNG / JPEG / WebP, ≤ 4MB) → { id, url }
- * Cloudflare дээр (R2 binding байвал) зураг R2-д, Postgres-д зөвхөн мета (r2_key).
- * Локал Node дээр хуучнаараа Postgres-ийн bytea баганад.
+ * Cloudflare дээр (R2 binding байвал) зураг R2-д, DB-д зөвхөн мета (r2_key).
+ * Локал Node дээр (R2 байхгүй) DB-ийн blob баганад.
  */
 async function saveFile(q, cx, buf, by, isPublic) {
   if (!buf || !buf.length) throw bad('Зураг хоосон байна');
@@ -184,7 +182,7 @@ async function saveFile(q, cx, buf, by, isPublic) {
   );
   return { id, url: 'api/files/' + id, mime, size: buf.length };
 }
-/** Файлын агуулга (Buffer) — R2 эсвэл Postgres-оос */
+/** Файлын агуулга (Buffer) — R2 эсвэл DB-ээс */
 async function fileBody(f) {
   if (!f.r2_key) return Buffer.from(f.data);
   const R2 = E.r2();
@@ -193,7 +191,7 @@ async function fileBody(f) {
   if (!obj) throw notFound('Файл олдсонгүй');
   return Buffer.from(await obj.arrayBuffer());
 }
-/** Cron: Postgres-д (bytea) байгаа хуучин файлуудыг R2 руу зөөнө (нэг удаад limit ширхэг) */
+/** Cron: DB-д (blob) байгаа хуучин файлуудыг R2 руу зөөнө (нэг удаад limit ширхэг) */
 async function moveFilesToR2(q, limit = 50) {
   const R2 = E.r2();
   if (!R2) return { moved: 0, left: null };
@@ -211,7 +209,7 @@ async function moveFilesToR2(q, limit = 50) {
     await q('update files set r2_key = $2, data = null where id = $1', [f.id, key]);
     moved++;
   }
-  const left = (await q('select count(*)::int as n from files where r2_key is null')).rows[0].n;
+  const left = (await q('select count(*) as n from files where r2_key is null')).rows[0].n;
   return { moved, left };
 }
 

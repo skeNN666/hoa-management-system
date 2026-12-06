@@ -21,16 +21,16 @@ const MANUAL = ['Бэлэн', 'Дансны шилжүүлэг', 'Хаан ба�
 async function summary(q, cx, mon) {
   const { rows } = await q(
     `select
-       coalesce(sum(amount) filter (where month = $2 and status <> 'void'), 0)::float8 as billed,
-       coalesce(sum(least(paid, amount)) filter (where month = $2 and status <> 'void'), 0)::float8 as billed_paid,
-       coalesce(sum(amount - paid) filter (where status = 'unpaid' and month <= $2), 0)::float8 as debt,
-       count(distinct unit_id) filter (where status = 'unpaid' and month <= $2 and amount > paid)::int as debtors,
-       count(*) filter (where month = $2)::int as invoices
+       coalesce(sum(amount) filter (where month = $2 and status <> 'void'), 0) as billed,
+       coalesce(sum(min(paid, amount)) filter (where month = $2 and status <> 'void'), 0) as billed_paid,
+       coalesce(sum(amount - paid) filter (where status = 'unpaid' and month <= $2), 0) as debt,
+       count(distinct unit_id) filter (where status = 'unpaid' and month <= $2 and amount > paid) as debtors,
+       count(*) filter (where month = $2) as invoices
      from invoices where cx_id = $1`,
     [cx, mon],
   );
   const col = await q(
-    "select coalesce(sum(amount), 0)::float8 as s, count(*)::int as n from payments where cx_id = $1 and status = 'paid' and month = $2",
+    "select coalesce(sum(amount), 0) as s, count(*) as n from payments where cx_id = $1 and status = 'paid' and month = $2",
     [cx, mon],
   );
   const r = rows[0];
@@ -76,7 +76,7 @@ module.exports = (on) => {
     // 30 минутын дотор ижил дүнтэй хүлээгдэж буй нэхэмжлэх байвал түүнийг буцаана
     const old = await db.query(
       `select * from payments where unit_id = $1 and status = 'pending' and amount = $2
-       and created_at > now() - interval '30 minutes' order by id desc limit 1`,
+       and created_at > now('-30 minutes') order by id desc limit 1`,
       [me.unit_id, due],
     );
     if (old.rows[0]) return view(old.rows[0]);
@@ -94,12 +94,12 @@ module.exports = (on) => {
         callbackUrl: c.base() + '/api/pay/qpay/callback?pid=' + p.id,
       });
       const u = await db.query(
-        'update payments set provider = $2, provider_ref = $3, provider_data = $4::jsonb where id = $1 returning *',
+        'update payments set provider = $2, provider_ref = $3, provider_data = $4 where id = $1 returning *',
         [p.id, r.kind, r.ref, JSON.stringify(r.data)],
       );
       return view(u.rows[0]);
     } catch (e) {
-      await db.query("update payments set status = 'failed', provider_data = $2::jsonb where id = $1", [
+      await db.query("update payments set status = 'failed', provider_data = $2 where id = $1", [
         p.id,
         JSON.stringify({ error: String(e.message || e) }),
       ]);

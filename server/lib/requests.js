@@ -93,13 +93,13 @@ async function setStatus(q, req, status, by, note) {
   if (req.status === 4) throw bad('Шийдэгдсэн хүсэлтийг өөрчлөхгүй');
   if (status === 1 && !req.assignee_id) throw bad('Эхлээд ажилтан ононо уу');
   if (status === 4) {
-    const { rows } = await q("select count(*)::int as n from request_photos where request_id = $1 and kind = 'after'", [req.id]);
+    const { rows } = await q("select count(*) as n from request_photos where request_id = $1 and kind = 'after'", [req.id]);
     if (!rows[0].n) throw bad('Шийдсэн ажлынхаа зургийг оруулсны дараа батална');
   }
   const { rows } = await q(
-    `update requests set status = $2::smallint, status_at = now(),
-       resolved_at = case when $2::smallint = 4 then now() else null end
-     where id = $1 and status = $3::smallint returning *`,
+    `update requests set status = $2, status_at = now(),
+       resolved_at = case when $2 = 4 then now() else null end
+     where id = $1 and status = $3 returning *`,
     [req.id, status, req.status],
   );
   if (!rows[0]) throw conflict('Хүсэлтийн төлөв өөрчлөгдсөн байна — дахин ачаална уу');
@@ -147,7 +147,7 @@ async function checkSla(q, cxRow) {
   const sla = C.settingsOf(cxRow).sla;
   const { rows } = await q(
     `update requests set sla_alerted = true
-     where cx_id = $1 and status = 0 and not sla_alerted and created_at < now() - $2 * interval '1 minute'
+     where cx_id = $1 and status = 0 and not sla_alerted and created_at < now(-$2 || ' minutes')
      returning code, title, created_at`,
     [cxRow.id, sla],
   );

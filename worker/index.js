@@ -2,12 +2,12 @@
  * СӨХ Platform — Cloudflare Worker.
  *   • Статик файл (dist/)  → Workers Static Assets (wrangler.jsonc → assets), Worker ажиллахгүй
  *   • /api/*               → энд → server/app.js-ийн handle() (локал server-тэй яг ижил код)
- *   • DB                   → Hyperdrive (env.HYPERDRIVE) → Neon Postgres; хүсэлт бүрт шинэ pool
+ *   • DB                   → D1 (env.DB, SQLite) — server/db.js; migration: npm run d1:migrate
  *   • Cron Trigger         → /api/cron/daily (өдөр бүр 09:00 УБ)
  *   • /api/edge/*          → worker/edge/ (D1 · R2 · KV · Durable Object жишээ, edge.html)
  *
  * Үндсэн системд Cloudflare-ийн үйлчилгээ (server/lib/edge.js-ээр):
- *   • R2  (env.FILES) → хүсэлт, map-ын зураг (Postgres-д зөвхөн мета)
+ *   • R2  (env.FILES) → хүсэлт, map-ын зураг (D1-д зөвхөн мета)
  *   • KV  (env.KV)    → /api/layouts кэш (хуудас бүр ачаалахдаа татдаг)
  *   • DO  (env.LIVE)  → /api/live WebSocket: хотхонд өөрчлөлт гармагц бүх browser-т шууд дохио
  */
@@ -15,7 +15,6 @@ import './setup.js';
 import { scope } from './setup.js';
 import { makeReq, makeRes } from './node-adapter.js';
 import app from '../server/app.js';
-import db from '../server/db.js';
 import auth from '../server/lib/auth.js';
 import { parseCookies } from '../server/lib/http.js';
 import { handleEdge } from './edge/index.js';
@@ -25,23 +24,22 @@ export { ChatRoom } from './edge/index.js';
 export { LiveHub } from './live-hub.js';
 
 async function api(request, env, ctx) {
-  if (!env.HYPERDRIVE) return Response.json({ error: 'HYPERDRIVE binding алга' }, { status: 500 });
+  if (!env.DB) return Response.json({ error: 'D1 (DB) binding алга' }, { status: 500 });
   const url = new URL(request.url);
   const ip = request.headers.get('cf-connecting-ip') || '';
-  const pool = db.makePool(env.HYPERDRIVE.connectionString);
   let req;
   const res = makeRes(() => req && req._close());
   req = makeReq(request, url, ip);
   // env: server/lib/edge.js-ээр R2/KV-д хандана; dirty: өөрчлөлт гарсан хотхонууд (touch/notify)
-  const store = { pool, env, dirty: null };
+  const store = { d1: env.DB, env, dirty: null };
   const run = scope.run(store, () => app.handle(req, res));
-  // Холболтыг хариу бүрэн дууссаны дараа хаана
+  // Хариу бүрэн дууссаны дараа LiveHub-уудад дохио
   ctx.waitUntil(
     run
       .catch((e) => console.error(e))
       .finally(() => {
         if (!res.headersSent) res.end(JSON.stringify({ error: 'Серверийн алдаа' }));
-        return Promise.all([pool.end().catch(() => {}), signal(env, store.dirty)]);
+        return signal(env, store.dirty);
       }),
   );
   return res.done;
@@ -61,18 +59,12 @@ function signal(env, dirty) {
 
 /** GET /api/live — WebSocket. Session cookie-оор нэвтрэлт шалгаад хотхоных нь LiveHub руу */
 async function live(request, env) {
-  if (!env.LIVE || !env.HYPERDRIVE) return Response.json({ error: 'LIVE binding алга' }, { status: 503 });
+  if (!env.LIVE || !env.DB) return Response.json({ error: 'LIVE binding алга' }, { status: 503 });
   if (request.headers.get('upgrade') !== 'websocket')
     return Response.json({ error: 'WebSocket шаардлагатай' }, { status: 426 });
-  const pool = db.makePool(env.HYPERDRIVE.connectionString);
-  let me;
-  try {
-    me = await scope.run({ pool, env }, () =>
-      auth.sessionUser({ cookies: parseCookies(request.headers.get('cookie')) }),
-    );
-  } finally {
-    pool.end().catch(() => {});
-  }
+  const me = await scope.run({ d1: env.DB, env }, () =>
+    auth.sessionUser({ cookies: parseCookies(request.headers.get('cookie')) }),
+  );
   if (!me) return Response.json({ error: 'Нэвтэрнэ үү' }, { status: 401 });
   const h = new Headers(request.headers);
   h.set('x-live-uid', me.id);

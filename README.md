@@ -29,7 +29,7 @@ Router, state store, DOM шинэчлэлт, icon, 3D камер удирдла�
 
 Админ **Бүртгэл** хэсэгт хүсэлтийг **Батлах / Татгалзах**, оршин суугч, ажилтныг идэвхгүй болгоно (цэсэнд
 хүлээгдэж буй хүсэлтийн тоо гарна). Батлагдаагүй хүсэлтээр нэвтрэх гэвэл «СӨХ хянаж байна» гэж гарна.
-Server байвал бүртгэл PostgreSQL-д (scrypt нууц үг, session cookie), server-гүй демо горимд
+Server байвал бүртгэл SQLite (Cloudflare D1)-д (scrypt нууц үг, session cookie), server-гүй демо горимд
 `js/accounts.js`-ийн дүрмээр browser-ийн localStorage-д хадгална.
 
 Шууд нээж болно: `index.html?role=admin|staff|resident`, `admin.html`, `staff.html`, `resident.html`.
@@ -44,18 +44,18 @@ Server байвал бүртгэл PostgreSQL-д (scrypt нууц үг, session 
 
 ```
 npm install
-npm start                      # → http://localhost:8080  (DB: PGlite, server/data/pg)
+npm start                      # → http://localhost:8080  (DB: SQLite, server/data/sokh.db)
 ```
 
-`DATABASE_URL` байхгүй бол **PGlite** (Node дотор ажилладаг жинхэнэ Postgres) ашиглана — тусдаа DB
-суулгах шаардлагагүй. Анх асаахад демо хотхон, айл, нэхэмжлэл, хүсэлт автоматаар үүснэ (`SEED_DEMO=0`
+Локалд Node-ийн суурилагдсан **node:sqlite** (Node ≥ 22.13) ашиглана — Cloudflare D1-тэй ижил SQLite,
+тусдаа DB суулгах шаардлагагүй. `migrations/*.sql` автоматаар ажиллана. Анх асаахад демо хотхон, айл, нэхэмжлэл, хүсэлт автоматаар үүснэ (`SEED_DEMO=0`
 бол үүсгэхгүй). Демо нэвтрэлт: дээрх хүснэгт (ажилтан `EMP-001`…`EMP-012`, нууц үг `staff2026`).
 
 ### Тест
 
 ```
-npm test        # layout, accounts (бүртгэл), backend API (42 тест, PGlite санах ойд)
-DATABASE_URL=postgres://… node tests/server.test.js   # жинхэнэ Postgres дээр
+npm test        # layout, accounts, backend API (SQLite санах ойд), edge, мөн backend API-г
+                #   жинхэнэ D1 (workerd, wrangler getPlatformProxy) дээр — tests/d1.test.js
 ```
 
 ## Бүтэц
@@ -90,7 +90,7 @@ js/
   accounts.js            ← бүртгэлийн дүрэм (server-гүй демо горим)
   login.js  admin.js  staff.js  resident.js   ← хуудас бүрийн view + action
 vendor/three.min.js
-server/ api/          ← backend (Node + PostgreSQL) — доорх «Backend» хэсэг
+server/ api/          ← backend (Node + SQLite / D1) — доорх «Backend» хэсэг
 tests/               ← layout model, backend-ийн тест (node)
 ```
 
@@ -174,21 +174,21 @@ html`<sokh-ledger data="${Nar.json(list)}"></sokh-ledger>`   // объект →
   `el.use((host) => Scenes.complex(host, {...})).update({...})`, `el.reset()` устгана.
 - Хуудасны бүтэц HTML-д: `admin.html` → `<sokh-shell mobile="drawer" banner>`.
 
-## Backend (Node + PostgreSQL · Cloudflare Workers + Neon)
+## Backend (Node + SQLite · Cloudflare Workers + D1)
 
 ```
 worker/                  ← Cloudflare Worker (бүх /api/*) → server/app.js — доорх «Cloudflare»
 server/
   app.js                 ← router, session, CSRF, алдаа
   server.js              ← локал: статик файл + API
-  db.js                  ← pg (DATABASE_URL) / PGlite, migration
-  migrations/*.sql       ← схем (бүх хүснэгт cx_id-аар тусгаарлагдана)
+  db.js                  ← D1 (Worker) / node:sqlite (локал); $1 → ?1, now(), JSON/boolean хөрвүүлэлт
+migrations/*.sql         ← D1 схем (бүх хүснэгт cx_id-аар тусгаарлагдана) — wrangler, локалд db.js
   lib/                   ← auth, core (тохиргоо, map→айл/зогсоол/гэрэл, audit, файл), billing, pay (QPay),
                            requests, parking, notify (мэдэгдэл + SMS outbox), layout (js/layout.js-ийг уншина)
   routes/                ← auth, complexes, billing, requests, iot, parking, finance, notify
   seed.js                ← демо өгөгдөл (локал, тест)
 scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ руу (server/ нийтэд харагдахгүй)
-wrangler.jsonc           ← Cloudflare: assets, Hyperdrive, cron (өдөр бүр 09:00 УБ)
+wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00 УБ)
 ```
 
 **Аюулгүй байдал:** scrypt нууц үг (хуучин hash нэвтрэхэд автоматаар шинэчлэгдэнэ) · httpOnly
@@ -219,39 +219,44 @@ wrangler.jsonc           ← Cloudflare: assets, Hyperdrive, cron (өдөр бү
 Ажиллаж буй хаяг: https://sokh-platform.sokh-nar.workers.dev
 
 Ижил код: статик файл → **Workers Static Assets**, `/api/*` → `worker/index.js` → `server/app.js`,
-DB → **Hyperdrive** → Neon Postgres, өдөр тутмын ажил → **Cron Trigger**.
+DB → **D1** (`env.DB`, SQLite), өдөр тутмын ажил → **Cron Trigger**.
+
+> **D1 ба гүйлгээ:** D1 нь `BEGIN/COMMIT` дэмждэггүй тул `db.tx()` доторх query-ууд Cloudflare дээр
+> дараалан ажиллана (алдаа гарвал өмнөх бичилт буцахгүй). Локалд жинхэнэ гүйлгээ. Бичихээс өмнө бүх
+> шалгалтаа хийж, давхардлыг unique index-ээр хамгаална.
 
 ```
 worker/index.js          ← Worker: /api/* → server/app.js, scheduled() → /api/cron/daily
 worker/node-adapter.js   ← Fetch Request/Response ↔ Node req/res (server/ код өөрчлөгдөхгүй)
-worker/setup.js          ← хүсэлт бүрт DB pool (AsyncLocalStorage), migration-ууд
-scripts/build-worker.js  ← dist/ + worker/migrations.gen.js (deploy, dev бүрт автоматаар)
-wrangler.jsonc           ← assets, hyperdrive, cron, vars, D1/KV/R2/DO (самбар)
+worker/setup.js          ← хүсэлт бүрт D1 binding (AsyncLocalStorage)
+scripts/build-worker.js  ← dist/ (deploy, dev бүрт автоматаар)
+scripts/neon-to-d1.js    ← нэг удаагийн: хуучин Neon Postgres-ийн өгөгдлийг D1 руу (npm run d1:import -- --remote)
+.github/workflows/deploy.yml ← main руу push → тест → D1 migration → deploy
+wrangler.jsonc           ← assets, cron, vars, D1/KV/R2/DO
 worker/edge/             ← Хотхоны самбар: D1 · R2 · KV · Durable Object (доор)
 ```
 
 1. `npx wrangler@4 login`
-2. Hyperdrive (Neon-ы **pooler-гүй** хаяг — `-pooler` хэсгийг хасна; **cache унтраана**, эс тэгвээс
-   SELECT-ийн хариу 60 сек хуучирч болно):
-   ```
-   npx wrangler@4 hyperdrive create sokh-db --caching-disabled --connection-string="postgresql://…@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
-   ```
-   Гарсан `id`-г `wrangler.jsonc` → `hyperdrive[0].id`-д тавина.
+2. D1 схем: `npm run d1:migrate`
 3. Нууцууд: `npx wrangler@4 secret put CRON_SECRET` (хэрэгтэй бол `QPAY_*`, `SMS_*`, `PUBLIC_URL`).
-4. `npm run cf:deploy` → `https://sokh-platform.<таны-subdomain>.workers.dev`
-   (схем анхны хүсэлтээр автоматаар үүснэ; демо өгөгдлийг production-д бүү seed хий)
+4. `npm run cf:deploy` → `https://sokh-platform.<таны-subdomain>.workers.dev` (демо өгөгдлийг production-д бүү seed хий)
 
-Локалаар Worker-ээр турших: `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://… npm run cf:dev`.
+**Автомат deploy (GitHub Actions):** `main` руу push хийх бүрт `.github/workflows/deploy.yml` тест →
+`d1 migrations apply --remote` → `wrangler deploy` хийнэ (PR дээр зөвхөн тест). GitHub repo → Settings →
+Secrets and variables → Actions-д `CLOUDFLARE_API_TOKEN` («Edit Cloudflare Workers» template + D1 Edit) болон
+`CLOUDFLARE_ACCOUNT_ID` нэмнэ.
+
+Локалаар Worker-ээр турших: `npm run d1:migrate:local && npm run cf:dev`.
 
 **Үндсэн системд Cloudflare-ийн үйлчилгээ** (`server/lib/edge.js`; локал Node дээр binding байхгүй тул хуучнаараа):
 
 | | Юу хийдэг | Хаана |
 |---|---|---|
-| **R2** `FILES` | Хүсэлтийн болон map-ын зураг `files/<хотхон>/<id>` түлхүүрээр R2-д; Postgres-ийн `files`-д зөвхөн мета (`r2_key`). Хуучин bytea зургуудыг өдөр бүрийн cron 200-аар R2 руу зөөнө | `core.saveFile/fileBody/moveFilesToR2`, migration `002_files_r2.sql` |
+| **R2** `FILES` | Хүсэлтийн болон map-ын зураг `files/<хотхон>/<id>` түлхүүрээр R2-д; D1-ийн `files`-д зөвхөн мета (`r2_key`). Хуучин blob зургуудыг өдөр бүрийн cron 200-аар R2 руу зөөнө | `core.saveFile/fileBody/moveFilesToR2`, `migrations/0002_app.sql` |
 | **KV** `KV` | `GET /api/layouts` (хуудас бүр ачаалахдаа татдаг map) 5 мин кэш; map хадгалах/буцаах, СӨХ бүртгэх үед устгана | `routes/complexes.js`, `routes/auth.js` |
 | **DO** `LIVE` | `GET /api/live` WebSocket: хотхон бүрт нэг `LiveHub`. `touch()`/`notify()` хотхоныг тэмдэглэж, хариуны дараа Worker бүх browser руу `{type:'sync'}` дохио явуулна → browser шууд `/api/sync`. Холболттой үед polling 5с → 30с | `worker/live-hub.js`, `worker/index.js`, `js/remote.js` |
 
-Тест: `node tests/edge.test.js` (PGlite + санах ойн R2/KV).
+Тест: `node tests/edge.test.js` (SQLite + санах ойн R2/KV).
 
 **Үнэгүй багцын хязгаар:** 100 000 хүсэлт/өдөр (статик файл тоологдохгүй), хүсэлт бүрт 10ms CPU
 (DB-г хүлээх хугацаа тоологдохгүй). Нэвтрэх үеийн scrypt CPU их зарцуулдаг тул нэвтрэхэд алдаа (1102)
@@ -265,13 +270,13 @@ worker/edge/             ← Хотхоны самбар: D1 · R2 · KV · Dura
 
 ### Хотхоны самбар — Cloudflare edge лаб (`edge.html`)
 
-Cloudflare-ийн 5 үйлчилгээг нэг хуудсанд ашигласан жишээ. Postgres-оос тусдаа (`/api/edge/*`),
+Cloudflare-ийн 5 үйлчилгээг нэг хуудсанд ашигласан жишээ. Үндсэн системтэй нэг D1-д, тусдаа хүснэгт (`/api/edge/*`),
 нэвтрэлт шаардахгүй. Browser-оор: `http://127.0.0.1:8787/edge` (локал) · `…workers.dev/edge`.
 
 | Үйлчилгээ | Юунд | Код |
 |---|---|---|
 | **Worker** | API endpoint (`/api/edge/*`), алдаа, `X-Edge-Time`/`X-Edge-Colo` толгой | `worker/edge/index.js` |
-| **D1** (`env.DB`) | Зарлалын SQL хүснэгт — INSERT/SELECT/UPDATE/DELETE … RETURNING | `worker/edge/migrations/*.sql` |
+| **D1** (`env.DB`) | Зарлалын SQL хүснэгт — INSERT/SELECT/UPDATE/DELETE … RETURNING | `migrations/0001_board.sql` |
 | **R2** (`env.FILES`) | Хэрэглэгчийн зураг (≤5MB, JPG/PNG/WEBP/GIF), ETag/304 | `POST /upload`, `GET /files/<key>` |
 | **KV** (`env.KV`) | Зарлалын жагсаалтын кэш 60 сек (`X-Cache: HIT/MISS`) + баннер | `GET /posts`, `GET/PUT /banner` |
 | **Durable Object** (`env.CHAT`) | WebSocket чат (өрөө бүр нэг объект, SQLite-д 50 мессеж) + самбарын realtime мэдэгдэл | `worker/edge/chat-room.js` |
@@ -282,7 +287,7 @@ browser-т шууд түлхэнэ. (KV нь эцсийн дүндээ тогт�
 
 ```
 npm run d1:migrate:local                 # локал D1 хүснэгт (нэг удаа)
-CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://localhost/sokh npm run cf:dev
+npm run cf:dev
 #   → http://127.0.0.1:8787/edge   (D1, R2, KV, DO бүгд .wrangler/state-д локалаар ажиллана)
 npm run d1:migrate                       # Cloudflare дээрх D1 (sokh-edge, APAC)
 npx wrangler@4 r2 bucket create sokh-files   # R2-г Dashboard-аас идэвхжүүлсний дараа (карт шаардана, 10GB үнэгүй)

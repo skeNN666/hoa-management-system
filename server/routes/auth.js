@@ -119,7 +119,7 @@ module.exports = (on) => {
     const ids = await db.tx(async (q) => {
       await q('update otps set used = true where account_id = $1 and not used', [a.id]);
       await q(
-        "insert into otps (account_id, code_hash, expires_at) values ($1, $2, now() + interval '10 minutes')",
+        "insert into otps (account_id, code_hash, expires_at) values ($1, $2, now('+10 minutes'))",
         [a.id, U.sha256(a.id + ':' + code)],
       );
       return sms(q, a.cx_id, [a.phone], 'СӨХ Platform нууц үг сэргээх код: ' + code);
@@ -198,13 +198,15 @@ module.exports = (on) => {
     const err = Y.validate(L, id);
     if (err) throw bad(err);
     const acc = await db.tx(async (q) => {
-      const dup = await q('select 1 from complexes where id = $1 or lower(name) = lower($2)', [id, cxName]);
-      if (dup.rows.length || names.includes(cxName.toLowerCase()))
+      // SQLite-ийн lower() зөвхөн латин үсэг — кирилл нэрийг JS-ээр харьцуулна
+      const ex = (await q('select id, name from complexes')).rows;
+      const lc = cxName.toLowerCase();
+      if (ex.some((r) => r.id === id || r.name.toLowerCase() === lc) || names.includes(lc))
         throw bad('Ийм нэртэй хотхон бүртгэлтэй байна');
       const settings = { fund: { opening: 0, since: U.month() } };
       await q(
         `insert into complexes (id, name, sokh, district, color, layout, settings)
-         values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
+         values ($1, $2, $3, $4, $5, $6, $7)`,
         [id, cxName, sokh, L.d || '', L.c, JSON.stringify(L), JSON.stringify(settings)],
       );
       await C.syncLayout(q, id, L, C.DEFAULTS.invoice.fee);
@@ -341,7 +343,7 @@ module.exports = (on) => {
     const M = { active: 'Баталгаажлаа', rejected: 'Татгалзлаа', disabled: 'Идэвхгүй болголоо' };
     let smsIds = [];
     const acc = await db.tx(async (q) => {
-      const { rows } = await q('select * from accounts where id = $1 and cx_id = $2 for update', [
+      const { rows } = await q('select * from accounts where id = $1 and cx_id = $2', [
         c.params.id,
         me.cx_id,
       ]);

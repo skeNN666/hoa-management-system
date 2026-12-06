@@ -54,7 +54,7 @@ async function createSession(c, acc) {
   const token = rid(32);
   await db.query(
     `insert into sessions (token_hash, account_id, expires_at, ip, ua)
-     values ($1, $2, now() + interval '${SESSION_DAYS} days', $3, $4)`,
+     values ($1, $2, now('+${SESSION_DAYS} days'), $3, $4)`,
     [sha256(token), acc.id, c.ip, clean(c.req.headers['user-agent'], 200)],
   );
   addCookie(c.res, COOKIE, token, { maxAge: SESSION_DAYS * 86400, secure: isSecure(c.req) });
@@ -80,7 +80,7 @@ async function sessionUser(c) {
 /** Түлхүүр бүрийн бүтэлгүй оролдлого max-д хүрсэн бол 429 */
 async function limitCheck(keys, max) {
   const { rows } = await db.query(
-    'select key, n from rate_limits where key = any($1) and reset_at > now()',
+    'select key, n from rate_limits where key in (select value from json_each($1)) and reset_at > now()',
     [keys],
   );
   for (const r of rows) {
@@ -92,7 +92,7 @@ async function limitCheck(keys, max) {
 async function limitHit(keys, sec = 900) {
   for (const k of keys)
     await db.query(
-      `insert into rate_limits (key, n, reset_at) values ($1, 1, now() + $2 * interval '1 second')
+      `insert into rate_limits (key, n, reset_at) values ($1, 1, now($2 || ' seconds'))
        on conflict (key) do update set
          n = case when rate_limits.reset_at <= now() then 1 else rate_limits.n + 1 end,
          reset_at = case when rate_limits.reset_at <= now() then excluded.reset_at else rate_limits.reset_at end`,

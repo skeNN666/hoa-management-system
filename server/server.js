@@ -4,7 +4,7 @@
  *   PORT=3000 npm start
  *
  * • Статик файлуудыг (index.html, js/, css/ …) өгнө, /api/* → server/app.js
- * • DATABASE_URL байхгүй бол PGlite (server/data/pg)-д хадгална; анх хоосон бол демо өгөгдөл үүснэ
+ * • SQLite (server/data/sokh.db)-д хадгална; анх хоосон бол демо өгөгдөл үүснэ
  *   (SEED_DEMO=0 бол үүсгэхгүй). Production (Cloudflare) нь worker/index.js-ээр ажиллана.
  */
 const http = require('http');
@@ -66,7 +66,7 @@ if (require.main === module) {
     const db = require('./db');
     await db.ready();
     if (process.env.SEED_DEMO !== '0') {
-      const { rows } = await db.query('select count(*)::int as n from complexes');
+      const { rows } = await db.query('select count(*) as n from complexes');
       if (!rows[0].n) {
         console.log('Демо өгөгдөл үүсгэж байна…');
         await require('./seed').seed();

@@ -21,9 +21,9 @@ async function unitRows(q, cx, where = '', params = []) {
   const cur = month();
   const { rows } = await q(
     `select u.*,
-       coalesce(sum(i.amount - i.paid) filter (where i.status = 'unpaid' and i.month < $2), 0)::int as prev,
-       coalesce(sum(i.amount - i.paid) filter (where i.status = 'unpaid' and i.month = $2), 0)::int as cur,
-       (select string_agg(a.name, ', ') from accounts a
+       coalesce(sum(i.amount - i.paid) filter (where i.status = 'unpaid' and i.month < $2), 0) as prev,
+       coalesce(sum(i.amount - i.paid) filter (where i.status = 'unpaid' and i.month = $2), 0) as cur,
+       (select group_concat(a.name, ', ') from accounts a
          where a.unit_id = u.id and a.status = 'active') as residents
      from units u left join invoices i on i.unit_id = u.id
      where u.cx_id = $1 and u.active ${where}
@@ -37,7 +37,7 @@ module.exports = (on) => {
   on('GET', '/api/complexes', async () => {
     const { rows } = await db.query(
       `select c.id, c.name, c.sokh, c.district, c.color,
-         (select count(*)::int from units u where u.cx_id = c.id and u.active) as units
+         (select count(*) from units u where u.cx_id = c.id and u.active) as units
        from complexes c order by c.created_at, c.id`,
     );
     return rows;
@@ -57,12 +57,13 @@ module.exports = (on) => {
       };
       if (!v.name || !v.sokh) throw bad('Нэр хоосон байна');
       if (!/^#[0-9a-fA-F]{6}$/.test(v.color)) throw bad('Өнгө буруу (#RRGGBB)');
-      const dup = await q('select 1 from complexes where lower(name) = lower($1) and id <> $2', [v.name, cx.id]);
-      if (dup.rows.length) throw bad('Ийм нэртэй хотхон бүртгэлтэй байна');
+      // SQLite-ийн lower() зөвхөн латин үсэг — кирилл нэрийг JS-ээр харьцуулна
+      const others = (await q('select name from complexes where id <> $1', [cx.id])).rows;
+      if (others.some((r) => r.name.toLowerCase() === v.name.toLowerCase())) throw bad('Ийм нэртэй хотхон бүртгэлтэй байна');
       // map доторх нэр, өнгийг ч шинэчилнэ (frontend map-аас уншдаг)
       const L = Object.assign(C.layoutOf(cx) || {}, { n: v.name, sokh: v.sokh, d: v.district, c: v.color });
       await q(
-        'update complexes set name = $2, sokh = $3, district = $4, color = $5, layout = $6::jsonb where id = $1',
+        'update complexes set name = $2, sokh = $3, district = $4, color = $5, layout = $6 where id = $1',
         [cx.id, v.name, v.sokh, v.district, v.color, JSON.stringify(L)],
       );
       await C.audit(q, c, 'complex.update', 'complex', cx.id, v);
@@ -130,7 +131,7 @@ module.exports = (on) => {
         set.util = o;
       }
       const next = C.merge(cx.settings || {}, set);
-      await q('update complexes set settings = $2::jsonb where id = $1', [cx.id, JSON.stringify(next)]);
+      await q('update complexes set settings = $2 where id = $1', [cx.id, JSON.stringify(next)]);
       await C.audit(q, c, 'settings.update', 'complex', cx.id, set);
       await C.touch(q, cx.id);
       return C.settingsOf({ settings: next });
@@ -154,7 +155,7 @@ module.exports = (on) => {
     if (err) throw bad(err);
     const r = await db.tx(async (q) => {
       const cx = await C.getComplex(q, me.cx_id, true);
-      await q('update complexes set layout = $2::jsonb where id = $1', [cx.id, JSON.stringify(L)]);
+      await q('update complexes set layout = $2 where id = $1', [cx.id, JSON.stringify(L)]);
       const n = await C.syncLayout(q, cx.id, L, C.settingsOf(cx).invoice.fee);
       await C.audit(q, c, 'layout.save', 'complex', cx.id, n);
       await C.touch(q, cx.id);

@@ -31,7 +31,7 @@ async function snapshot(me, since) {
       'select id, kind, title, body, link, unread, created_at from notifications where account_id = $1 and id > $2 order by id desc limit 50',
       [me.id, since],
     ),
-    db.query('select count(*)::int as n from notifications where account_id = $1 and unread', [me.id]),
+    db.query('select count(*) as n from notifications where account_id = $1 and unread', [me.id]),
   ]);
   return { ver: v.rows[0] ? v.rows[0].ver : 0, notifs: n.rows, unread: u.rows[0].n };
 }
@@ -42,7 +42,7 @@ module.exports = (on) => {
     const x = await c.json();
     const ids = Array.isArray(x.ids) ? x.ids.map(Number).filter(Number.isInteger) : null;
     await db.query(
-      `update notifications set unread = false where account_id = $1 and unread ${ids ? 'and id = any($2)' : ''}`,
+      `update notifications set unread = false where account_id = $1 and unread ${ids ? 'and id in (select value from json_each($2))' : ''}`,
       ids ? [me.id, ids] : [me.id],
     );
     return { ok: true };
@@ -72,12 +72,12 @@ module.exports = (on) => {
       }
     }
     const sms = await flush({ limit: 500 });
-    // Cloudflare: Postgres-д үлдсэн хуучин зургуудыг R2 руу (өдөрт 200 хүртэл)
+    // Cloudflare: DB-д үлдсэн хуучин зургуудыг R2 руу (өдөрт 200 хүртэл)
     const files = await C.moveFilesToR2(db.query, 200).catch((e) => ({ error: String(e.message || e) }));
     await db.query('delete from sessions where expires_at < now()');
     await db.query('delete from rate_limits where reset_at < now()');
-    await db.query("delete from otps where expires_at < now() - interval '1 day'");
-    await db.query("delete from notifications where not unread and created_at < now() - interval '180 days'");
+    await db.query("delete from otps where expires_at < now('-1 day')");
+    await db.query("delete from notifications where not unread and created_at < now('-180 days')");
     return { ok: true, sms, files, complexes: out };
   });
 };

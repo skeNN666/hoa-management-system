@@ -68,16 +68,16 @@ module.exports = (on) => {
     let rw = '';
     if (isRes) rw = ' and r.unit_id = $' + rp.push(me.unit_id || 0);
     if (me.role === 'staff')
-      rw = ` and (r.assignee_id = $${rp.push(me.id)} or (r.status = 0 ${me.cats.length ? 'and r.cat = any($' + rp.push(me.cats) + ')' : ''}))`;
+      rw = ` and (r.assignee_id = $${rp.push(me.id)} or (r.status = 0 ${me.cats.length ? 'and r.cat in (select value from json_each($' + rp.push(me.cats) + '))' : ''}))`;
     const reqs = q(
-      `select r.*, (select count(*)::int from request_photos p where p.request_id = r.id) as photos
-       from requests r where r.cx_id = $1 ${rw} and (r.status < 4 or r.resolved_at > now() - interval '30 days')
+      `select r.*, (select count(*) from request_photos p where p.request_id = r.id) as photos
+       from requests r where r.cx_id = $1 ${rw} and (r.status < 4 or r.resolved_at > now('-30 days'))
        order by r.created_at desc limit 300`,
       rp,
     );
     const leaks = q(
       `select * from leaks where cx_id = $1 ${isRes ? 'and unit_id = $2' : ''}
-       and (status <> 'fixed' or fixed_at > now() - interval '7 days') order by detected_at desc limit 50`,
+       and (status <> 'fixed' or fixed_at > now('-7 days')) order by detected_at desc limit 50`,
       isRes ? [cx, me.unit_id || 0] : [cx],
     );
     const lights = q('select id, loc, x, z, status from lights where cx_id = $1 order by id', [cx]);
@@ -131,8 +131,8 @@ module.exports = (on) => {
     } else {
       // ажилтан, оршин суугч: байр бүрийн төлсөн айлын тоо л (хэн төлснийг харуулахгүй)
       const { rows } = await q(
-        `select u.b, count(*)::int as n,
-           count(*) filter (where not exists (select 1 from invoices i where i.unit_id = u.id and i.status = 'unpaid'))::int as paid
+        `select u.b, count(*) as n,
+           count(*) filter (where not exists (select 1 from invoices i where i.unit_id = u.id and i.status = 'unpaid')) as paid
          from units u where u.cx_id = $1 and u.active group by u.b`,
         [cx],
       );
@@ -178,7 +178,7 @@ module.exports = (on) => {
     if (isAdmin || me.role === 'staff') {
       const { rows } = await q(
         `select a.id, a.login, a.name, a.pos, a.cats, a.status,
-           (select count(*)::int from requests r where r.assignee_id = a.id and r.status = 4 and r.resolved_at > date_trunc('month', now())) as done
+           (select count(*) from requests r where r.assignee_id = a.id and r.status = 4 and r.resolved_at > strftime('%Y-%m-01T00:00:00.000Z', 'now')) as done
          from accounts a where a.cx_id = $1 and a.role = 'staff' and a.status in ('active', 'disabled') order by a.login`,
         [cx],
       );
@@ -193,8 +193,8 @@ module.exports = (on) => {
         ),
         q("select u.b, u.n from reminders r join units u on u.id = r.unit_id where r.cx_id = $1 and r.month = $2", [cx, cur]),
         q(
-          `select month, count(*)::int as n, sum(amount)::float8 as sum, min(created_at) as at,
-             (sum(least(paid, amount))::float8 / nullif(sum(amount), 0)) as rate
+          `select month, count(*) as n, sum(amount) as sum, min(created_at) as at,
+             (sum(min(paid, amount)) * 1.0 / nullif(sum(amount), 0)) as rate
            from invoices where cx_id = $1 group by month order by month desc limit 4`,
           [cx],
         ),
@@ -220,7 +220,7 @@ module.exports = (on) => {
         q("select * from payments where unit_id = $1 and status = 'paid' order by paid_at desc limit 12", [me.unit_id || 0]),
         q("select * from slot_reservations where account_id = $1 and status in ('held', 'parked')", [me.id]),
         q(
-          `select w.*, (select count(*)::int from park_queue x where x.cx_id = w.cx_id and x.status = 'waiting'
+          `select w.*, (select count(*) from park_queue x where x.cx_id = w.cx_id and x.status = 'waiting'
              and (x.created_at, x.id) <= (w.created_at, w.id)) as pos
            from park_queue w where w.account_id = $1 and w.status in ('waiting', 'offered')`,
           [me.id],

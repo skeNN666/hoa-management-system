@@ -1,12 +1,12 @@
 /*
- * Backend API-ийн тест (PGlite санах ойд, демо өгөгдөлтэй):  node tests/server.test.js
+ * Backend API-ийн тест (SQLite санах ойд, демо өгөгдөлтэй):  node tests/server.test.js
  * Нэвтрэлт, эрх, хотхоны тусгаарлалт, бүртгэл, map, хүсэлт, гэрэл, ус алдалт (IoT), төлбөр,
  * зогсоол, санхүү, мэдэгдэл, cron, CSRF, статик файлын хамгаалалт.
  */
 const assert = require('assert');
 const path = require('path');
 
-process.env.PGLITE_DIR = 'memory';
+process.env.SQLITE_PATH = 'memory';
 process.env.QUIET = '1';
 process.env.CRON_SECRET = 'test-cron';
 const server = require(path.join(__dirname, '..', 'server', 'server.js'));
@@ -204,13 +204,13 @@ server.listen(0, async () => {
     const r = await sokh.post('/api/accounts/register', { role: 'admin', sokh: 'Шинэ СӨХ', n: 'Шинэ хотхон', d: 'Баянгол', nb: 2, fl: 9, login: 'shine', name: 'Г. Бат', phone: '99887766', pw: 'shine123', pw2: 'shine123' });
     ok(r);
     const cx = r.j.acc.cx;
-    const u = await one('select count(*)::int n from units where cx_id = $1', [cx]);
+    const u = await one('select count(*) n from units where cx_id = $1', [cx]);
     assert.strictEqual(u.n, r.j.layout.buildings.reduce((a, b) => a + b.units, 0));
     ok(await sokh.get('/api/boot'));
     const L = r.j.layout;
     L.buildings = L.buildings.slice(0, 1);
     ok(await sokh.req('PUT', '/api/layouts/' + cx, L));
-    assert.strictEqual((await one('select count(*)::int n from units where cx_id = $1 and active', [cx])).n, L.buildings[0].units);
+    assert.strictEqual((await one('select count(*) n from units where cx_id = $1 and active', [cx])).n, L.buildings[0].units);
     assert.strictEqual((await admin.req('PUT', '/api/layouts/' + cx, L)).status, 403);
     const list = await new Client().get('/api/layouts');
     assert.ok(list.j.some((x) => x.id === cx));
@@ -285,11 +285,11 @@ server.listen(0, async () => {
   });
   await test('SLA хэтэрвэл админд нэг удаа мэдэгдэнэ', async () => {
     const r = await resident.post('/api/requests', { title: 'Хаалга түгжигдэхгүй', cat: 'Засвар' });
-    await db.query("update requests set created_at = now() - interval '2 hours' where id = $1", [r.j.id]);
+    await db.query("update requests set created_at = now('-2 hours') where id = $1", [r.j.id]);
     await admin.get('/api/boot');
     await admin.get('/api/boot');
     const n = await db.query(
-      "select count(*)::int n from notifications where account_id = 'narny-admin' and title = 'SLA хэтэрсэн хүсэлт' and body like $1",
+      "select count(*) n from notifications where account_id = 'narny-admin' and title = 'SLA хэтэрсэн хүсэлт' and body like $1",
       [r.j.code + '%'],
     );
     assert.strictEqual(n.rows[0].n, 1);
@@ -391,7 +391,7 @@ server.listen(0, async () => {
   await test('хугацаа дуусвал захиалга өөрөө цуцлагдана', async () => {
     const free = (await boot(resident)).slots.find((s) => s.zone === 'p' && s.st === 0 && !s.own);
     ok(await resident.post('/api/parking/reserve', { slot_id: free.id }));
-    await db.query("update slot_reservations set expires_at = now() - interval '1 minute' where status = 'held'");
+    await db.query("update slot_reservations set expires_at = now('-1 minute') where status = 'held'");
     assert.strictEqual((await boot(resident)).slots.find((s) => s.id === free.id).st, 0);
     assert.strictEqual((await boot(resident)).park.stage, 'idle');
   });
@@ -424,7 +424,7 @@ server.listen(0, async () => {
     assert.strictEqual((await admin.post('/api/slots/' + s.id + '/rental', { unit: '5-34', fee: 60000 })).status, 409);
     ok(await admin.post('/api/slots/' + s.id + '/rental', { unit: '1-2', fee: '70,000' }));
     assert.strictEqual((await admin.post('/api/slots/' + s.id + '/rental', { unit: '1-3', fee: 1 })).status, 409);
-    const sum = await one("select count(*)::int as n, sum(fee)::int as sum from slot_rentals where cx_id = 'narny' and end_at is null");
+    const sum = await one("select count(*) as n, sum(fee) as sum from slot_rentals where cx_id = 'narny' and end_at is null");
     assert.ok(sum.n >= 7 && sum.sum >= 6 * 60000 + 70000);
     ok(await admin.req('DELETE', '/api/slots/' + s.id + '/rental'));
   });

@@ -1,127 +1,183 @@
 /*
- * СӨХ Platform — өгөгдлийн сан (PostgreSQL).
- *   • DATABASE_URL байвал → pg   (production: Cloudflare Worker + Hyperdrive → Neon)
- *   • байхгүй бол         → PGlite (Node дотор ажилладаг Postgres — хөгжүүлэлт, тест)
- *       PGLITE_DIR=memory  → санах ойд (тест);  default: server/data/pg
+ * СӨХ Platform — өгөгдлийн сан (SQLite).
+ *   • Cloudflare Worker → D1 (env.DB). worker/index.js нь хүсэлт бүрт globalThis.__SOKH_DB_SCOPE
+ *     (AsyncLocalStorage)-д { d1: env.DB } хийнэ. Migration-ыг wrangler хийнэ (npm run d1:migrate).
+ *   • Локал Node, тест → node:sqlite (Node ≥ 22.13). Файл: server/data/sokh.db
+ *       SQLITE_PATH=memory → санах ойд (тест).  migrations/*.sql-ийг автоматаар ажиллуулна
+ *       (wrangler-тэй ижил d1_migrations хүснэгтээр бүртгэнэ).
  *
- *   await db.query(sql, params)          → { rows }
- *   await db.tx(async (q) => q(sql, p))  → гүйлгээ (алдаа гарвал бүгд буцна)
- * Анхаар: гүйлгээн дотор зөвхөн q-г ашиглана (PGlite нэг холболттой тул db.query түгжинэ).
+ *   await db.query(sql, params)          → { rows, rowCount }
+ *   await db.tx(async (q) => q(sql, p))  → гүйлгээ
  *
- * Cloudflare Worker (worker/index.js): холболтыг хүсэлт хооронд хуваалцаж болохгүй тул worker нь
- * хүсэлт бүрт db.makePool()-оор pool үүсгээд globalThis.__SOKH_DB_SCOPE (AsyncLocalStorage)-д
- * хийнэ; migration-ыг globalThis.__SOKH_MIGRATIONS ([{ name, sql }])-аас уншина (fs байхгүй).
+ * SQL бичихдээ:
+ *   • параметр: $1, $2 … (SQLite-ийн ?1, ?2 болгоно)
+ *   • now()            → одоогийн цаг, ISO UTC текст ('2026-12-06T01:02:03.456Z')
+ *     now('+10 minutes'), now(-$2 || ' minutes') → SQLite strftime-ийн modifier-тэй
+ *   • массив параметр  → JSON текст болж ирнэ:  x in (select value from json_each($1))
+ *   • Date параметр → ISO текст, boolean → 1/0, object/array → JSON
+ *   • Үр дүнд: JSON баганууд (JSON_COLS) задлагдаж, boolean баганууд (BOOL_COLS) true/false болно
+ *
+ * Анхаар — гүйлгээ:
+ *   • Локал: жинхэнэ BEGIN/COMMIT/ROLLBACK; бүх query нэг дараалалд (гүйлгээн дотор зөвхөн q-г ашигла,
+ *     db.query түгжинэ).
+ *   • D1: интерактив гүйлгээ (BEGIN) дэмждэггүй — tx доторх query-ууд дараалан ажиллана, алдаа гарвал
+ *     өмнөх бичилт буцахгүй. Тиймээс бичихээс өмнө бүх шалгалтаа хий; давхардлыг unique index хамгаална.
  */
 const fs = require('fs');
 const path = require('path');
 
-// Worker (ESM bundle) дээр __dirname байхгүй — тэнд migration, PGlite-ийг файлаас уншдаггүй
 const HERE = typeof __dirname === 'string' ? __dirname : '.';
-const MIG = path.join(HERE, 'migrations');
-let impl = null;
-let readyP = null;
+const MIG = path.join(HERE, '..', 'migrations');
+const NOW_FMT = "'%Y-%m-%dT%H:%M:%fZ'";
 
-let pgTypesSet = false;
-function makePool(url) {
-  const { Pool, types } = require('pg');
-  if (!pgTypesSet) {
-    // pg-ийн type parser нь process-д нэг л удаа (pool бүрт биш) бүртгэгдэнэ
-    types.setTypeParser(20, Number); // int8 (count(*)) → Number
-    types.setTypeParser(1700, Number); // numeric → Number
-    pgTypesSet = true;
-  }
-  return new Pool({ connectionString: url, max: Number(process.env.PG_POOL_MAX) || 3 });
+const JSON_COLS = new Set(['layout', 'settings', 'items', 'provider_data', 'ebarimt', 'payload', 'summary', 'cats', 'data', 'ids']);
+const BOOL_COLS = new Set(['active', 'public', 'used', 'unread', 'sla_alerted', 'ok']);
+
+const cache = new Map();
+/** Postgres маягийн бичлэгийг SQLite руу: $n → ?n, now() → strftime(…) */
+function translate(t) {
+  let s = cache.get(t);
+  if (s) return s;
+  const sql = t
+    .replace(/\$(\d+)/g, '?$1')
+    .replace(/\bnow\(\s*\)/g, `strftime(${NOW_FMT}, 'now')`)
+    .replace(/\bnow\(/g, `strftime(${NOW_FMT}, 'now', `);
+  let max = 0;
+  for (const m of sql.matchAll(/\?(\d+)/g)) max = Math.max(max, +m[1]);
+  s = { sql, n: max, write: !/^\s*(select|with)\b/i.test(sql), returns: /\breturning\b/i.test(sql) };
+  cache.set(t, s);
+  return s;
 }
 
-function connect() {
-  const url = process.env.DATABASE_URL;
-  const scope = globalThis.__SOKH_DB_SCOPE;
-  if (scope || url) {
-    const shared = scope ? null : makePool(url);
-    const getPool = () => {
-      if (shared) return shared;
-      const st = scope.getStore();
-      if (!st || !st.pool) throw new Error('DB pool байхгүй (worker scope-оос гадуур)');
-      return st.pool;
-    };
-    const wrap = (c) => {
-      const q = (t, p) => c.query(t, p);
-      q.exec = (sql) => c.query(sql);
-      return q;
-    };
-    return {
-      kind: 'pg',
-      query: (t, p) => getPool().query(t, p),
-      async tx(fn) {
-        const c = await getPool().connect();
+function param(v) {
+  if (v === undefined || v === null) return null;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (v instanceof Date) return v.toISOString();
+  if (v instanceof Uint8Array) return v;
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+}
+const params = (p, n) => (p || []).slice(0, n).map(param);
+
+function row(r) {
+  for (const k in r) {
+    const v = r[k];
+    if (v == null) continue;
+    if (BOOL_COLS.has(k) && typeof v === 'number') r[k] = v !== 0;
+    else if (JSON_COLS.has(k) && typeof v === 'string') {
+      try {
+        r[k] = JSON.parse(v);
+      } catch {
+        /* JSON биш текст — хэвээр */
+      }
+    }
+  }
+  return r;
+}
+
+/* ---------------- D1 (Cloudflare Worker) ---------------- */
+function d1Impl(scope) {
+  const get = () => {
+    const st = scope.getStore();
+    if (!st || !st.d1) throw new Error('D1 binding байхгүй (worker scope-оос гадуур)');
+    return st.d1;
+  };
+  const query = async (t, p) => {
+    const s = translate(t);
+    const r = await get()
+      .prepare(s.sql)
+      .bind(...params(p, s.n))
+      .all();
+    const rows = (r.results || []).map(row);
+    return { rows, rowCount: s.write ? (r.meta && r.meta.changes) || 0 : rows.length };
+  };
+  const q = (t, p) => query(t, p);
+  q.exec = (sql) => get().exec(sql);
+  return {
+    kind: 'd1',
+    query,
+    tx: (fn) => fn(q),
+    close() {},
+  };
+}
+
+/* ---------------- node:sqlite (локал, тест) ---------------- */
+function localImpl() {
+  const { DatabaseSync } = require('node:sqlite');
+  const p = process.env.SQLITE_PATH || path.join(HERE, 'data', 'sokh.db');
+  if (p !== 'memory') fs.mkdirSync(path.dirname(p), { recursive: true });
+  const db = new DatabaseSync(p === 'memory' ? ':memory:' : p);
+  db.exec('pragma foreign_keys = on; pragma journal_mode = wal; pragma busy_timeout = 5000;');
+
+  const run = (t, p) => {
+    const s = translate(t);
+    const st = db.prepare(s.sql);
+    const args = params(p, s.n);
+    if (s.write && !s.returns) {
+      const r = st.run(...args);
+      return { rows: [], rowCount: Number(r.changes) };
+    }
+    const rows = st.all(...args).map(row);
+    return { rows, rowCount: rows.length };
+  };
+  // Нэг холболт тул бүх ажиллагааг дараалуулна (гүйлгээ дунд өөр хүсэлтийн query орохгүй)
+  let tail = Promise.resolve();
+  const lock = (fn) => {
+    const r = tail.then(fn);
+    tail = r.catch(() => {});
+    return r;
+  };
+  const q = async (t, p) => run(t, p);
+  q.exec = async (sql) => db.exec(sql);
+  return {
+    kind: 'sqlite',
+    raw: db,
+    query: (t, p) => lock(() => run(t, p)),
+    tx: (fn) =>
+      lock(async () => {
+        db.exec('begin immediate');
         try {
-          await c.query('begin');
-          const r = await fn(wrap(c));
-          await c.query('commit');
+          const r = await fn(q);
+          db.exec('commit');
           return r;
         } catch (e) {
-          await c.query('rollback').catch(() => {});
+          if (db.isTransaction) db.exec('rollback');
           throw e;
-        } finally {
-          c.release();
         }
-      },
-      close: () => (shared ? shared.end() : undefined),
-    };
-  }
-  const { PGlite } = require('@electric-sql/pglite');
-  const dir = process.env.PGLITE_DIR || path.join(HERE, 'data', 'pg');
-  let db;
-  if (dir === 'memory') db = new PGlite();
-  else {
-    fs.mkdirSync(path.dirname(dir), { recursive: true });
-    db = new PGlite(dir);
-  }
-  return {
-    kind: 'pglite',
-    query: (t, p) => db.query(t, p),
-    tx: (fn) =>
-      db.transaction((tx) => {
-        const q = (t, p) => tx.query(t, p);
-        q.exec = (sql) => tx.exec(sql);
-        return fn(q);
       }),
-    close: () => db.close(),
+    close: () => lock(() => db.close()),
   };
 }
 
+/** migrations/*.sql — wrangler-тэй ижил d1_migrations хүснэгтээр (локалд л) */
 async function migrate(d) {
-  await d.query(
-    'create table if not exists _migrations (name text primary key, at timestamptz not null default now())',
-  );
-  const list =
-    globalThis.__SOKH_MIGRATIONS ||
-    fs
-      .readdirSync(MIG)
-      .filter((f) => f.endsWith('.sql'))
-      .map((name) => ({ name, sql: () => fs.readFileSync(path.join(MIG, name), 'utf8') }));
-  const files = list.map((m) => m.name).sort();
-  const sqlOf = (f) => {
-    const m = list.find((x) => x.name === f);
-    return typeof m.sql === 'function' ? m.sql() : m.sql;
-  };
-  const done = new Set((await d.query('select name from _migrations')).rows.map((r) => r.name));
+  d.raw.exec(`create table if not exists d1_migrations (
+    id integer primary key autoincrement, name text unique, applied_at timestamp not null default current_timestamp)`);
+  const done = new Set(d.raw.prepare('select name from d1_migrations').all().map((r) => r.name));
+  const files = fs
+    .readdirSync(MIG)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
   for (const f of files) {
     if (done.has(f)) continue;
     await d.tx(async (q) => {
-      await q('select pg_advisory_xact_lock(77310)'); // хоёр instance зэрэг ажиллуулахгүй
-      if ((await q('select 1 from _migrations where name = $1', [f])).rows.length) return;
-      await q.exec(sqlOf(f));
-      await q('insert into _migrations (name) values ($1)', [f]);
+      await q.exec(fs.readFileSync(path.join(MIG, f), 'utf8'));
+      await q('insert into d1_migrations (name) values ($1)', [f]);
     });
   }
 }
 
+let impl = null;
+let readyP = null;
 function ready() {
   if (!readyP)
     readyP = (async () => {
-      impl = connect();
-      await migrate(impl);
+      const scope = globalThis.__SOKH_DB_SCOPE;
+      if (scope) impl = d1Impl(scope);
+      else {
+        impl = localImpl();
+        await migrate(impl);
+      }
       return impl;
     })().catch((e) => {
       readyP = null; // дараагийн хүсэлт дахин оролдоно
@@ -132,7 +188,7 @@ function ready() {
 
 module.exports = {
   ready,
-  makePool,
+  translate,
   async query(t, p) {
     return (await ready()).query(t, p);
   },
@@ -147,10 +203,6 @@ module.exports = {
     if (d) await d.close();
   },
   get kind() {
-    return impl
-      ? impl.kind
-      : process.env.DATABASE_URL || globalThis.__SOKH_DB_SCOPE
-        ? 'pg'
-        : 'pglite';
+    return impl ? impl.kind : globalThis.__SOKH_DB_SCOPE ? 'd1' : 'sqlite';
   },
 };

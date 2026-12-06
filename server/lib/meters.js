@@ -25,16 +25,18 @@ async function series(q, cx, months, unitIds) {
   const first = months[0],
     lastM = months[months.length - 1];
   const p = [cx, first];
-  const uw = unitIds ? ' and unit_id = any($' + p.push(unitIds) + ')' : '';
+  const uw = unitIds ? ' and unit_id in (select value from json_each($' + p.push(unitIds) + '))' : '';
   const [cur, base] = await Promise.all([
     q(
-      `select unit_id, part, month, value::float8 as v from meter_readings
+      `select unit_id, part, month, value as v from meter_readings
        where cx_id = $1 and month >= $2 and month <= $${p.length + 1}${uw}`,
       [...p, lastM],
     ),
     q(
-      `select distinct on (unit_id, part) unit_id, part, month, value::float8 as v from meter_readings
-       where cx_id = $1 and month < $2${uw} order by unit_id, part, month desc`,
+      `select unit_id, part, month, v from (
+         select unit_id, part, month, value as v,
+           row_number() over (partition by unit_id, part order by month desc) as rn
+         from meter_readings where cx_id = $1 and month < $2${uw}) where rn = 1`,
       p,
     ),
   ]);
@@ -75,11 +77,11 @@ async function save(q, cx, unit, month, values, { source = 'manual', by = null }
     if (!Number.isFinite(v) || v < 0 || v > MAX) throw bad(where + ' · ' + LABEL[part] + ': заалт буруу');
     const [prev, nxt] = await Promise.all([
       q(
-        'select month, value::float8 as v from meter_readings where unit_id = $1 and part = $2 and month < $3 order by month desc limit 1',
+        'select month, value as v from meter_readings where unit_id = $1 and part = $2 and month < $3 order by month desc limit 1',
         [unit.id, part, month],
       ),
       q(
-        'select month, value::float8 as v from meter_readings where unit_id = $1 and part = $2 and month > $3 order by month limit 1',
+        'select month, value as v from meter_readings where unit_id = $1 and part = $2 and month > $3 order by month limit 1',
         [unit.id, part, month],
       ),
     ]);
@@ -104,11 +106,13 @@ async function save(q, cx, unit, month, values, { source = 'manual', by = null }
 /** Тухайн сарын айл бүрийн хэрэглээ (өмнөх заалттай айлууд л) */
 async function usage(q, cx, month, parts = PARTS) {
   const { rows } = await q(
-    `select r.unit_id, r.part, r.value::float8 - p.v as use from meter_readings r
-     join lateral (select x.value::float8 as v from meter_readings x
-                   where x.unit_id = r.unit_id and x.part = r.part and x.month < r.month
-                   order by x.month desc limit 1) p on true
-     where r.cx_id = $1 and r.month = $2 and r.part = any($3)`,
+    `select unit_id, part, use from (
+       select r.unit_id, r.part, r.value - (select x.value from meter_readings x
+           where x.unit_id = r.unit_id and x.part = r.part and x.month < r.month
+           order by x.month desc limit 1) as use
+       from meter_readings r
+       where r.cx_id = $1 and r.month = $2 and r.part in (select value from json_each($3)))
+     where use is not null`,
     [cx, month, parts],
   );
   const out = new Map();

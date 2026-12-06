@@ -32,7 +32,7 @@ async function unitOf(q, me, b, n) {
 /** Айлын сүүлийн заалтууд (хэн, хэзээ, хаанаас) */
 async function recent(q, unitId) {
   const { rows } = await q(
-    `select part, month, value::float8 as value, source, by_name, read_at from meter_readings
+    `select part, month, value as value, source, by_name, read_at from meter_readings
      where unit_id = $1 order by month desc, part limit 24`,
     [unitId],
   );

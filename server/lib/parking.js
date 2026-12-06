@@ -8,7 +8,7 @@ const { notify } = require('./notify');
 const { bad, conflict, notFound } = require('./util');
 
 async function slotFor(q, cx, id) {
-  const { rows } = await q('select * from slots where cx_id = $1 and id = $2 and active for update', [cx, id]);
+  const { rows } = await q('select * from slots where cx_id = $1 and id = $2 and active', [cx, id]);
   if (!rows[0]) throw notFound('Зогсоол олдсонгүй');
   return rows[0];
 }
@@ -24,14 +24,14 @@ async function offer(q, cxRow, slotId) {
   const busy = await q("select 1 from park_queue where cx_id = $1 and slot_id = $2 and status = 'offered'", [cx, slotId]);
   if (busy.rows.length) return null;
   const { rows } = await q(
-    "select * from park_queue where cx_id = $1 and status = 'waiting' order by created_at, id limit 1 for update",
+    "select * from park_queue where cx_id = $1 and status = 'waiting' order by created_at, id limit 1",
     [cx],
   );
   const w = rows[0];
   if (!w) return null;
   const min = C.settingsOf(cxRow).park.offerMin;
   await q(
-    `update park_queue set status = 'offered', slot_id = $2, offer_expires_at = now() + $3 * interval '1 minute' where id = $1`,
+    `update park_queue set status = 'offered', slot_id = $2, offer_expires_at = now($3 || ' minutes') where id = $1`,
     [w.id, slotId, min],
   );
   await notify(q, cx, { account: w.account_id }, {
@@ -66,7 +66,7 @@ async function expire(q, cxRow) {
 }
 
 const active = async (q, accId) =>
-  (await q("select * from slot_reservations where account_id = $1 and status in ('held', 'parked') for update", [accId])).rows[0] || null;
+  (await q("select * from slot_reservations where account_id = $1 and status in ('held', 'parked')", [accId])).rows[0] || null;
 
 async function reserve(q, cxRow, me, slotId) {
   const cx = cxRow.id;
@@ -82,7 +82,7 @@ async function reserve(q, cxRow, me, slotId) {
   const min = C.settingsOf(cxRow).park.holdMin;
   const { rows } = await q(
     `insert into slot_reservations (cx_id, slot_id, account_id, plate, status, expires_at)
-     values ($1, $2, $3, $4, 'held', now() + $5 * interval '1 minute') returning *`,
+     values ($1, $2, $3, $4, 'held', now($5 || ' minutes')) returning *`,
     [cx, slotId, me.id, unit ? unit.plate : '', min],
   );
   await q("update slots set state = 3, plate = $3, updated_at = now() where cx_id = $1 and id = $2", [cx, slotId, rows[0].plate]);
@@ -128,7 +128,7 @@ async function sensor(q, cxRow, slotId, x) {
   const s = await slotFor(q, cx, slotId);
   const battery = Number.isFinite(Number(x.battery)) ? Math.max(0, Math.min(100, Math.round(x.battery))) : s.battery;
   const sens = battery != null && battery < 20 ? 'low' : 'ok';
-  const res = (await q("select * from slot_reservations where cx_id = $1 and slot_id = $2 and status in ('held', 'parked') for update", [cx, slotId])).rows[0];
+  const res = (await q("select * from slot_reservations where cx_id = $1 and slot_id = $2 and status in ('held', 'parked')", [cx, slotId])).rows[0];
   const plate = String(x.plate || '').slice(0, 20);
   let state;
   if (x.occupied) {

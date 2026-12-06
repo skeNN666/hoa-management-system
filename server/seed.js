@@ -1,6 +1,6 @@
 /*
  * Демо өгөгдөл: кодонд байгаа хотхонууд (narny, altan …) + айл, нэхэмжлэл, төлбөр, хүсэлт, санхүү.
- *   npm run seed                 (DATABASE_URL байвал тэр DB-д — production-д бүү ажиллуул!)
+ *   npm run seed                 (локал SQLite — server/data/sokh.db)
  * Демо нэвтрэлт (хотхон бүрт):
  *   СӨХ:          admin / admin2026
  *   Ажилтан:      EMP-001 … EMP-012 / staff2026   (EMP-009 = Т. Ариунаа, EMP-001 = Ж. Нарантуяа)
@@ -72,7 +72,7 @@ async function seedComplex(q, L, pw, idx) {
   const r = rng(77 + idx);
   const pick = (a) => a[Math.floor(r() * a.length)];
   await q(
-    'insert into complexes (id, name, sokh, district, color, settings) values ($1, $2, $3, $4, $5, $6::jsonb)',
+    'insert into complexes (id, name, sokh, district, color, settings) values ($1, $2, $3, $4, $5, $6)',
     [cx, L.n, L.sokh, L.d || '', L.c || '#0A72B8', JSON.stringify({ fund: { opening: 4800000, since: prev } })],
   );
   await C.syncLayout(q, cx, L, 85000);
@@ -93,8 +93,9 @@ async function seedComplex(q, L, pw, idx) {
   const meN = Math.min(34, L.buildings.find((B) => B.n === meB).units);
   Object.assign(units.find((u) => u.b === meB && u.n === meN), { owner: 'Бат', tenant: '', phone: '99112233', plate: '1234 УБА', fee: 97000 });
   await q(
-    `update units u set owner = x->>'owner', tenant = x->>'tenant', phone = x->>'phone', plate = x->>'plate', fee = (x->>'fee')::int
-     from jsonb_array_elements($2::jsonb) x where u.cx_id = $1 and u.b = (x->>'b')::int and u.n = (x->>'n')::int`,
+    `update units set owner = x.value ->> 'owner', tenant = x.value ->> 'tenant', phone = x.value ->> 'phone',
+       plate = x.value ->> 'plate', fee = x.value ->> 'fee'
+     from json_each($2) x where units.cx_id = $1 and units.b = x.value ->> 'b' and units.n = x.value ->> 'n'`,
     [cx, JSON.stringify(units)],
   );
   const me = (await q('select id from units where cx_id = $1 and b = $2 and n = $3', [cx, meB, meN])).rows[0].id;
@@ -116,20 +117,22 @@ async function seedComplex(q, L, pw, idx) {
 
   // нэхэмжлэл: өмнөх сар (95% төлсөн), энэ сар (86% төлсөн; Батынх төлөөгүй)
   for (const [mon, rate] of [[prev, 95], [cur, 86]]) {
+    const h = +mon.replace('-', '') % 997; // сар бүрт өөр (детерминист) айлууд төлсөн
     await q(
       `insert into invoices (cx_id, unit_id, code, month, amount, items, due_date, paid, status, paid_at)
        select u.cx_id, u.id, 'INV-' || $3 || '-' || (1000 + row_number() over (order by u.id)), $2, u.fee,
-         jsonb_build_array(jsonb_build_object('t', 'СӨХ-ийн хураамж', 'amt', u.fee)), $2 || '-10',
+         json_array(json_object('t', 'СӨХ-ийн хураамж', 'amt', u.fee)), $2 || '-10',
          case when ok then u.fee else 0 end, case when ok then 'paid' else 'unpaid' end,
-         case when ok then now() - (abs(hashtext(u.id::text || $2)) % 20) * interval '1 day' else null end
-       from (select *, (abs(hashtext(id::text || 'p' || $2)) % 100 < $4 and id <> $5) as ok from units
+         case when ok then now(-((u.id * 31 + $6) % 20) || ' days') else null end
+       from (select *, ((id * 7919 + $6) % 100 < $4 and id <> $5) as ok from units
              where cx_id = $1 and active) u`,
-      [cx, mon, mon.slice(0, 4) + mon.slice(5), rate, mon === cur ? me : -1],
+      [cx, mon, mon.slice(0, 4) + mon.slice(5), rate, mon === cur ? me : -1, h],
     );
     await q(
       `insert into payments (cx_id, unit_id, amount, channel, status, provider, payer, month, created_at, paid_at)
        select i.cx_id, i.unit_id, i.amount,
-         (array['QPay', 'SocialPay', 'Хаан банк', 'Голомт банк', 'ХасБанк'])[1 + i.unit_id % 5],
+         case i.unit_id % 5 when 0 then 'QPay' when 1 then 'SocialPay' when 2 then 'Хаан банк'
+           when 3 then 'Голомт банк' else 'ХасБанк' end,
          'paid', 'seed', u.owner, $2, i.paid_at, i.paid_at
        from invoices i join units u on u.id = i.unit_id where i.cx_id = $1 and i.month = $2 and i.status = 'paid'`,
       [cx, mon],
@@ -149,11 +152,11 @@ async function seedComplex(q, L, pw, idx) {
     const { rows } = await q(
       `insert into requests (cx_id, code, unit_id, b, n, title, cat, priority, descr, status, assignee_id, assignee_name,
          source, created_at, status_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'resident', now() - $13 * interval '1 minute', now() - $14 * interval '1 minute')
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'resident', now(-$13 || ' minutes'), now(-$14 || ' minutes'))
        returning id`,
       [cx, 'REQ-' + k++, u.id, b, n, title, cat, p, descr, st, who ? staffId(who) : null, who || '', ago, Math.round(ago / 3)],
     );
-    await q("insert into request_events (request_id, status, by_name, note, at) values ($1, 0, 'Оршин суугч', 'Үүсгэв', now() - $2 * interval '1 minute')", [rows[0].id, ago]);
+    await q("insert into request_events (request_id, status, by_name, note, at) values ($1, 0, 'Оршин суугч', 'Үүсгэв', now(-$2 || ' minutes'))", [rows[0].id, ago]);
   }
   await q("insert into counters (cx_id, name, n) values ($1, 'req', $2)", [cx, 1051]);
 
@@ -183,23 +186,24 @@ async function seedComplex(q, L, pw, idx) {
   for (const [cat, title, amt, day] of OBLIGATIONS)
     await q("insert into obligations (cx_id, cat, title, amount, due_date, created_by) values ($1, $2, $3, $4, $5, 'seed')", [cx, cat, title, amt, cur + '-' + day]);
   await q(
-    `insert into reports (cx_id, month, summary, published_by) values ($1, $2, $3::jsonb, 'admin')`,
+    `insert into reports (cx_id, month, summary, published_by) values ($1, $2, $3, 'admin')`,
     [cx, prev, JSON.stringify({ spent: 42800000, works: 0 })],
   );
 
   // гэрэл, зогсоол, ус алдалт
   await q("update lights set status = 'off' where cx_id = $1 and id in ('L07', 'L19')", [cx]);
-  await q(
-    `update slots set state = case when abs(hashtext(id || cx_id)) % 100 < 62 then 1 when abs(hashtext(id || cx_id)) % 100 < 88 then 0 else 2 end,
-       battery = 20 + abs(hashtext(cx_id || id)) % 80
-     where cx_id = $1`,
-    [cx],
-  );
-  await q(
-    `update slots set plate = (1000 + abs(hashtext(id)) % 8999)::text || ' ' || (array['УБА','УНА','УНБ','УБЕ','УАМ','УКО'])[1 + abs(hashtext(id)) % 6]
-     where cx_id = $1 and state > 0`,
-    [cx],
-  );
+  for (const { id } of (await q('select id from slots where cx_id = $1 order by id', [cx])).rows) {
+    const x = r();
+    const state = x < 0.62 ? 1 : x < 0.88 ? 0 : 2;
+    const plate = state ? 1000 + Math.floor(r() * 8999) + ' ' + pick(LET) : '';
+    await q('update slots set state = $3, battery = $4, plate = $5 where cx_id = $1 and id = $2', [
+      cx,
+      id,
+      state,
+      20 + Math.floor(r() * 80),
+      plate,
+    ]);
+  }
   const P = (await q("select id from slots where cx_id = $1 and zone = 'p' order by id", [cx])).rows.map((x) => x.id);
   const all = (await q('select id from units where cx_id = $1 and id <> $2 order by id', [cx, me])).rows;
   for (let j = 0; j < 6; j++) {
@@ -215,9 +219,9 @@ async function seedComplex(q, L, pw, idx) {
     const u = (await q('select id from units where cx_id = $1 and b = $2 and n = $3', [cx, b, n])).rows[0];
     await q(
       `insert into leaks (cx_id, code, unit_id, b, n, room, status, detected_at, notified_at, closed_at, assigned_at, fixed_at, assignee_name)
-       values ($1, $2, $3, $4, $5, $6, $7, now() - $8 * interval '1 minute', now() - $8 * interval '1 minute',
-         now() - ($8 - 1) * interval '1 minute', now() - ($8 - 10) * interval '1 minute',
-         case when $7 = 'fixed' then now() - ($8 - 50) * interval '1 minute' end, $9)`,
+       values ($1, $2, $3, $4, $5, $6, $7, now(-$8 || ' minutes'), now(-$8 || ' minutes'),
+         now(-($8 - 1) || ' minutes'), now(-($8 - 10) || ' minutes'),
+         case when $7 = 'fixed' then now(-($8 - 50) || ' minutes') end, $9)`,
       [cx, status === 'fixed' ? 'LK-0429' : 'LK-0430', u.id, b, n, room, status, minAgo, by],
     );
   };

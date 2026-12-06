@@ -15,7 +15,7 @@ const { bad, conflict, notFound, clean, int, amount, unitKey, money } = require(
 /** Дараалал дахь байр (1-ээс) */
 async function position(q, me) {
   const { rows } = await q(
-    `select w.*, (select count(*)::int from park_queue x where x.cx_id = w.cx_id and x.status = 'waiting'
+    `select w.*, (select count(*) from park_queue x where x.cx_id = w.cx_id and x.status = 'waiting'
        and (x.created_at, x.id) <= (w.created_at, w.id)) as pos
      from park_queue w where w.account_id = $1 and w.status in ('waiting', 'offered')`,
     [me.id],
@@ -64,7 +64,7 @@ module.exports = (on) => {
     const me = await c.need('admin');
     const x = await c.json();
     return db.tx(async (q) => {
-      const s = (await q('select * from slots where cx_id = $1 and id = $2 and active for update', [me.cx_id, c.params.id])).rows[0];
+      const s = (await q('select * from slots where cx_id = $1 and id = $2 and active', [me.cx_id, c.params.id])).rows[0];
       if (!s) throw notFound('Зогсоол олдсонгүй');
       const k = x.unit_id ? null : unitKey(x.unit);
       if (!x.unit_id && !k) throw bad('Буруу тоот · жишээ нь 5-34 гэж бичнэ үү');

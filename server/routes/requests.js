@@ -21,7 +21,7 @@ function canSee(me, r) {
   return r.assignee_id === me.id || (r.status === 0 && (!me.cats.length || me.cats.includes(r.cat)));
 }
 async function load(q, me, id, lock) {
-  const { rows } = await q('select * from requests where id = $1 and cx_id = $2' + (lock ? ' for update' : ''), [
+  const { rows } = await q('select * from requests where id = $1 and cx_id = $2', [
     int(id, 1) || 0,
     me.cx_id,
   ]);

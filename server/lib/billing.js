@@ -46,7 +46,7 @@ async function generate(q, cxRow, mon) {
     const code = 'INV-' + mon.slice(0, 4) + '-' + (await next(q, cx, 'inv-' + mon.slice(0, 4), 1001));
     const r = await q(
       `insert into invoices (cx_id, unit_id, code, month, amount, items, due_date)
-       values ($1, $2, $3, $4, $5, $6::jsonb, $7) on conflict (unit_id, month) do nothing returning id`,
+       values ($1, $2, $3, $4, $5, $6, $7) on conflict (unit_id, month) do nothing returning id`,
       [cx, u.id, code, mon, amount, JSON.stringify(items), due],
     );
     if (!r.rows.length) continue;
@@ -73,8 +73,8 @@ async function generate(q, cxRow, mon) {
 /** Айлын төлөх дүн (төлөгдөөгүй бүх нэхэмжлэл) */
 async function dueOf(q, unitId) {
   const { rows } = await q(
-    `select coalesce(sum(amount - paid), 0)::int as due, array_agg(id order by month) as ids
-     from invoices where unit_id = $1 and status = 'unpaid'`,
+    `select coalesce(sum(amount - paid), 0) as due, json_group_array(id) as ids
+     from (select id, amount, paid from invoices where unit_id = $1 and status = 'unpaid' order by month)`,
     [unitId],
   );
   return { due: rows[0].due, ids: rows[0].ids || [] };
@@ -85,7 +85,7 @@ async function settle(id, data) {
   const out = await db.tx(async (q) => {
     const { rows } = await q(
       `update payments set status = 'paid', paid_at = now(), month = $2,
-         provider_data = provider_data || $3::jsonb
+         provider_data = json_patch(provider_data, $3)
        where id = $1 and status = 'pending' returning *`,
       [id, month(), JSON.stringify(data || {})],
     );
@@ -94,7 +94,7 @@ async function settle(id, data) {
     let left = p.amount;
     if (p.unit_id) {
       const inv = await q(
-        "select id, amount, paid from invoices where unit_id = $1 and status = 'unpaid' order by month for update",
+        "select id, amount, paid from invoices where unit_id = $1 and status = 'unpaid' order by month",
         [p.unit_id],
       );
       for (const i of inv.rows) {
@@ -111,7 +111,7 @@ async function settle(id, data) {
       }
     }
     if (left > 0)
-      await q(`update payments set provider_data = provider_data || $2::jsonb where id = $1`, [
+      await q(`update payments set provider_data = json_patch(provider_data, $2) where id = $1`, [
         p.id,
         JSON.stringify({ credit: left }),
       ]);
@@ -135,7 +135,7 @@ async function settle(id, data) {
   });
   if (!out) return null;
   const eb = await Pay.ebarimt(out.p, out.unit);
-  if (eb) await db.query('update payments set ebarimt = $2::jsonb where id = $1', [out.p.id, JSON.stringify(eb)]);
+  if (eb) await db.query('update payments set ebarimt = $2 where id = $1', [out.p.id, JSON.stringify(eb)]);
   return { ...out.p, ebarimt: eb };
 }
 
@@ -183,7 +183,7 @@ async function debtors(q, cx, { unitId, dueOn, overdue } = {}) {
   if (dueOn) w += ' and i.due_date = $' + p.push(dueOn);
   if (overdue) w += ' and i.due_date < $' + p.push(overdue);
   const { rows } = await q(
-    `select u.id, u.b, u.n, u.phone, sum(i.amount - i.paid)::int as debt
+    `select u.id, u.b, u.n, u.phone, sum(i.amount - i.paid) as debt
      from units u join invoices i on i.unit_id = u.id and i.status = 'unpaid'
      where u.cx_id = $1 and u.active ${w} group by u.id having sum(i.amount - i.paid) > 0`,
     p,
