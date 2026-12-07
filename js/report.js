@@ -104,7 +104,12 @@
       return html`<div class="list">
         ${L.map(
           (x) =>
-            html`<div class="flex ic g3 py2 t13 view-in" data-key="${x.id}">
+            html`<div
+              class="flex ic g3 py2 t13 view-in"
+              data-key="${x.id}"
+              data-f=""
+              data-date="${Filter.day(x.date, x.month)}"
+            >
               <span class="chip icon s c-mute">${ic('receipt', 15)}</span>
               <div class="grow">
                 <b class="block">${x.t}</b
@@ -126,7 +131,13 @@
       return html`<div class="tl">
         ${Wk.map(
           (x) =>
-            html`<div class="tl-it view-in" data-key="${x.id}">
+            html`<div
+              class="tl-it view-in"
+              data-key="${x.id}"
+              data-f="${x.cat || ''}"
+              data-date="${Filter.day(x.date, x.month)}"
+              data-by="${x.by || ''}"
+            >
               <span class="${'tl-dot ' + (x.src === 'staff' ? 'okbg' : 'accbg')}"></span>
               <div class="grow col">
                 <b class="t13">${x.t}</b

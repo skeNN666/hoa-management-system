@@ -148,4 +148,108 @@
       </div>`;
     },
   });
+  /**
+   * Төлбөрийн эцсийн хугацааны тоолуур — хугацаа ойртох тусам өнгө, хөдөлгөөн нь эрчимждэг.
+   *   <sokh-due days="5" date="10/10" amt="₮97,000" [paid]></sokh-due>
+   *   days: хугацаа хүртэл үлдсэн хоног (сөрөг = хэтэрсэн), date: «10/10» хэлбэрийн огноо
+   * Түвшин: calm (>7 хоног) · soon (4–7) · hot (1–3) · today (өнөөдөр) · late (хэтэрсэн) · paid
+   * Өнөөдөр дуусах бол үлдсэн цаг, минутыг 30 сек тутам шинэчилнэ.
+   */
+  const DUE_MSG = {
+    calm: 'Хугацаа хангалттай байна',
+    soon: 'Хугацаа ойртож байна',
+    hot: 'Удахгүй дуусна — өнөөдөртөө төлөөрэй',
+    today: 'Өнөөдөр эцсийн өдөр!',
+    late: 'Хугацаа хэтэрсэн — аль болох хурдан төлнө үү',
+    paid: 'Энэ сарын төлбөр төлөгдсөн. Баярлалаа!',
+  };
+  define('sokh-due', {
+    attrs: ['days', 'date', 'paid', 'amt'],
+    connected(el) {
+      el._born = Date.now();
+      el._tick = setInterval(() => el.refresh(), 30000);
+    },
+    disconnected(el) {
+      clearInterval(el._tick);
+    },
+    render(el) {
+      const paid = el.bool('paid');
+      const days = Math.round(el.num('days', 0));
+      const lvl = paid
+        ? 'paid'
+        : days < 0
+          ? 'late'
+          : days === 0
+            ? 'today'
+            : days <= 3
+              ? 'hot'
+              : days <= 7
+                ? 'soon'
+                : 'calm';
+      // өнөөдрийн үлдсэн цаг (шөнө дунд хүртэл)
+      const d = new Date();
+      const left = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d;
+      const hh = Math.floor(left / 3600000),
+        mm = Math.floor((left % 3600000) / 60000);
+      // цагираг: 30 хоногийн хэдэн хувь үлдсэн
+      const R = 52,
+        C = +(2 * Math.PI * R).toFixed(1);
+      const frac =
+        lvl === 'paid' || lvl === 'late'
+          ? 1
+          : lvl === 'today'
+            ? Math.max(0.03, left / 864e5 / 30)
+            : Math.min(1, days / 30);
+      const off = +(C * (1 - frac)).toFixed(1);
+      const big =
+        lvl === 'paid'
+          ? html`<span class="due-ok">${ic('check', 34)}</span>`
+          : lvl === 'today'
+            ? html`<b class="due-n num">${hh}<small>ц</small> ${mm}<small>м</small></b>`
+            : html`<b class="due-n num">${Math.abs(days)}</b>`;
+      const cap =
+        lvl === 'paid'
+          ? 'Төлөгдсөн'
+          : lvl === 'today'
+            ? 'үлдсэн'
+            : lvl === 'late'
+              ? 'хоног хэтэрсэн'
+              : 'хоног үлдсэн';
+      // сүүлийн 7 хоногийн «ширхэг»: үлдсэн өдрүүд асаалттай
+      const lit = lvl === 'paid' ? 7 : Math.max(0, Math.min(7, days));
+      return html`<section class="${'card due due-' + lvl}" aria-live="polite">
+        <div class="due-ring" role="img" aria-label="${cap === 'Төлөгдсөн' ? cap : Math.abs(days) + ' ' + cap}">
+          <span class="due-halo" aria-hidden="true"></span>
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="due-bg" cx="60" cy="60" r="${R}"></circle>
+            <circle
+              class="due-fg"
+              cx="60"
+              cy="60"
+              r="${R}"
+              style="${'stroke-dasharray:' + C + ';stroke-dashoffset:' + off + ';--c0:' + C}"
+            ></circle>
+          </svg>
+          <div class="due-mid">${big}<span class="due-cap">${cap}</span></div>
+        </div>
+        <div class="due-txt">
+          <span class="due-k">Төлбөрийн эцсийн хугацаа</span>
+          <b class="due-date num">${el.str('date') || '—'}${lvl === 'paid' ? '' : ' хүртэл'}</b>
+          <span class="due-msg">${DUE_MSG[lvl]}</span>
+          ${lvl === 'paid'
+            ? ''
+            : html`<div class="due-week" aria-hidden="true">
+                ${[0, 1, 2, 3, 4, 5, 6].map(
+                  (i) => html`<i class="${cx(i < lit && 'on')}" style="${'--i:' + i}"></i>`,
+                )}
+              </div>`}
+          ${lvl === 'paid'
+            ? ''
+            : html`<button class="btn p due-pay" data-act="pay">
+                ${el.str('amt') ? 'Төлөх · ' + el.str('amt') : 'Төлөх'} ${ic('arrow-right', 16)}
+              </button>`}
+        </div>
+      </section>`;
+    },
+  });
 })();

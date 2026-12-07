@@ -141,6 +141,100 @@
     </section>`;
   }
 
+  /* ---------- Хянах самбар: төлбөр цуглуулалт, ажилтнууд ---------- */
+  /** энэ сарын төлбөр цуглуулалт: нийт хувь + байр бүрээр (хамгийн муу нь дээрээ) */
+  function collectCard() {
+    const f = S.fund();
+    const all = S.units.flat();
+    const paidN = all.filter((u) => u.st === 0).length;
+    const pct = Math.round(f.rate * 100);
+    const byB = Report.rates(S.units).sort((a, b) => a[1] - b[1]);
+    return html`<section class="d-card" aria-label="Төлбөр цуглуулалт">
+      <div class="d-top">
+        <span class="d-ic">${ic('receipt', 18)}</span>
+        <span class="d-sub">Энэ сарын төлбөр</span>
+      </div>
+      <div class="d-big">
+        <span class="d-n">${pct}%</span
+        ><span>цугларсан · ${nf(paidN)} / ${nf(all.length)} айл төлсөн</span>
+      </div>
+      <div class="d-bar" role="img" aria-label="${'Нэхэмжилсэн дүнгийн ' + pct + '% цугларсан'}">
+        <i style="${'width:' + pct + '%'}"></i>
+      </div>
+      <div class="d-blds">
+        ${byB.map(([n, r]) => {
+          const p = Math.round(r * 100);
+          return html`<a
+            class="d-bld"
+            href="#/residents"
+            data-act="mcB"
+            data-arg="${n}"
+            data-key="${'cb' + n}"
+          >
+            <span class="nowrap">${n}-р байр</span>
+            <span class="${cx('d-bar', p < 60 && 'low')}"><i style="${'width:' + p + '%'}"></i></span>
+            <b class="num right">${p}%</b>
+          </a>`;
+        })}
+      </div>
+      ${goBtn('Хэн төлөөгүй вэ', '#/payments')}
+    </section>`;
+  }
+
+  /** ажилтнууд: ээлжинд байгаа эсэх, яг одоо юу хийж байгаа, хэдэн ажил хүлээж байна */
+  function staffCard(s) {
+    const rows = s.staff
+      .map((p) => {
+        const mine = s.reqs
+          .filter((q) => q.by === p.n && q.st < 4)
+          .sort((a, b) => b.st - a.st || a.stAt - b.stAt);
+        return { p, mine };
+      })
+      .sort((a, b) => b.p.on - a.p.on || b.mine.length - a.mine.length);
+    const onN = rows.filter((r) => r.p.on).length;
+    const busyN = rows.filter((r) => r.mine.length).length;
+    const shown = rows.slice(0, 8);
+    return html`<section class="d-card d-full" aria-label="Ажилтнууд">
+      <div class="d-top">
+        <span class="d-ic">${ic('users', 18)}</span>
+        <span class="d-sub"
+          >${onN} ээлжинд · ${busyN} ажилтай · ${onN - busyN > 0 ? onN - busyN : 0} сул</span
+        >
+      </div>
+      <div class="d-staff">
+        ${shown.map(({ p, mine }) => {
+          const cur = mine[0];
+          return html`<div class="${cx('d-person', !p.on && 'off')}" data-key="${'sp' + p.id}">
+            <span class="avatar"
+              >${(p.n.split(' ')[1] || p.n).slice(0, 2)}<i class="${cx('on', !p.on && 'off')}"></i
+            ></span>
+            <div class="grow col">
+              <b class="t14 trunc">${p.n}</b>
+              <span class="d-sub trunc"
+                >${!p.on
+                  ? p.role + ' · Амралттай'
+                  : cur
+                    ? (cur.st >= 2 ? 'Хийж байна: ' : 'Хүлээн авсан: ') + cur.title
+                    : p.role + ' · Сул'}</span
+              >
+            </div>
+            ${mine.length
+              ? html`<button
+                  class="${cx('d-cnt', mine.length >= 3 && 'hi')}"
+                  data-act="openReq"
+                  data-arg="${cur.id}"
+                  aria-label="${p.n + ': ' + mine.length + ' ажил'}"
+                >
+                  ${mine.length}
+                </button>`
+              : ''}
+          </div>`;
+        })}
+      </div>
+      ${goBtn(rows.length > shown.length ? 'Бүх ' + rows.length + ' ажилтан' : 'Ажилтнууд', '#/staff')}
+    </section>`;
+  }
+
   function dashboard() {
     const s = st();
     const now = Date.now();
@@ -230,6 +324,18 @@
         href: '#/map',
         cta: 'Засвар захиалах',
       },
+      pendingN() && {
+        key: 'c-acc',
+        icon: 'users',
+        n: pendingN(),
+        l: 'айл бүртгэл хүлээж байна',
+        sub: accs('resident', ['pending'])
+          .slice(0, 3)
+          .map((a) => a.b + '-' + a.u + ' · ' + a.name)
+          .join(', '),
+        act: 'accGo',
+        cta: 'Батлах',
+      },
       sLow.length && {
         key: 'c-sens',
         icon: 'radio',
@@ -252,6 +358,7 @@
       [leaks.length, 'ус алдалт', '#/leak'],
       [open.length, 'нээлттэй хүсэлт', '#/requests'],
       [debtors.length, 'өртэй айл', '#/payments'],
+      [Math.round(S.fund().rate * 100) + '%', 'төлбөрөө төлсөн', '#/payments'],
     ];
     // Ландшафт (js/landscape.js) байвал нэвтрэх хуудастай ижил уул, сар, нуур; үгүй бол gradient
     const LAND = typeof window !== 'undefined' && window.SokhScene;
@@ -334,11 +441,16 @@
                 <div class="d-big"><span class="d-n">${nf(c.n)}</span><span>${c.l}</span></div>
                 <span class="d-sub">${c.sub}</span>
               </div>
-              ${goBtn(c.cta, c.href)}
+              ${c.act
+                ? html`<button class="d-go acc" data-act="${c.act}">
+                    ${c.cta}<i>${ic('arrow-right', 16)}</i>
+                  </button>`
+                : goBtn(c.cta, c.href)}
             </section>`,
         )}
 
-        <section class="d-card d-wide" aria-label="Төлбөр">
+        <div class="d-full d-pair">
+        <section class="d-card" aria-label="Төлбөр">
           <div class="d-top">
             <span class="d-ic">${ic('wallet', 18)}</span>
             <span class="d-sub">Өр</span>
@@ -363,8 +475,10 @@
             : html`<span class="d-title">Өртэй айл алга</span>`}
           ${goBtn('Жагсаалт ба сануулга', '#/payments')}
         </section>
+        ${collectCard()}
+        </div>
 
-        ${calm.length
+        ${staffCard(s)} ${calm.length
           ? html`<section class="d-card" aria-label="Ус алдалт">
               <div class="d-top">
                 <span class="d-ic">${ic('droplet', 18)}</span>
@@ -458,7 +572,7 @@
           ? html`<section class="d-card d-full" aria-label="Яг одоо ус алдаж байна">
               ${act.map(
                 (x, i) =>
-                  html`<div class="d-urow" data-key="${x.id}">
+                  html`<div class="d-urow" data-key="${x.id}" data-f="${x.id}" data-by="${x.by || ''}">
                     <span class="d-ic bad">${ic('droplet', 20)}</span>
                     <div class="d-utext">
                       <span class="d-tag"
@@ -483,7 +597,7 @@
           : ''}
         ${rest.map(
           (x) =>
-            html`<section class="d-card" data-key="${x.id}">
+            html`<section class="d-card" data-key="${x.id}" data-f="${x.id}" data-by="${x.by || ''}">
               <div class="d-top">
                 <span class="d-ic">${ic('droplet', 18)}</span>
                 <span class="${cx('d-chip', x.st === 'closed' && 'acc')}"
@@ -896,7 +1010,7 @@
                 </div>
                 ${debtors.slice(0, 14).map((u) => {
                   const k = u.b + '-' + u.n;
-                  return html`<div class="r trow g-debt" data-key="${k}">
+                  return html`<div class="r trow g-debt" data-key="${k}" data-f="">
                     <b class="num">${u.b}-р · ${u.n}</b><span>${u.owner}</span
                     ><span class="${'chip self-start ' + (u.st === 1 ? 'c-bad' : 'c-warn')}"
                       >${u.st === 1 ? 'Хугацаа хэтэрсэн' : 'Төлөөгүй'}</span
@@ -923,7 +1037,12 @@
               <div class="rows">
                 ${s.payments.map(
                   (p) =>
-                    html`<div class="r trow g-pay view-in" data-key="${p.inv + p.time}">
+                    html`<div
+                      class="r trow g-pay view-in"
+                      data-key="${p.inv + p.time}"
+                      data-f=""
+                      data-date="${Filter.day(p.at || p.time)}"
+                    >
                       <span class="num muted">${p.time}</span><b class="num">${p.inv}</b
                       ><span>${p.unit} · ${p.name}</span><span class="muted">${p.ch}</span
                       ><b class="num okc right">+${money(p.amt)}</b
@@ -1015,30 +1134,6 @@
   }
 
   /* ------------------------------ Ил тод тайлан ------------------------------ */
-  // СӨХ-ийн сан дутвал бүх хуудасны дээд талд байнга хөдөлж анхааруулна
-  function fundBanner() {
-    const f = S.fund();
-    if (!f.short) return '';
-    const pct = Math.round(f.cover * 100);
-    return html`<div class="fund-alert view-in" role="alert">
-      <span class="fa-ic">${ic('coins', 22)}</span>
-      <div class="grow col g2 fa-txt">
-        <span class="t14">Сан ${money(f.short)} дутуу</span>
-        <div class="fa-line">
-          <div
-            class="fa-bar"
-            role="img"
-            aria-label="${'Энэ сарын зардлын ' + pct + '% хангагдсан'}"
-          >
-            <i style="${'width:' + pct + '%'}"></i>
-          </div>
-          <span class="t12 fa-sub">${pct}%</span>
-        </div>
-      </div>
-      <button class="d-btn fa-btns" data-act="remindAll">Сануулга илгээх</button>
-    </div>`;
-  }
-
   function report() {
     const s = st();
     const f = S.fund();
@@ -1069,7 +1164,12 @@
         </div>
         ${s.obligations.map(
           (o) =>
-            html`<div class="trow flex ic g3 p2 t13" data-key="${o.id}">
+            html`<div
+              class="trow flex ic g3 p2 t13"
+              data-key="${o.id}"
+              data-f=""
+              data-date="${Filter.day(o.due, D.CUR_MONTH)}"
+            >
               <span class="${'chip icon s ' + (o.paid ? 'c-ok' : 'c-warn')}"
                 >${ic(o.paid ? 'ok' : 'clock', 15)}</span
               >
@@ -1876,6 +1976,9 @@
         data-act="openReq"
         data-arg="${q.id}"
         data-key="${q.id}"
+        data-f="${q.id + ' ' + (q.desc || '')}"
+        data-date="${Filter.day(q.createdAt)}"
+        data-by="${q.by || ''}"
       >
         <span class="${cx('r-dot', q.p === 'high' && 'hi')}" aria-hidden="true"></span>
         <span class="r-main">
@@ -2005,7 +2108,12 @@
     return html`<div class="cols gs c1 sm-c2 lg-c3 xl-c4">
       ${s.staff.map((p) => {
         const mine = s.reqs.filter((q) => q.by === p.n && q.st < 4);
-        return html`<section class="card p4 col g3">
+        return html`<section
+          class="card p4 col g3"
+          data-key="${p.id}"
+          data-f="${p.id}"
+          data-by="${p.n}"
+        >
           <div class="flex ic g3">
             <span class="avatar"
               >${(p.n.split(' ')[1] || p.n).slice(0, 2)}<i class="${cx('on', !p.on && 'off')}"></i
@@ -2084,7 +2192,12 @@
     return html`<div class="cols gs c1 lg-c2">
       ${list.map((a) => {
         const dup = taken.find((x) => x.b === a.b && x.u === a.u);
-        return html`<section class="card p4 col g3" data-key="${a.id}">
+        return html`<section
+          class="card p4 col g3"
+          data-key="${a.id}"
+          data-f="${a.phone || ''}"
+          data-date="${Filter.day(a.at)}"
+        >
           <div class="flex ic g3">
             <span class="avatar">${a.name.slice(0, 2)}</span>
             <div class="grow col">
@@ -2119,7 +2232,15 @@
       <div class="rows" style="min-width:560px">
         <div class="${'r head th ' + cols}">${row(null)}</div>
         ${list.map(
-          (a) => html`<div class="${'r trow ' + cols}" data-key="${a.id}">${row(a)}</div>`,
+          (a) =>
+            html`<div
+              class="${'r trow ' + cols}"
+              data-key="${a.id}"
+              data-f="${[a.login, a.phone, a.name].filter(Boolean).join(' ')}"
+              data-date="${Filter.day(a.at)}"
+            >
+              ${row(a)}
+            </div>`,
         )}
       </div>
     </div>`;
@@ -3225,7 +3346,7 @@ ${y.text}</textarea
     routes: {
       '': {
         title: 'Хянах самбар',
-        topics: ['reqs', 'leaks', 'lights', 'slots', 'remind', 'pay'],
+        topics: ['reqs', 'leaks', 'lights', 'slots', 'remind', 'pay', 'payments', 'fund', 'ledger'],
         view: dashboard,
       },
       leak: { title: 'Ус алдалтын хяналт', topics: ['leaks'], view: leak },
@@ -3256,6 +3377,10 @@ ${y.text}</textarea
       simOff: () => simSwitch(false),
       // табын хооронд маягт, шинэ бүртгэлийн мэдээлэл холилдохгүй
       accTab: (k) => set({ acc: Object.assign(ui.acc, { tab: k, f: {}, made: null }) }),
+      accGo: () => {
+        Object.assign(ui.acc, { tab: 'pending', f: {}, made: null });
+        Nar.router.go('accounts');
+      },
       accRes: () => accCreate('createResident'),
       accSet: async (a) => {
         const [id, status] = a.split(':');
@@ -3364,7 +3489,7 @@ ${y.text}</textarea
         set({ wkOpen: false });
       },
     },
-    banner: () => html`${simBanner()}${fundBanner()}`,
+    banner: () => html`${simBanner()}`,
     bannerTopics: ['fund', 'pay', 'payments', 'ledger', 'remind', 'ui'],
     inputs: {
       ...lyInputs,

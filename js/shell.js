@@ -35,6 +35,7 @@
               <header id="hdr" class="hdr"></header>
               <main id="main" class="${cx('main scroll', bottom && 'has-bnav')}">
                 ${el.bool('banner') ? html`<div id="banner"></div>` : ''}
+                <div id="fbar"></div>
                 <div id="view" class="view"></div>
               </main>
             </div>
@@ -44,6 +45,219 @@
       );
     },
   });
+
+  /* ---------- Хайлт ба шүүлтүүр (бүх хуудсанд нийтлэг) ----------
+     Хуудасны жагсаалтын мөр бүрт:
+       data-f="хайх текст"   (хоосон бол мөрийн харагдах текстээр хайна)
+       data-date="2026-10-16" (заавал биш — байвал он, сар, өдрөөр шүүнэ; Filter.day() хөрвүүлнэ)
+       data-by="Ажилтны нэр" (заавал биш — байвал ажилтнаар шүүнэ)
+     Бүлгийн хүрээнд data-fg тавьбал доторх бүх мөр нуугдахад бүлэг өөрөө нуугдана.
+     Хуудсанд data-f мөр байвал шүүлтүүрийн мөр автоматаар гарна (route-д filter:false бол үгүй).
+     Хуудас өөрөө бүх мөрөө зурах ёстой — шүүлт нь DOM дээр (зурсны дараа) хийгдэнэ. */
+  const Filter = (() => {
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    /** янз бүрийн огноо → 'YYYY-MM-DD' (epoch ms, '2026-10-16', '10/16' + сар, '09:40' = өнөөдөр) */
+    function day(v, month) {
+      if (v == null || v === '') return '';
+      if (typeof v === 'number') return iso(new Date(v));
+      v = String(v).trim();
+      let m;
+      if ((m = v.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[1] + '-' + m[2] + '-' + m[3];
+      if ((m = v.match(/^(\d{1,2})\/(\d{1,2})/)))
+        return (
+          (String(month || '').slice(0, 4) || new Date().getFullYear()) +
+          '-' +
+          pad(m[1]) +
+          '-' +
+          pad(m[2])
+        );
+      if (/^\d{1,2}:\d{2}$/.test(v)) return iso(new Date());
+      const t = Date.parse(v.replace(' ', 'T'));
+      return isNaN(t) ? '' : iso(new Date(t));
+    }
+    const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const blank = () => ({ q: '', pre: '', from: '', to: '', by: '' });
+    let f = blank();
+    let view = null;
+    let R = null;
+
+    // хурдан сонголт → [эхлэх, дуусах] огноо
+    const PRESETS = [
+      ['', 'Он сар өдөр'],
+      ['today', 'Өнөөдөр'],
+      ['week', 'Сүүлийн 7 хоног'],
+      ['month', 'Энэ сар'],
+      ['prev', 'Өмнөх сар'],
+      ['year', 'Энэ жил'],
+      ['custom', 'Огноо сонгох…'],
+    ];
+    function range(k) {
+      const d = new Date();
+      const y = d.getFullYear(),
+        mo = d.getMonth();
+      if (k === 'today') return [iso(d), iso(d)];
+      if (k === 'week') return [iso(new Date(y, mo, d.getDate() - 6)), iso(d)];
+      if (k === 'month') return [iso(new Date(y, mo, 1)), iso(new Date(y, mo + 1, 0))];
+      if (k === 'prev') return [iso(new Date(y, mo - 1, 1)), iso(new Date(y, mo, 0))];
+      if (k === 'year') return [y + '-01-01', y + '-12-31'];
+      return ['', ''];
+    }
+
+    const active = () => !!(f.q || f.from || f.to || f.by);
+    const items = () => (view ? Array.from(view.querySelectorAll('[data-f]')) : []);
+
+    function match(el, q) {
+      if (q) {
+        const t = norm((el.dataset.f || '') + ' ' + el.textContent);
+        if (!q.every((w) => t.includes(w))) return false;
+      }
+      if (f.from || f.to) {
+        const d = el.dataset.date;
+        if (!d) return false;
+        if (f.from && d < f.from) return false;
+        if (f.to && d > f.to) return false;
+      }
+      if (f.by && norm(el.dataset.by) !== norm(f.by)) return false;
+      return true;
+    }
+
+    function apply() {
+      const all = items();
+      const q = norm(f.q).split(' ').filter(Boolean);
+      let shown = 0;
+      all.forEach((el) => {
+        const ok = !active() || match(el, q);
+        el.classList.toggle('f-off', !ok);
+        if (ok) shown++;
+      });
+      if (view)
+        view.querySelectorAll('[data-fg]').forEach((g) => {
+          const kids = g.querySelectorAll('[data-f]');
+          g.classList.toggle(
+            'f-off',
+            active() && kids.length > 0 && !Array.from(kids).some((k) => !k.classList.contains('f-off')),
+          );
+        });
+      bar(all, shown);
+    }
+
+    function bar(all, shown) {
+      const node = document.getElementById('fbar');
+      if (!node) return;
+      if ((R && R.filter === false) || !all.length) {
+        if (node.innerHTML) node.innerHTML = '';
+        return;
+      }
+      const hasDate = all.some((el) => el.dataset.date);
+      const people = Array.from(
+        new Set(all.map((el) => (el.dataset.by || '').trim()).filter(Boolean)),
+      ).sort((a, b) => a.localeCompare(b, 'mn'));
+      if (f.by && !people.includes(f.by)) people.unshift(f.by);
+      const custom = f.pre === 'custom' || (!f.pre && (f.from || f.to));
+      Nar.morph(
+        node,
+        html`<div class="fbar" role="search">
+          <label class="inp-icon fbar-q"
+            >${ic('search', 16)}<input
+              class="inp"
+              type="search"
+              data-in="fQ"
+              value="${f.q}"
+              placeholder="${(R && R.searchHint) || 'Хайх…'}"
+              aria-label="Хуудсанд хайх"
+          /></label>
+          ${hasDate
+            ? html`<select class="inp fbar-sel" data-change="fPre" aria-label="Хугацаа">
+                ${PRESETS.map(
+                  (p) =>
+                    html`<option value="${p[0]}" ${Nar.flag('selected', (custom ? 'custom' : f.pre) === p[0])}>
+                      ${p[1]}
+                    </option>`,
+                )}
+              </select>`
+            : ''}
+          ${hasDate && custom
+            ? html`<span class="fbar-dates"
+                ><input
+                  class="inp fbar-d"
+                  type="date"
+                  data-change="fFrom"
+                  value="${f.from}"
+                  aria-label="Эхлэх огноо"
+                /><span class="muted">–</span
+                ><input
+                  class="inp fbar-d"
+                  type="date"
+                  data-change="fTo"
+                  value="${f.to}"
+                  aria-label="Дуусах огноо"
+              /></span>`
+            : ''}
+          ${people.length
+            ? html`<select class="inp fbar-sel" data-change="fBy" aria-label="Ажилтан">
+                <option value="" ${Nar.flag('selected', !f.by)}>Бүх ажилтан</option>
+                ${people.map(
+                  (p) => html`<option value="${p}" ${Nar.flag('selected', f.by === p)}>${p}</option>`,
+                )}
+              </select>`
+            : ''}
+          <span class="fbar-n t12 muted num"
+            >${active() ? shown + ' / ' + all.length : all.length + ' бичлэг'}</span
+          >
+          ${active()
+            ? html`<button class="btn s" data-act="fClear">${ic('x', 14)} Цэвэрлэх</button>`
+            : ''}
+        </div>
+        ${active() && !shown ? html`<p class="fbar-empty muted t13">Шүүлтэд тохирох бичлэг алга</p>` : ''}`,
+      );
+    }
+
+    return {
+      day,
+      run(el, route) {
+        view = el;
+        R = route;
+        apply();
+        // доторх component-ууд (sokh-ledger г.м.) microtask-д дахин зурдаг → дараа нь дахин шүүнэ
+        queueMicrotask(apply);
+      },
+      reset() {
+        f = blank();
+      },
+      actions: {
+        fClear: () => {
+          f = blank();
+          apply();
+        },
+      },
+      inputs: {
+        fQ: (v) => {
+          f.q = v;
+          apply();
+        },
+        fPre: (v) => {
+          f.pre = v;
+          if (v !== 'custom') [f.from, f.to] = range(v);
+          apply();
+        },
+        fFrom: (v) => {
+          f.from = v;
+          f.pre = 'custom';
+          apply();
+        },
+        fTo: (v) => {
+          f.to = v;
+          f.pre = 'custom';
+          apply();
+        },
+        fBy: (v) => {
+          f.by = v;
+          apply();
+        },
+      },
+    };
+  })();
 
   const themeBtn = (variant = '') =>
     html`<sokh-theme-btn
@@ -191,6 +405,7 @@
           }
           const R = cfg.routes[r];
           if (R.after) R.after(el);
+          Filter.run(el, R);
         },
       },
       {
@@ -213,18 +428,20 @@
         readAll: () => S.readAll(cfg.role),
         osNotif: askOS,
       },
+      Filter.actions,
       cfg.actions,
     );
     const app = Nar.app({
       store: S,
       regions,
       actions,
-      inputs: cfg.inputs,
+      inputs: Object.assign({}, Filter.inputs, cfg.inputs),
       before: (T) => {
         if (T.has('theme') || T.has('all')) applyTheme();
       },
       onRoute: (p) => {
         drawer = false;
+        Filter.reset();
         if (cfg.onRoute) cfg.onRoute(p);
       },
     });
@@ -351,6 +568,8 @@
         (n) =>
           html`<sokh-alert
             data-key="${'n' + n.id}"
+            data-f="${n.t + ' ' + n.s}"
+            data-date="${Filter.day(n.at || n.time)}"
             tone="${n.k}"
             icon="${NOTIF_IC[n.k]}"
             heading="${n.t}"
@@ -380,5 +599,6 @@
     ></sokh-seg>`;
   const prio = (p) => html`<sokh-prio p="${p}"></sokh-prio>`;
 
-  window.Shell = { boot, notifView, themeBtn, switchBtn, seg, prio, ic, refresh: () => {} };
+  window.Shell = { boot, notifView, themeBtn, switchBtn, seg, prio, ic, refresh: () => {}, Filter };
+  window.Filter = Filter;
 })();

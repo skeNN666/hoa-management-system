@@ -115,6 +115,14 @@
           </div>
           <sokh-flower wilt="${s.wilt}" ${Nar.flag('paid', s.paid)} size="120"></sokh-flower>
         </section>
+        ${bill().dueDate || s.paid
+          ? html`<sokh-due
+              days="${bill().days || 0}"
+              date="${bill().dueDate || ''}"
+              amt="${amt()}"
+              ${Nar.flag('paid', s.paid || !bill().due)}
+            ></sokh-due>`
+          : ''}
         ${fundCard(s)}
       </div>
       <aside class="col g4">
@@ -216,7 +224,7 @@
         <div class="list">
           ${hist.map(
             ([d, t, a]) =>
-              html`<div class="flex ic g3 py2 t13" data-key="${d}">
+              html`<div class="flex ic g3 py2 t13" data-key="${d}" data-f="" data-date="${Filter.day(d)}">
                 <span class="chip icon s round c-ok">${ic('ok', 15)}</span
                 ><span class="grow"
                   ><b class="block">${t}</b><span class="muted num t12">${d}</span></span
@@ -647,7 +655,13 @@
         <div class="list">
           ${hist.map(
             (q) =>
-              html`<div class="flex ic g3 py2 t13" data-key="${q.id}">
+              html`<div
+                class="flex ic g3 py2 t13"
+                data-key="${q.id}"
+                data-f="${q.cat || ''}"
+                data-date="${Filter.day(q.createdAt)}"
+                data-by="${q.by || ''}"
+              >
                 <span class="${'chip icon s round ' + (q.st === 4 ? 'c-ok' : 'c-acc')}"
                   >${ic('ok', 15)}</span
                 ><span class="grow"

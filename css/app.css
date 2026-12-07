@@ -4062,3 +4062,401 @@ html.dir-up::view-transition-new(page) {
     display: none;
   }
 }
+
+/* ================= Хайлт ба шүүлтүүр (shell.js → Filter) ================= */
+#fbar:not(:empty) {
+  max-width: 1440px;
+  margin: 0 auto 16px;
+}
+.fbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.fbar .inp {
+  height: 40px;
+  font-size: 14px;
+}
+.fbar-q {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+.fbar-sel {
+  width: auto;
+  min-width: 150px;
+  padding-right: 12px;
+}
+.fbar-dates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fbar-d {
+  width: 150px;
+  padding: 0 12px;
+}
+.fbar-n {
+  margin-left: auto;
+}
+.fbar-empty {
+  margin-top: 12px;
+  text-align: center;
+}
+/* шүүлтэд тохироогүй мөр, бүлэг */
+.f-off {
+  display: none !important;
+}
+@media (max-width: 639px) {
+  .fbar-q,
+  .fbar-sel {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .fbar-n {
+    margin-left: 0;
+  }
+}
+
+/* ================= Хянах самбар: сан, төлбөр цуглуулалт, ажилтнууд ================= */
+.d-blds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 20px;
+}
+.d-bld {
+  display: grid;
+  grid-template-columns: 64px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 4px 0;
+  border-radius: 8px;
+}
+.d-bld:hover {
+  color: var(--ink);
+}
+.d-bld .d-bar {
+  height: 6px;
+}
+.d-bld .d-bar.low > i {
+  background: var(--bad-solid);
+}
+.d-staff {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px 20px;
+}
+.d-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.d-person.off {
+  opacity: 0.55;
+}
+.d-cnt {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.d-cnt.hi {
+  border-color: var(--warn-solid);
+  color: var(--warn-solid);
+}
+
+/* ================= Төлбөрийн эцсийн хугацаа (<sokh-due>, components.js) =================
+   Хугацаа ойртох тусам: өнгө ногоон → шар → улбар шар → улаан, «зүрхний цохилт» хурдасна.
+   calm 4с · soon 2.4с · hot 1.3с · today 0.8с · late 0.8с + чичиргээ · paid → ногоон тэмдэг */
+sokh-due {
+  display: block;
+}
+.due {
+  --c: var(--ok-solid);
+  --spd: 4s;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 24px;
+}
+.due-soon {
+  --c: var(--warn-solid);
+  --spd: 2.4s;
+}
+.due-hot {
+  --c: #ec6a2c;
+  --spd: 1.3s;
+}
+.due-today,
+.due-late {
+  --c: var(--bad-solid);
+  --spd: 0.8s;
+}
+/* хэтэрсэн үед арын хэсгээр зөөлөн судал гүйнэ */
+.due-late::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 14px,
+    color-mix(in srgb, var(--c) 7%, transparent) 14px 28px
+  );
+  background-size: 40px 40px;
+  animation: dueStripe 1.6s linear infinite;
+  pointer-events: none;
+}
+.due-ring {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.due-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.due-bg {
+  fill: none;
+  stroke: var(--surface2);
+  stroke-width: 9;
+}
+.due-fg {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 9;
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 0.8s,
+    stroke 0.5s;
+  animation: dueDraw 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.due-hot .due-fg,
+.due-today .due-fg,
+.due-late .due-fg {
+  animation:
+    dueDraw 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    dueGlow var(--spd) ease-in-out infinite;
+}
+/* цагирагийн ард тэлж арилах «долгион» — хугацаа ойртох тусам хурдан */
+.due-halo {
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+  animation: dueHalo var(--spd) ease-out infinite;
+}
+.due-paid .due-halo {
+  animation: dueHalo 1.2s ease-out 1;
+}
+.due-mid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.due-n {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+  color: var(--c);
+}
+.due-today .due-n {
+  font-size: 24px;
+}
+.due-n small {
+  font-size: 0.55em;
+  margin-left: 1px;
+}
+.due-today .due-n,
+.due-hot .due-n {
+  animation: dueBeat var(--spd) ease-in-out infinite;
+}
+.due-late .due-ring {
+  animation: dueShake 3s ease-in-out infinite;
+}
+.due-cap {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.due-ok {
+  color: var(--c);
+  animation: duePop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.due-txt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.due-k {
+  font-size: 13px;
+  color: var(--muted);
+}
+.due-date {
+  font-size: 22px;
+}
+.due-msg {
+  font-size: 14px;
+  color: var(--c);
+}
+.due-week {
+  display: flex;
+  gap: 5px;
+  margin: 4px 0 2px;
+}
+.due-week i {
+  width: 22px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface2);
+}
+.due-week i.on {
+  background: var(--c);
+  animation: dueIn 0.4s both;
+  animation-delay: calc(var(--i) * 70ms + 0.3s);
+}
+.due-pay {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.due-today .due-pay,
+.due-late .due-pay {
+  animation: dueNudge 2.4s ease-in-out infinite;
+}
+@keyframes dueDraw {
+  from {
+    stroke-dashoffset: var(--c0);
+  }
+}
+@keyframes dueGlow {
+  50% {
+    filter: drop-shadow(0 0 6px var(--c));
+  }
+}
+@keyframes dueHalo {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.28;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes dueBeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.12);
+  }
+  30% {
+    transform: scale(0.97);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+}
+@keyframes dueShake {
+  0%,
+  88%,
+  100% {
+    transform: rotate(0);
+  }
+  90% {
+    transform: rotate(-5deg);
+  }
+  93% {
+    transform: rotate(5deg);
+  }
+  96% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes duePop {
+  from {
+    transform: scale(0.2) rotate(-30deg);
+    opacity: 0;
+  }
+}
+@keyframes dueIn {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+@keyframes dueNudge {
+  0%,
+  80%,
+  100% {
+    transform: translateX(0);
+  }
+  85% {
+    transform: translateX(4px);
+  }
+  90% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes dueStripe {
+  to {
+    background-position: 40px 0;
+  }
+}
+@media (max-width: 479px) {
+  .due {
+    flex-direction: column;
+    text-align: center;
+  }
+  .due-txt {
+    align-items: center;
+  }
+  .due-pay {
+    align-self: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .due *,
+  .due::before {
+    animation: none !important;
+  }
+}
+
+/* Өр + төлбөр цуглуулалт: нэг мөрөнд хажуу хажуудаа */
+.d-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .d-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.d-pair .d-blds {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+@media (max-width: 640px) {
+  .hero-nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

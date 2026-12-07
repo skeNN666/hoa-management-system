@@ -81,6 +81,8 @@
               data-arg="${q.id}"
               class="card p4 flex ic g3"
               data-key="${q.id}"
+              data-f="${q.cat || ''}"
+              data-date="${Filter.day(q.createdAt)}"
               >${prio(q.p)}
               <div class="grow">
                 <b class="block trunc t14">${q.title}</b
@@ -153,6 +155,8 @@
               data-act="open"
               data-arg="${q.id}"
               data-key="${q.id}"
+              data-f="${q.cat || ''}"
+              data-date="${Filter.day(q.createdAt)}"
             >
               <div class="flex jb"><span class="num faint t12 b">#${q.id}</span>${prio(q.p)}</div>
               <b class="t14">${q.title}</b>
@@ -271,6 +275,8 @@
           html`<section
             class="${cx('card p4 col g2 view-in', q.p === 'HIGH' && 'hot')}"
             data-key="${q.id}"
+            data-f="${q.desc || ''}"
+            data-date="${Filter.day(q.createdAt)}"
           >
             <div class="flex wrap g2 ic">
               <span class="num faint t12 b">#${q.id}</span>${prio(q.p)}<span class="chip c-acc"
