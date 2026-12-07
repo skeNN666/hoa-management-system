@@ -1,13 +1,13 @@
 /*
- * Демо IoT симулятор — server дотор ажилладаг хуурамч мэдрэгчүүд.
+ * Туршилтын горим (IoT симулятор) — server дотор ажилладаг хуурамч мэдрэгчүүд.
  *
- * Терминал хэрэггүй: админ «Хянах самбар → Демо мэдрэгч → Асаах» дармагц
+ * Терминал хэрэггүй: админ «Хянах самбар → Туршилтын горим → Нээх» дармагц
  *   • Cloudflare дээр  — LiveHub (Durable Object)-ийн alarm 3 сек тутам tick() дуудна
  *   • Локал Node дээр  — server/routes/sim.js-ийн setInterval
  * Өөрчлөлт бүр C.touch() → LiveHub → WebSocket {type:'sync'} → бүх browser шууд шинэчлэгдэнэ.
  *
  * Жинхэнэ мэдрэгчтэй ижил server логикийг (P.sensor, openLeak, markClosed, M.save) ашиглана.
- * Ялгаа: SMS хэзээ ч илгээхгүй (outbox-ыг цэвэрлэнэ), мэдэгдэлд «демо» гэж бичигдэнэ.
+ * Ялгаа: SMS хэзээ ч илгээхгүй (outbox-ыг цэвэрлэнэ), мэдэгдэлд «(туршилт)» гэж бичигдэнэ.
  *
  *   tick(cx, st) → st   (st: { n, count, last, pending: [{ id, at }] } — дараагийн tick-д дамжина)
  */
@@ -30,7 +30,7 @@ const pick = (a) => a[rand(a.length)];
 const plate = () => String(1000 + rand(9000)) + ' УБ' + pick(LETTERS) + pick(LETTERS);
 const r3 = (x) => Math.round(x * 1000) / 1000;
 
-/** Демо үйл явдал SMS илгээхгүй: энэ гүйлгээнд outbox-д нэмэгдсэнийг устгана */
+/** Туршилтын үйл явдал SMS илгээхгүй: энэ гүйлгээнд outbox-д нэмэгдсэнийг устгана */
 async function noSms(q, cx, fn) {
   const before = (await q('select coalesce(max(id), 0) as m from outbox')).rows[0].m;
   const r = await fn();
@@ -76,7 +76,7 @@ async function meterEvent(q, cx) {
   };
   await M.save(q, cx, u, month(), vals, {
     source: 'device',
-    by: { id: null, name: 'Демо тоолуур' },
+    by: { id: null, name: 'Туршилтын тоолуур' },
   });
   await C.touch(q, cx);
   return 'Тоолуур ' + u.b + '-' + u.n + ': заалт шинэчлэгдлээ';
@@ -109,7 +109,7 @@ async function lightEvent(q, cx) {
     {
       kind: 'warn',
       title: 'Гэрэл асахгүй байна · ' + on.id,
-      body: on.loc + ' · мэдрэгч илрүүлэв (демо)',
+      body: on.loc + ' · мэдрэгч илрүүлэв (туршилт)',
       link: 'map',
     },
   );
@@ -129,7 +129,7 @@ async function leakEvent(q, cxRow, st) {
   ).rows[0];
   if (!u) return null;
   const r = await noSms(q, cx, () =>
-    iot().openLeak(q, cxRow, { b: u.b, n: u.n, room: pick(ROOMS), by: { name: 'мэдрэгч (демо)' } }),
+    iot().openLeak(q, cxRow, { b: u.b, n: u.n, room: pick(ROOMS), by: { name: 'мэдрэгч (туршилт)' } }),
   );
   if (!r.dup) st.pending.push({ id: r.leak.id, at: st.n + 1 }); // дараагийн tick-д хавхлага хаагдана
   return 'Ус алдалт: ' + u.b + '-р байр ' + u.n + ' тоот';
@@ -148,7 +148,7 @@ async function tick(cx, st) {
     const due = st.pending.filter((p) => p.at <= st.n);
     st.pending = st.pending.filter((p) => p.at > st.n);
     for (const p of due)
-      if (await iot().markClosed(q, cx, p.id, 'автоматаар (демо)')) log.push('Хавхлага хаагдлаа');
+      if (await iot().markClosed(q, cx, p.id, 'автоматаар (туршилт)')) log.push('Хавхлага хаагдлаа');
     // 2) ус алдалт
     if (st.n % LEAK_EVERY === 2) log.push(await leakEvent(q, cxRow, st));
     // 3) жирийн үйл явдал: зогсоол 6 · тоолуур 3 · гэрэл 1

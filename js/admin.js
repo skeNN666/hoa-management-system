@@ -8,7 +8,7 @@
   const NB = BUILDINGS.length;
   const BN = BUILDINGS.map((b) => b.n);
   const ui = {
-    sim: { loaded: false, on: false, until: null, last: '', busy: false }, // демо мэдрэгч
+    sim: { loaded: false, on: false, until: null, last: '', busy: false }, // туршилтын горим
     leakB: null, // ус алдалт: шүүсэн байр (null = бүгд)
     mode: 'light',
     night: false,
@@ -56,8 +56,9 @@
     html`<a href="${href}" class="${cx('d-go', acc && 'acc')}"
       >${label}<i>${ic('arrow-right', 16)}</i></a
     >`;
-  /* ---------- Демо мэдрэгч (server/lib/sim.js) — терминалгүйгээр хуурамч IoT өгөгдөл ---------- */
-  // Асаалттай үед 4 сек тутам төлөвөө шалгаж «сүүлийн үйл явдал», тоо, үлдсэн хугацааг шинэчилнэ
+  /* ---------- Туршилтын горим (server/lib/sim.js) — жинхэнэ мэдрэгчийн оронд хуурамч өгөгдөл ----------
+     Нээлттэй үед: бүх хуудасны дээд талд шар зурвас + хянах самбарт дэлгэрэнгүй карт.
+     4 сек тутам төлөвөө шалгаж «сүүлийн үйл явдал», тоо, үлдсэн хугацааг шинэчилнэ. */
   let simTimer = null;
   function simPoll(on) {
     clearInterval(simTimer);
@@ -70,7 +71,7 @@
     set({
       sim: { ...ui.sim, loaded: true, on, until: r.until || null, last: r.last || '', count: r.count || 0 },
     });
-    if (was && !on) S.toast('Демо мэдрэгч зогслоо', 'Хугацаа дууслаа', 'ok');
+    if (was && !on) S.toast('Туршилтын горим хаагдлаа', '60 минутын хугацаа дууслаа', 'ok');
     if (on !== was || !simTimer) simPoll(on);
   }
   async function simSwitch(on) {
@@ -79,36 +80,55 @@
     const now = !!(r.ok && r.on);
     set({ sim: { ...ui.sim, busy: false, on: now, until: r.until || null, last: '', count: 0 } });
     simPoll(now);
-    if (!r.ok) return S.toast('Демо мэдрэгч', r.msg, 'bad');
+    if (!r.ok) return S.toast('Туршилтын горим', r.msg, 'bad');
     S.toast(
-      on ? 'Демо мэдрэгч асалаа' : 'Демо мэдрэгч зогслоо',
-      on ? 'Эхний үйл явдал 3 секундын дотор гарна' : 'Хуурамч өгөгдөл үүсэхээ больсон',
-      on ? 'acc' : 'ok',
+      on ? 'Туршилтын горим нээгдлээ' : 'Туршилтын горим хаагдлаа',
+      on ? '60 минут хуурамч мэдрэгчийн өгөгдөл үүснэ' : 'Хуурамч өгөгдөл үүсэхээ больсон',
+      on ? 'warn' : 'ok',
     );
   }
-  function simBar() {
-    if (!Api.online()) return ''; // server-гүй демо горимд store.js өөрөө симуляц хийдэг
+  const simLeft = () =>
+    ui.sim.until ? Math.max(0, Math.ceil((ui.sim.until - Date.now()) / 60000)) : 0;
+  const simOpen = () => ui.sim.on && simLeft() > 0;
+  function simEnsure() {
+    if (!Api.online()) return false; // server-гүй демо горимд store.js өөрөө симуляц хийдэг
     if (!ui.sim.loaded) {
       ui.sim.loaded = true;
       setTimeout(loadSim);
-      return '';
     }
-    const left = ui.sim.until ? Math.max(0, Math.ceil((ui.sim.until - Date.now()) / 60000)) : 0;
-    const on = ui.sim.on && left > 0;
+    return true;
+  }
+  /** Бүх хуудасны дээд талд: туршилтын горим нээлттэй байгааг хэзээ ч мартахгүй */
+  function simBanner() {
+    if (!simEnsure() || !simOpen()) return '';
+    return html`<div class="sim-banner" role="status">
+      <span class="sim-dot on" aria-hidden="true"></span>
+      <span class="grow"
+        >Туршилтын горим нээлттэй · ${simLeft()} мин үлдсэн
+        <span class="sim-banner-sub">· хуурамч өгөгдөл үүсч байна</span></span
+      >
+      <button class="d-btn" data-act="simOff" ${ui.sim.busy ? Nar.raw('disabled') : ''}>Хаах</button>
+    </div>`;
+  }
+  /** Хянах самбарын карт */
+  function simBar() {
+    if (!simEnsure()) return '';
+    const on = simOpen();
     return html`<section class="${cx('d-card sim-bar', on && 'on')}" aria-live="polite">
       <span class="${cx('sim-dot', on && 'on')}" aria-hidden="true"></span>
       <div class="grow col g1 sim-txt">
         <span class="t14 flex ic g2"
-          >Демо мэдрэгч
-          <span class="${cx('sim-st', on && 'on')}">${on ? 'Асаалттай' : 'Унтраалттай'}</span></span
+          >Туршилтын горим
+          <span class="${cx('sim-st', on && 'on')}">${on ? 'Нээлттэй' : 'Хаалттай'}</span></span
         >
         ${on
           ? html`<span class="t13 sim-last">${ui.sim.last || 'Эхний үйл явдлыг хүлээж байна…'}</span>
               <span class="t12 muted"
-                >${ui.sim.count || 0} үйл явдал · ${left} мин үлдсэн · зогсоол, тоолуур, гэрэл, ус алдалт</span
+                >${ui.sim.count || 0} үйл явдал · ${simLeft()} мин үлдсэн</span
               >`
           : html`<span class="t12 muted"
-              >Жинхэнэ мэдрэгчийн оронд 60 минут хуурамч өгөгдөл үүсгэнэ</span
+              >Жинхэнэ мэдрэгчийн оронд 60 минут хуурамч өгөгдөл үүсгэнэ: зогсоол, тоолуур, гэрэл, ус
+              алдалт</span
             >`}
       </div>
       <button
@@ -116,7 +136,7 @@
         data-act="${on ? 'simOff' : 'simOn'}"
         ${ui.sim.busy ? Nar.raw('disabled') : ''}
       >
-        ${ui.sim.busy ? '…' : on ? 'Зогсоох' : 'Асаах'}
+        ${ui.sim.busy ? '…' : on ? 'Хаах' : 'Нээх'}
       </button>
     </section>`;
   }
@@ -3344,8 +3364,8 @@ ${y.text}</textarea
         set({ wkOpen: false });
       },
     },
-    banner: fundBanner,
-    bannerTopics: ['fund', 'pay', 'payments', 'ledger', 'remind'],
+    banner: () => html`${simBanner()}${fundBanner()}`,
+    bannerTopics: ['fund', 'pay', 'payments', 'ledger', 'remind', 'ui'],
     inputs: {
       ...lyInputs,
       accF: (v, el) => (ui.acc.f[el.dataset.k] = v),

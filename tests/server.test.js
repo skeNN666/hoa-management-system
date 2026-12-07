@@ -570,7 +570,7 @@ server.listen(0, async () => {
     assert.strictEqual(w.amt, 4.5 * 2000 + 2 * 4000);
   });
 
-  await test('демо мэдрэгч: зөвхөн админ асаана; tick → зогсоол, ус алдалт, хавхлага; SMS илгээхгүй', async () => {
+  await test('туршилтын горим: зөвхөн админ нээнэ; tick → зогсоол, ус алдалт, хавхлага; SMS илгээхгүй', async () => {
     const Sim = require(path.join(__dirname, '..', 'server', 'lib', 'sim.js'));
     assert.strictEqual((await (await as('resident')).post('/api/sim', { on: true })).status, 403);
     assert.strictEqual((await admin.post('/api/sim', { on: true, minutes: 500 })).status, 400);
@@ -588,7 +588,7 @@ server.listen(0, async () => {
     assert.strictEqual(Number((await one("select count(*) as c from leaks where cx_id = 'narny'")).c), before + 1);
     assert.strictEqual(lk.status, 'closed');
     assert.strictEqual(Number((await one("select coalesce(max(id), 0) as m from outbox where cx_id = 'narny'")).m), sms0);
-    assert.ok((await notifs(admin)).some((n) => /демо/.test(n.s || n.body || '')));
+    assert.ok((await notifs(admin)).some((n) => /туршилт/.test(n.s || n.body || '')));
   });
 
   await test('хотхоны тусгаарлалт: өөр хотхоны хүсэлт, айлыг харахгүй', async () => {
