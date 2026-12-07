@@ -1,5 +1,5 @@
 /*
- * Демо мэдрэгч (IoT симулятор) — админ хуудаснаас асааж / унтраана. Терминал хэрэггүй.
+ * Туршилтын горим (IoT симулятор) — админ хуудаснаас нээж / хаана. Терминал хэрэггүй.
  *
  *   GET  /api/sim                     → { on, until, available }
  *   POST /api/sim { on, minutes? }    → асаах (5–120 мин, анхдагч 60) / унтраах
@@ -53,11 +53,13 @@ module.exports = (on) => {
     const h = hub(me.cx_id);
     if (h) return { available: true, ...(await h.simStatus()) };
     const r = local.get(me.cx_id);
+    const on = !!r && r.until > Date.now();
     return {
       available: true,
-      on: !!r && r.until > Date.now(),
-      until: r ? r.until : null,
-      last: r && r.st.last,
+      on,
+      until: on ? r.until : null,
+      last: on ? r.st.last || '' : '',
+      count: on ? r.st.count || 0 : 0,
     };
   });
 

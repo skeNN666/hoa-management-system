@@ -3994,3 +3994,71 @@ html.dir-up::view-transition-new(page) {
     animation: none;
   }
 }
+.sim-bar {
+  border: 1px solid transparent;
+  transition:
+    background 0.3s,
+    border-color 0.3s;
+}
+.sim-bar.on {
+  border-color: var(--ok-solid);
+  background: color-mix(in srgb, var(--ok-solid) 7%, var(--surface));
+}
+.sim-txt {
+  min-width: 0;
+}
+.sim-st {
+  height: 22px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+.sim-st.on {
+  background: var(--ok-solid);
+  color: #fff;
+}
+.sim-last {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: simLast 0.4s ease;
+}
+@keyframes simLast {
+  from {
+    opacity: 0.3;
+  }
+}
+.sim-go {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+/* туршилтын горим нээлттэй үед бүх хуудасны дээд талд */
+.sim-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px 10px 18px;
+  border: 1px solid var(--warn-solid);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn-solid) 14%, var(--surface));
+  font-size: 14px;
+}
+.sim-banner .sim-dot.on {
+  background: var(--warn-solid);
+  box-shadow: 0 0 0 0 var(--warn-solid);
+}
+.sim-banner-sub {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .sim-banner-sub {
+    display: none;
+  }
+}
