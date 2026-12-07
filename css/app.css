@@ -3994,3 +3994,47 @@ html.dir-up::view-transition-new(page) {
     animation: none;
   }
 }
+.sim-bar {
+  border: 1px solid transparent;
+  transition:
+    background 0.3s,
+    border-color 0.3s;
+}
+.sim-bar.on {
+  border-color: var(--ok-solid);
+  background: color-mix(in srgb, var(--ok-solid) 7%, var(--surface));
+}
+.sim-txt {
+  min-width: 0;
+}
+.sim-st {
+  height: 22px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+.sim-st.on {
+  background: var(--ok-solid);
+  color: #fff;
+}
+.sim-last {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: simLast 0.4s ease;
+}
+@keyframes simLast {
+  from {
+    opacity: 0.3;
+  }
+}
+.sim-go {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}

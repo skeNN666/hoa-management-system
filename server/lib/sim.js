@@ -9,7 +9,7 @@
  * Жинхэнэ мэдрэгчтэй ижил server логикийг (P.sensor, openLeak, markClosed, M.save) ашиглана.
  * Ялгаа: SMS хэзээ ч илгээхгүй (outbox-ыг цэвэрлэнэ), мэдэгдэлд «демо» гэж бичигдэнэ.
  *
- *   tick(cx, st) → st   (st: { n, pending: [{ id, at }] } — дараагийн tick-д дамжина)
+ *   tick(cx, st) → st   (st: { n, count, last, pending: [{ id, at }] } — дараагийн tick-д дамжина)
  */
 const db = require('../db');
 const C = require('./core');
@@ -54,7 +54,7 @@ async function slotEvent(q, cxRow) {
     plate: occupied ? plate() : undefined,
     battery: 60 + rand(40),
   });
-  return 'slot ' + s.id + (occupied ? ' ←' : ' →');
+  return 'Зогсоол ' + s.id + (occupied ? ': машин орлоо' : ': сул боллоо');
 }
 
 async function meterEvent(q, cx) {
@@ -79,7 +79,7 @@ async function meterEvent(q, cx) {
     by: { id: null, name: 'Демо тоолуур' },
   });
   await C.touch(q, cx);
-  return 'meter ' + u.b + '-' + u.n;
+  return 'Тоолуур ' + u.b + '-' + u.n + ': заалт шинэчлэгдлээ';
 }
 
 async function lightEvent(q, cx) {
@@ -96,7 +96,7 @@ async function lightEvent(q, cx) {
       [cx],
     );
     await C.touch(q, cx);
-    return 'light restore';
+    return 'Гэрэл засагдлаа';
   }
   await q("update lights set status = 'off', updated_at = now() where cx_id = $1 and id = $2", [
     cx,
@@ -114,7 +114,7 @@ async function lightEvent(q, cx) {
     },
   );
   await C.touch(q, cx);
-  return 'light ' + on.id;
+  return 'Гэрэл ' + on.id + ' унтарлаа';
 }
 
 async function leakEvent(q, cxRow, st) {
@@ -132,7 +132,7 @@ async function leakEvent(q, cxRow, st) {
     iot().openLeak(q, cxRow, { b: u.b, n: u.n, room: pick(ROOMS), by: { name: 'мэдрэгч (демо)' } }),
   );
   if (!r.dup) st.pending.push({ id: r.leak.id, at: st.n + 1 }); // дараагийн tick-д хавхлага хаагдана
-  return 'leak ' + u.b + '-' + u.n;
+  return 'Ус алдалт: ' + u.b + '-р байр ' + u.n + ' тоот';
 }
 
 /** Нэг алхам. Алдаа гарвал дараагийн tick-д үргэлжилнэ. */
@@ -148,7 +148,7 @@ async function tick(cx, st) {
     const due = st.pending.filter((p) => p.at <= st.n);
     st.pending = st.pending.filter((p) => p.at > st.n);
     for (const p of due)
-      if (await iot().markClosed(q, cx, p.id, 'автоматаар (демо)')) log.push('valve ' + p.id);
+      if (await iot().markClosed(q, cx, p.id, 'автоматаар (демо)')) log.push('Хавхлага хаагдлаа');
     // 2) ус алдалт
     if (st.n % LEAK_EVERY === 2) log.push(await leakEvent(q, cxRow, st));
     // 3) жирийн үйл явдал: зогсоол 6 · тоолуур 3 · гэрэл 1
@@ -157,7 +157,8 @@ async function tick(cx, st) {
       x < 6 ? await slotEvent(q, cxRow) : x < 9 ? await meterEvent(q, cx) : await lightEvent(q, cx),
     );
   });
-  st.last = log.filter(Boolean).join(', ');
+  st.last = log.filter(Boolean).join(' · ');
+  st.count = (st.count || 0) + log.filter(Boolean).length;
   return st;
 }
 

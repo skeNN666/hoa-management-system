@@ -53,11 +53,13 @@ module.exports = (on) => {
     const h = hub(me.cx_id);
     if (h) return { available: true, ...(await h.simStatus()) };
     const r = local.get(me.cx_id);
+    const on = !!r && r.until > Date.now();
     return {
       available: true,
-      on: !!r && r.until > Date.now(),
-      until: r ? r.until : null,
-      last: r && r.st.last,
+      on,
+      until: on ? r.until : null,
+      last: on ? r.st.last || '' : '',
+      count: on ? r.st.count || 0 : 0,
     };
   });
 

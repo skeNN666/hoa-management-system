@@ -69,7 +69,12 @@ export class LiveHub extends DurableObject {
   async simStatus() {
     const s = await this.ctx.storage.get('sim');
     const on = !!s && s.until > Date.now();
-    return { on, until: on ? s.until : null, last: on ? (s.st && s.st.last) || '' : '' };
+    return {
+      on,
+      until: on ? s.until : null,
+      last: on ? (s.st && s.st.last) || '' : '',
+      count: on ? (s.st && s.st.count) || 0 : 0,
+    };
   }
   async alarm() {
     const s = await this.ctx.storage.get('sim');
