@@ -570,6 +570,27 @@ server.listen(0, async () => {
     assert.strictEqual(w.amt, 4.5 * 2000 + 2 * 4000);
   });
 
+  await test('демо мэдрэгч: зөвхөн админ асаана; tick → зогсоол, ус алдалт, хавхлага; SMS илгээхгүй', async () => {
+    const Sim = require(path.join(__dirname, '..', 'server', 'lib', 'sim.js'));
+    assert.strictEqual((await (await as('resident')).post('/api/sim', { on: true })).status, 403);
+    assert.strictEqual((await admin.post('/api/sim', { on: true, minutes: 500 })).status, 400);
+    const on = await admin.post('/api/sim', { on: true, minutes: 5 });
+    ok(on);
+    assert.ok(on.j.on && on.j.until > Date.now());
+    assert.ok((await admin.get('/api/sim')).j.on);
+    ok(await admin.post('/api/sim', { on: false })); // локал interval-ыг зогсооно, доор гараар tick хийнэ
+    assert.strictEqual((await admin.get('/api/sim')).j.on, false);
+    const before = Number((await one("select count(*) as c from leaks where cx_id = 'narny'")).c);
+    const sms0 = Number((await one("select coalesce(max(id), 0) as m from outbox where cx_id = 'narny'")).m);
+    let st = {};
+    for (let i = 0; i < 4; i++) st = await Sim.tick('narny', st); // 2-р tick: ус алдалт, 3-р: хавхлага
+    const lk = await one("select * from leaks where cx_id = 'narny' order by id desc limit 1");
+    assert.strictEqual(Number((await one("select count(*) as c from leaks where cx_id = 'narny'")).c), before + 1);
+    assert.strictEqual(lk.status, 'closed');
+    assert.strictEqual(Number((await one("select coalesce(max(id), 0) as m from outbox where cx_id = 'narny'")).m), sms0);
+    assert.ok((await notifs(admin)).some((n) => /демо/.test(n.s || n.body || '')));
+  });
+
   await test('хотхоны тусгаарлалт: өөр хотхоны хүсэлт, айлыг харахгүй', async () => {
     const other = await as('admin', 'altan');
     assert.ok(!(await boot(other)).reqs.some((x) => x.rid === req.id));

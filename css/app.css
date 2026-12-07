@@ -3964,3 +3964,33 @@ html.dir-up::view-transition-new(page) {
 .nav-a:active:not(.on) {
   background: var(--line);
 }
+
+/* ---------- Демо мэдрэгч (хянах самбар) ---------- */
+.sim-bar {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+}
+.sim-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.sim-dot.on {
+  background: var(--ok-solid);
+  box-shadow: 0 0 0 0 var(--ok-solid);
+  animation: simPulse 1.6s ease-out infinite;
+}
+@keyframes simPulse {
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim-dot.on {
+    animation: none;
+  }
+}

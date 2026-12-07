@@ -95,7 +95,7 @@ async function markClosed(q, cx, leakId, how) {
   return l;
 }
 
-module.exports = (on) => {
+const routes = (on) => {
   /* ---------- төхөөрөмж ---------- */
   on('GET', '/api/devices', async (c) => {
     const me = await c.need('admin');
@@ -319,3 +319,8 @@ module.exports = (on) => {
     });
   });
 };
+
+module.exports = routes;
+// server/lib/sim.js (демо мэдрэгч) жинхэнэ мэдрэгчтэй ижил логикийг ашиглана
+module.exports.openLeak = openLeak;
+module.exports.markClosed = markClosed;

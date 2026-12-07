@@ -8,6 +8,7 @@
   const NB = BUILDINGS.length;
   const BN = BUILDINGS.map((b) => b.n);
   const ui = {
+    sim: { loaded: false, on: false, until: null, last: '', busy: false }, // демо мэдрэгч
     leakB: null, // ус алдалт: шүүсэн байр (null = бүгд)
     mode: 'light',
     night: false,
@@ -55,6 +56,59 @@
     html`<a href="${href}" class="${cx('d-go', acc && 'acc')}"
       >${label}<i>${ic('arrow-right', 16)}</i></a
     >`;
+  /* ---------- Демо мэдрэгч (server/lib/sim.js) — терминалгүйгээр хуурамч IoT өгөгдөл ---------- */
+  async function loadSim() {
+    const r = await Api.call('GET', '/sim');
+    set({
+      sim: {
+        ...ui.sim,
+        loaded: true,
+        on: !!(r.ok && r.on),
+        until: r.until || null,
+        last: r.last || '',
+      },
+    });
+  }
+  async function simSwitch(on) {
+    set({ sim: { ...ui.sim, busy: true } });
+    const r = await Api.call('POST', '/sim', { on, minutes: 60 });
+    set({ sim: { ...ui.sim, busy: false, on: !!(r.ok && r.on), until: r.until || null } });
+    if (!r.ok) return S.toast('Демо мэдрэгч', r.msg, 'bad');
+    S.toast(
+      on ? 'Демо мэдрэгч асалаа' : 'Демо мэдрэгч зогслоо',
+      on ? '60 минут: зогсоол, тоолуур, гэрэл, ус алдалтын хуурамч өгөгдөл' : '',
+      on ? 'acc' : 'ok',
+    );
+  }
+  function simBar() {
+    if (!Api.online()) return ''; // server-гүй демо горимд store.js өөрөө симуляц хийдэг
+    if (!ui.sim.loaded) {
+      ui.sim.loaded = true;
+      setTimeout(loadSim);
+      return '';
+    }
+    const left = ui.sim.until ? Math.max(0, Math.ceil((ui.sim.until - Date.now()) / 60000)) : 0;
+    const on = ui.sim.on && left > 0;
+    return html`<section class="d-card sim-bar" aria-live="polite">
+      <span class="${cx('sim-dot', on && 'on')}" aria-hidden="true"></span>
+      <div class="grow col g1">
+        <span class="t14">Демо мэдрэгч</span>
+        <span class="t12 muted"
+          >${on
+            ? 'Ажиллаж байна · ' + left + ' мин үлдсэн · зогсоол, тоолуур, гэрэл, ус алдалт'
+            : 'Жинхэнэ мэдрэгчийн оронд хуурамч өгөгдөл үүсгэнэ (60 мин)'}</span
+        >
+      </div>
+      <button
+        class="d-btn"
+        data-act="${on ? 'simOff' : 'simOn'}"
+        ${ui.sim.busy ? Nar.raw('disabled') : ''}
+      >
+        ${on ? 'Зогсоох' : 'Асаах'}
+      </button>
+    </section>`;
+  }
+
   function dashboard() {
     const s = st();
     const now = Date.now();
@@ -212,6 +266,8 @@
           )}
         </nav>
       </header>
+
+      ${simBar()}
 
       <div class="d-grid">
         ${urgent.length
@@ -3164,6 +3220,8 @@ ${y.text}</textarea
     },
     actions: {
       ...lyActions,
+      simOn: () => simSwitch(true),
+      simOff: () => simSwitch(false),
       // табын хооронд маягт, шинэ бүртгэлийн мэдээлэл холилдохгүй
       accTab: (k) => set({ acc: Object.assign(ui.acc, { tab: k, f: {}, made: null }) }),
       accRes: () => accCreate('createResident'),
