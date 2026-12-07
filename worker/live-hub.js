@@ -7,8 +7,14 @@
  *
  *   Worker (/api/live)  → нэвтрэлт шалгаад stub.fetch(request) → энд WebSocket
  *   Worker (хариуны дараа) → stub.signal() → бүх холболт руу {type:'sync'}
+ *
+ * Демо мэдрэгч (server/lib/sim.js): админ асаахад simStart() → alarm 3 сек тутам tick() → өөрчлөлт
+ * гарвал signal(). Хугацаа (until) дуусахад өөрөө зогсоно. Browser хаалттай байсан ч ажиллана.
  */
+import './setup.js';
 import { DurableObject } from 'cloudflare:workers';
+import { scope } from './setup.js';
+import Sim from '../server/lib/sim.js';
 
 export class LiveHub extends DurableObject {
   async fetch(request) {
@@ -47,5 +53,40 @@ export class LiveHub extends DurableObject {
       } catch {}
     }
     return all.length;
+  }
+
+  /* ---------- демо мэдрэгч ---------- */
+  async simStart(cx, until) {
+    await this.ctx.storage.put('sim', { cx, until, st: {} });
+    await this.ctx.storage.setAlarm(Date.now() + 500);
+    return { on: true, until };
+  }
+  async simStop() {
+    await this.ctx.storage.delete('sim');
+    await this.ctx.storage.deleteAlarm();
+    return { on: false, until: null };
+  }
+  async simStatus() {
+    const s = await this.ctx.storage.get('sim');
+    const on = !!s && s.until > Date.now();
+    return { on, until: on ? s.until : null, last: on ? (s.st && s.st.last) || '' : '' };
+  }
+  async alarm() {
+    const s = await this.ctx.storage.get('sim');
+    if (!s) return;
+    if (Date.now() > s.until) {
+      await this.ctx.storage.delete('sim');
+      return;
+    }
+    // Worker-ийн хүсэлттэй ижил орчин: D1 binding + env (R2/KV) + өөрчлөгдсөн хотхонууд
+    const store = { d1: this.env.DB, env: this.env, dirty: null };
+    try {
+      s.st = await scope.run(store, () => Sim.tick(s.cx, s.st));
+    } catch (e) {
+      console.error('sim tick', s.cx, e && e.message);
+    }
+    await this.ctx.storage.put('sim', s);
+    if (store.dirty && store.dirty.size) await this.signal();
+    await this.ctx.storage.setAlarm(Date.now() + Sim.TICK_MS);
   }
 }

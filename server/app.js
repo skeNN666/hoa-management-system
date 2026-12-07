@@ -92,6 +92,7 @@ function csrfOk(req) {
   require('./routes/billing'),
   require('./routes/requests'),
   require('./routes/iot'),
+  require('./routes/sim'),
   require('./routes/parking'),
   require('./routes/finance'),
   require('./routes/notify'),

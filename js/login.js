@@ -335,7 +335,7 @@
     el.innerHTML = sceneSvg(L);
     const c = C();
     document.querySelector('.lg-welcome').innerHTML =
-      '<span class="lg-mark">СӨХ PLATFORM</span><span class="lg-hi">Тавтай<br>морил.</span><span class="lg-sub">' +
+      '<span class="lg-mark">СӨХ PLATFORM</span><span class="lg-hi">Тавтай<br>морил</span><span class="lg-sub">' +
       (c ? String(c.n).replace(/[<>&]/g, '') : 'Хотхоныхоо амьдралыг нэг дороос') +
       '</span>';
   }
