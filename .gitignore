@@ -7,3 +7,4 @@ dist/
 .wrangler/
 .dev.vars*
 worker/migrations.gen.js
+.sim-devices.json

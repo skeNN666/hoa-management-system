@@ -13,19 +13,19 @@ Router, state store, DOM шинэчлэлт, icon, 3D камер удирдла�
 1. Нэвтрэх хуудас (`index.html`) нээгдэнэ.
 2. Хотхон сонгоод → эрхээ (СӨХ / ажилтан / оршин суугч) сонгоод → **Бөглөх** → нэвтэрнэ.
 
-| Эрх | Нэвтрэх нэр | Нууц үг |
-|---|---|---|
-| Удирдлага | `admin` | `admin2026` |
-| Ажилтан | `EMP-009` | `staff2026` |
-| Оршин суугч | `9911 2233` | `bat2026` |
+| Эрх         | Нэвтрэх нэр | Нууц үг     |
+| ----------- | ----------- | ----------- |
+| Удирдлага   | `admin`     | `admin2026` |
+| Ажилтан     | `EMP-009`   | `staff2026` |
+| Оршин суугч | `9911 2233` | `bat2026`   |
 
 ### Бүртгүүлэх
 
-| Хэн | Яаж | Нэвтрэх нэр |
-|---|---|---|
-| **СӨХ (админ)** | Нэвтрэх → «Шинэ СӨХ бүртгүүлэх»: хотхон, дүүрэг, байр, давхар + админы мэдээлэл → шинэ хотхон, map үүсч шууд нэвтэрнэ | өөрийн сонгосон латин нэр |
-| **Оршин суугч** | Хотхоноо сонгоод → «Бүртгүүлэх хүсэлт илгээх»: нэр, утас, байр, тоот, нууц үг → **хүлээгдэнэ**. Эсвэл админ **Бүртгэл → Оршин суугч** хэсэгт өөрөө бүртгэнэ (шууд идэвхтэй) | утасны дугаар |
-| **Ажилтан** | Өөрөө бүртгүүлэхгүй. Админ → **Бүртгэл → Ажилтан** хэсэгт үүсгэнэ | `EMP-101`, `EMP-102`… (автомат) |
+| Хэн             | Яаж                                                                                                                                                                         | Нэвтрэх нэр                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **СӨХ (админ)** | Нэвтрэх → «Шинэ СӨХ бүртгүүлэх»: хотхон, дүүрэг, байр, давхар + админы мэдээлэл → шинэ хотхон, map үүсч шууд нэвтэрнэ                                                       | өөрийн сонгосон латин нэр       |
+| **Оршин суугч** | Хотхоноо сонгоод → «Бүртгүүлэх хүсэлт илгээх»: нэр, утас, байр, тоот, нууц үг → **хүлээгдэнэ**. Эсвэл админ **Бүртгэл → Оршин суугч** хэсэгт өөрөө бүртгэнэ (шууд идэвхтэй) | утасны дугаар                   |
+| **Ажилтан**     | Өөрөө бүртгүүлэхгүй. Админ → **Бүртгэл → Ажилтан** хэсэгт үүсгэнэ                                                                                                           | `EMP-101`, `EMP-102`… (автомат) |
 
 Админ **Бүртгэл** хэсэгт хүсэлтийг **Батлах / Татгалзах**, оршин суугч, ажилтныг идэвхгүй болгоно (цэсэнд
 хүлээгдэж буй хүсэлтийн тоо гарна). Батлагдаагүй хүсэлтээр нэвтрэх гэвэл «СӨХ хянаж байна» гэж гарна.
@@ -87,6 +87,7 @@ js/
                    <sokh-work-timeline>, <sokh-bld-rates>, <sokh-bill-share> (admin + resident)
   scenes.js      ← 3D: хотхоны map, зогсоол
   shell.js       ← <sokh-shell mobile="drawer|bottom" banner>: цэс, header, доод цэс, мэдэгдэл
+                   (апп доторх toast + Windows/macOS-ийн мэдэгдэл — доорх «Мэдэгдэл» хэсэг)
   accounts.js            ← бүртгэлийн дүрэм (server-гүй демо горим)
   login.js  admin.js  staff.js  resident.js   ← хуудас бүрийн view + action
 vendor/three.min.js
@@ -151,20 +152,21 @@ CSS анимаци, 3D canvas хадгалагдана.
 
 UI нь Custom Element-ээр бүтсэн (гадны сан байхгүй, `Nar.define`). Хоёр төрөл:
 
-| Төрөл | Хаана | Яагаад |
-|---|---|---|
-| **Light DOM** | `js/components.js`, `report.js`, `shell.js` | nar.css / app.css-ийн class-ыг шууд ашиглана; host нь `display: contents` тул flex/grid өөрчлөгдөхгүй |
+| Төрөл          | Хаана                                           | Яагаад                                                                                                                             |
+| -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Light DOM**  | `js/components.js`, `report.js`, `shell.js`     | nar.css / app.css-ийн class-ыг шууд ашиглана; host нь `display: contents` тул flex/grid өөрчлөгдөхгүй                              |
 | **Shadow DOM** | `js/widgets.js`, `<sokh-scene3d>` (`scenes.js`) | SVG / 3D widget бүр өөрийн CSS-тэй (`css/components/*.css`), бусад хуудсанд нөлөөлөхгүй. Өнгө нь `--token`-оор light/dark-д дагана |
 
 ```js
 Nar.define('sokh-flower', {
-  attrs: ['wilt', 'paid', 'size'],          // өөрчлөгдвөл дахин зурна
-  shadow: true, styles: ['css/components/flower.css'],
-  render: (el) => html`<svg>…${el.num('wilt')}…</svg>`,   // el.str / num / bool / data
+  attrs: ['wilt', 'paid', 'size'], // өөрчлөгдвөл дахин зурна
+  shadow: true,
+  styles: ['css/components/flower.css'],
+  render: (el) => html`<svg>…${el.num('wilt')}…</svg>`, // el.str / num / bool / data
 });
 // хуудсанд:
-html`<sokh-flower wilt="${s.wilt}" ${Nar.flag('paid', s.paid)} size="130"></sokh-flower>`
-html`<sokh-ledger data="${Nar.json(list)}"></sokh-ledger>`   // объект → JSON attribute
+html`<sokh-flower wilt="${s.wilt}" ${Nar.flag('paid', s.paid)} size="130"></sokh-flower>`;
+html`<sokh-ledger data="${Nar.json(list)}"></sokh-ledger>`; // объект → JSON attribute
 ```
 
 - `morph` нь component-ийн **дотор** хүрэхгүй, зөвхөн attribute-ийг нь шинэчилнэ →
@@ -197,22 +199,22 @@ wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00
 
 ### API
 
-| Хэсэг | Endpoint |
-|---|---|
-| **Нэвтрэлт** | `POST /api/accounts/login` · `POST /api/auth/logout` · `POST /api/auth/password` · `POST /api/auth/otp/request` · `POST /api/auth/otp/reset` |
-| **Бүртгэл** | `POST /api/accounts/register` (СӨХ: хотхон+map+админ нэг гүйлгээнд / оршин суугчийн хүсэлт) · `GET /api/accounts` · `POST /api/accounts/staff` · `POST /api/accounts/resident` · `PATCH /api/accounts/:id` |
-| **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id` |
-| **Айл** | `PATCH /api/units/:id` |
-| **Төлбөр** | `POST /api/invoices/run` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments/:id` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders` |
-| **Хүсэлт** | `POST /api/requests` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after` |
-| **Ус алдалт** | `POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign` |
-| **Гэрэл** | `POST /api/lights/:id/report` · `POST /api/lights/:id/fix` |
-| **Зогсоол** | `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental` |
-| **Санхүү** | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish` |
-| **Тоолуур** | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV) |
-| **Мэдэгдэл** | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket) |
-| **IoT** | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·meter·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`) |
-| **Cron** | `GET /api/cron/daily` (`Authorization: Bearer $CRON_SECRET`): нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ |
+| Хэсэг           | Endpoint                                                                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Нэвтрэлт**    | `POST /api/accounts/login` · `POST /api/auth/logout` · `POST /api/auth/password` · `POST /api/auth/otp/request` · `POST /api/auth/otp/reset`                                                               |
+| **Бүртгэл**     | `POST /api/accounts/register` (СӨХ: хотхон+map+админ нэг гүйлгээнд / оршин суугчийн хүсэлт) · `GET /api/accounts` · `POST /api/accounts/staff` · `POST /api/accounts/resident` · `PATCH /api/accounts/:id` |
+| **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id`                                    |
+| **Айл**         | `PATCH /api/units/:id`                                                                                                                                                                                     |
+| **Төлбөр**      | `POST /api/invoices/run` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments/:id` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders`                          |
+| **Хүсэлт**      | `POST /api/requests` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after`                                                                                                                 |
+| **Ус алдалт**   | `POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign`                                                                                                                             |
+| **Гэрэл**       | `POST /api/lights/:id/report` · `POST /api/lights/:id/fix`                                                                                                                                                 |
+| **Зогсоол**     | `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental`                                                                                   |
+| **Санхүү**      | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish`                                                                   |
+| **Тоолуур**     | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV)                                                                  |
+| **Мэдэгдэл**    | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket)                                                                                                                      |
+| **IoT**         | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·meter·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`)                      |
+| **Cron**        | `GET /api/cron/daily` (`Authorization: Bearer $CRON_SECRET`): нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ                                                                                           |
 
 ### Cloudflare Workers дээр байршуулах (үнэгүй багц)
 
@@ -250,11 +252,11 @@ Secrets and variables → Actions-д `CLOUDFLARE_API_TOKEN` («Edit Cloudflare W
 
 **Үндсэн системд Cloudflare-ийн үйлчилгээ** (`server/lib/edge.js`; локал Node дээр binding байхгүй тул хуучнаараа):
 
-| | Юу хийдэг | Хаана |
-|---|---|---|
-| **R2** `FILES` | Хүсэлтийн болон map-ын зураг `files/<хотхон>/<id>` түлхүүрээр R2-д; D1-ийн `files`-д зөвхөн мета (`r2_key`). Хуучин blob зургуудыг өдөр бүрийн cron 200-аар R2 руу зөөнө | `core.saveFile/fileBody/moveFilesToR2`, `migrations/0002_app.sql` |
-| **KV** `KV` | `GET /api/layouts` (хуудас бүр ачаалахдаа татдаг map) 5 мин кэш; map хадгалах/буцаах, СӨХ бүртгэх үед устгана | `routes/complexes.js`, `routes/auth.js` |
-| **DO** `LIVE` | `GET /api/live` WebSocket: хотхон бүрт нэг `LiveHub`. `touch()`/`notify()` хотхоныг тэмдэглэж, хариуны дараа Worker бүх browser руу `{type:'sync'}` дохио явуулна → browser шууд `/api/sync`. Холболттой үед polling 5с → 30с | `worker/live-hub.js`, `worker/index.js`, `js/remote.js` |
+|                | Юу хийдэг                                                                                                                                                                                                                     | Хаана                                                             |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **R2** `FILES` | Хүсэлтийн болон map-ын зураг `files/<хотхон>/<id>` түлхүүрээр R2-д; D1-ийн `files`-д зөвхөн мета (`r2_key`). Хуучин blob зургуудыг өдөр бүрийн cron 200-аар R2 руу зөөнө                                                      | `core.saveFile/fileBody/moveFilesToR2`, `migrations/0002_app.sql` |
+| **KV** `KV`    | `GET /api/layouts` (хуудас бүр ачаалахдаа татдаг map) 5 мин кэш; map хадгалах/буцаах, СӨХ бүртгэх үед устгана                                                                                                                 | `routes/complexes.js`, `routes/auth.js`                           |
+| **DO** `LIVE`  | `GET /api/live` WebSocket: хотхон бүрт нэг `LiveHub`. `touch()`/`notify()` хотхоныг тэмдэглэж, хариуны дараа Worker бүх browser руу `{type:'sync'}` дохио явуулна → browser шууд `/api/sync`. Холболттой үед polling 5с → 30с | `worker/live-hub.js`, `worker/index.js`, `js/remote.js`           |
 
 Тест: `node tests/edge.test.js` (SQLite + санах ойн R2/KV).
 
@@ -268,18 +270,90 @@ Secrets and variables → Actions-д `CLOUDFLARE_API_TOKEN` («Edit Cloudflare W
 татна. Server-гүй үед `js/store.js` өмнөх шигээ демо симуляцаар ажиллана. Нэг browser нэг session-тэй тул
 гурван эрхийг зэрэг турших бол өөр browser / incognito цонх ашиглана.
 
+### Хуурамч IoT өгөгдөл (симулятор) — `scripts/simulate.js`
+
+Жинхэнэ мэдрэгч байхгүй тул симулятор тэдгээрийн оронд ажиллана. Жинхэнэ төхөөрөмжтэй **яг ижил API**
+(`/api/iot/*`, `X-Device-Id` / `X-Device-Key`) ашиглана:
+
+```
+simulate.js ──HTTP──▶ /api/iot/* ──▶ D1 / SQLite ──▶ LiveHub (DO) ══WebSocket══▶ admin / staff / resident
+```
+
+- Админаар нэвтэрч 22 хуурамч төхөөрөмж бүртгэнэ (10 зогсоол, 3 гэрэл, 3 ус алдалтын мэдрэгч + хавхлага,
+  3 тоолуур). Түлхүүрүүд `.sim-devices.json`-д (git-д орохгүй).
+- 3 сек тутам: машин орох/гарах, тоолуурын заалт өсөх, гэрэл унтрах. 45 сек тутам ус алдалт → хавхлага
+  серверээс «хаа» командыг 5 сек тутам татаж, гүйцэтгээд хариу илгээнэ (бүх урсгал автоматаар).
+- Засвар нь дуусаагүй айлд дахин ус алддаггүй, унтарсан гэрэл дахин «унтардаггүй» тул бүх мэдрэгч ашиглагдаж
+  дуусвал өөр айл / гэрэлд **шинэ мэдрэгч автоматаар нэмнэ** → мэдэгдэл тасралтгүй гарна.
+- Өөрчлөлт бүрт LiveHub бүх нээлттэй хуудас руу `{type:'sync'}` илгээж, дэлгэц шууд шинэчлэгдэнэ.
+- **60 минутын дараа өөрөө зогсоно** — мартаж орхивол Cloudflare-ийн үнэгүй багцын өдрийн хязгаар
+  (100 000 хүсэлт) дуусахгүй. Ачаалал ≈ 3 000 хүсэлт/цаг.
+
+```
+npm start                                        # 1-р терминал: Node server (http://localhost:8080)
+npm run sim                                      # 2-р терминал: демо «Нарны хотхон», admin / admin2026
+
+npm run cf:dev                                   # эсвэл WebSocket-тэй локал Worker (http://127.0.0.1:8787)
+npm run sim -- --url http://127.0.0.1:8787 --login <админ> --pw <нууц үг>
+```
+
+| Сонголт            | Утга                                                   | Анхдагч                 |
+| ------------------ | ------------------------------------------------------ | ----------------------- |
+| `--url`            | сервер                                                 | `http://localhost:8080` |
+| `--cx`             | хотхоны id (`/api/complexes`-оос)                      | эхний хотхон            |
+| `--login` · `--pw` | админы нэвтрэх нэр, нууц үг                            | `admin` · `admin2026`   |
+| `--every`          | үйл явдлын давтамж, сек                                | 3                       |
+| `--leak`           | ус алдалт хэдэн сек тутам (0 = унтраах)                | 45                      |
+| `--minutes`        | хэдэн минутын дараа зогсох (0 = зогсохгүй)             | 60                      |
+| `--reset`          | хуучин хуурамч төхөөрөмжүүдийг устгаад шинээр бүртгэнэ | —                       |
+
+**Хаана харагдах вэ:** ус алдалт, гэрэл → мэдэгдэл (хонх, toast, Windows мэдэгдэл) + «Ус алдалт» хуудас ·
+машин → «Зогсоол» · заалт → «Санхүү → Тоолуур». Зогсоол, тоолуур мэдэгдэл үүсгэдэггүй (өдөрт хэдэн зуун
+удаа гардаг тул админыг спамдахгүй).
+
+**Ажиллахгүй бол:**
+
+| Шинж                                                        | Шалтгаан → засвар                                                                                    |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Терминалын эхний мөрийн хотхон ≠ browser-т нэвтэрсэн хотхон | `--cx <id> --login --pw`-ээр зөв хотхоныг заа (өөрийн бүртгүүлсэн СӨХ бол заавал)                    |
+| Консолд `net::ERR_INTERNET_DISCONNECTED`                    | DevTools «Offline» / throttling асаалттай → Network таб → **No throttling** (эсвэл DevTools-ийг хаа) |
+| Консолд `WebSocket … 404`                                   | `npm start` дээр хэвийн (WebSocket байхгүй, 5 сек polling)                                           |
+| `Хотхон алга`                                               | `cf:dev`-ийн локал D1 хоосон → «Шинэ СӨХ бүртгүүлэх»-ээр хотхон үүсгэ                                |
+| `401` / төхөөрөмж танигдсангүй                              | DB шинэчлэгдсэн → `--reset`                                                                          |
+
+> Жинхэнэ сайт руу (`--url https://…workers.dev`) зөвхөн үзүүлэх үедээ ажиллуул — хуурамч ус алдалт,
+> заалт, мэдэгдэл production DB-д үлдэнэ. Туршихдаа `npm start` эсвэл `cf:dev` ашигла.
+
+Жинхэнэ төхөөрөмж (ESP32 г.м.) холбоход зөвхөн энэ скриптийг солино — сервер, browser-ийн код өөрчлөгдөхгүй.
+
+### Мэдэгдэл (`js/shell.js`)
+
+Шинэ мэдэгдэл (ус алдалт, хүсэлт, төлбөр, гэрэл…) ирэхэд:
+
+| Хуудасны байдал                | Юу гарах вэ                                                                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Таб нээлттэй, харагдаж байна   | Апп доторх **toast** (баруун доод буланд, 3 хүртэлх мэдэгдэл ээлжлэн)                                                                                                 |
+| Өөр таб / өөр програм идэвхтэй | **Windows / macOS-ийн мэдэгдэл** — дарвал апп руу буцаж тухайн хуудас нээгдэнэ. Ус алдалт хэрэглэгч хаах хүртэл үлдэнэ. 3-аас олон бол «N шинэ мэдэгдэл» гэж нэгтгэнэ |
+
+- **Идэвхжүүлэх:** хонх → «Мэдэгдэл» → **Идэвхжүүлэх** → browser-ийн асуултад **Allow**.
+  Block хийсэн бол хаягийн мөрний 🔒 → Notifications → Allow.
+- Windows: Settings → System → Notifications-д browser асаалттай, **Do not disturb / Focus assist** унтраалттай байх.
+- Зөвхөн сайтын таб нээлттэй үед ажиллана. Browser бүрэн хаалттай үед ирэх мэдэгдэлд Service Worker +
+  Web Push хэрэгтэй (цаашдын ажил).
+- `npm start` дээр таб нуугдсан үед 30 сек хүртэл хоцорно (polling); `cf:dev` / Cloudflare дээр WebSocket-оор шууд.
+
 ### Хотхоны самбар — Cloudflare edge лаб (`edge.html`)
 
 Cloudflare-ийн 5 үйлчилгээг нэг хуудсанд ашигласан жишээ. Үндсэн системтэй нэг D1-д, тусдаа хүснэгт (`/api/edge/*`),
 нэвтрэлт шаардахгүй. Browser-оор: `http://127.0.0.1:8787/edge` (локал) · `…workers.dev/edge`.
 
-| Үйлчилгээ | Юунд | Код |
-|---|---|---|
-| **Worker** | API endpoint (`/api/edge/*`), алдаа, `X-Edge-Time`/`X-Edge-Colo` толгой | `worker/edge/index.js` |
-| **D1** (`env.DB`) | Зарлалын SQL хүснэгт — INSERT/SELECT/UPDATE/DELETE … RETURNING | `migrations/0001_board.sql` |
-| **R2** (`env.FILES`) | Хэрэглэгчийн зураг (≤5MB, JPG/PNG/WEBP/GIF), ETag/304 | `POST /upload`, `GET /files/<key>` |
-| **KV** (`env.KV`) | Зарлалын жагсаалтын кэш 60 сек (`X-Cache: HIT/MISS`) + баннер | `GET /posts`, `GET/PUT /banner` |
-| **Durable Object** (`env.CHAT`) | WebSocket чат (өрөө бүр нэг объект, SQLite-д 50 мессеж) + самбарын realtime мэдэгдэл | `worker/edge/chat-room.js` |
+| Үйлчилгээ                       | Юунд                                                                                 | Код                                |
+| ------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------- |
+| **Worker**                      | API endpoint (`/api/edge/*`), алдаа, `X-Edge-Time`/`X-Edge-Colo` толгой              | `worker/edge/index.js`             |
+| **D1** (`env.DB`)               | Зарлалын SQL хүснэгт — INSERT/SELECT/UPDATE/DELETE … RETURNING                       | `migrations/0001_board.sql`        |
+| **R2** (`env.FILES`)            | Хэрэглэгчийн зураг (≤5MB, JPG/PNG/WEBP/GIF), ETag/304                                | `POST /upload`, `GET /files/<key>` |
+| **KV** (`env.KV`)               | Зарлалын жагсаалтын кэш 60 сек (`X-Cache: HIT/MISS`) + баннер                        | `GET /posts`, `GET/PUT /banner`    |
+| **Durable Object** (`env.CHAT`) | WebSocket чат (өрөө бүр нэг объект, SQLite-д 50 мессеж) + самбарын realtime мэдэгдэл | `worker/edge/chat-room.js`         |
 
 Урсгал: зураг → R2 → түлхүүр → зарлал D1-д → KV кэш устгана → DO «board» өрөөгөөр бүх нээлттэй
 browser-т шууд түлхэнэ. (KV нь эцсийн дүндээ тогтвортой — өөр дата төвд 60 сек хуучин байж болох тул

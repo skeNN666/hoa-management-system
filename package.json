@@ -6,6 +6,7 @@
     "start": "node server/server.js",
     "build": "node scripts/build.js",
     "seed": "node server/seed.js",
+    "sim": "node scripts/simulate.js",
     "migrate": "node -e \"require('./server/db').ready().then(()=>require('./server/db').close())\"",
     "test": "node tests/layout.test.js && node tests/accounts.test.js && node tests/server.test.js && node tests/edge.test.js && node tests/d1.test.js",
     "format": "npx prettier@3.3.3 --write \"css/**/*.css\" \"js/**/*.js\" \"*.html\" \"server/**/*.js\" \"scripts/*.js\" \"worker/*.js\" \"tests/*.js\"",

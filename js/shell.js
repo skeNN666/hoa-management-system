@@ -211,6 +211,7 @@
           app.refresh(['nav']);
         },
         readAll: () => S.readAll(cfg.role),
+        osNotif: askOS,
       },
       cfg.actions,
     );
@@ -232,7 +233,43 @@
     return app;
   }
 
-  /** Өөр таб (ажилтан, удирдлага, систем)-аас шинэ мэдэгдэл ирмэгц тэр дороо toast гаргана */
+  /* ---------- Шинэ мэдэгдэл: апп доторх toast + үйлдлийн системийн (OS) мэдэгдэл ----------
+     • Хуудас нээлттэй, харагдаж байвал → toast (хэд ирвэл ээлжлэн, 3 хүртэл).
+     • Таб нуугдсан / өөр цонх идэвхтэй бол → Windows / macOS / Android-ийн жинхэнэ мэдэгдэл
+       (утасны notif шиг дэлгэцийн буланд гарна, дарвал апп руу буцна).
+     OS мэдэгдэлд хэрэглэгч зөвшөөрөх ёстой: «Мэдэгдэл» хуудсанд «Идэвхжүүлэх» товч бий.
+     Анхаар: энэ нь хуудас (таб) нээлттэй үед л ажиллана. Browser бүрэн хаалттай үед ирэх
+     мэдэгдэлд Service Worker + Web Push хэрэгтэй. */
+  const canOS = () => typeof window.Notification === 'function';
+  const osOn = () => canOS() && Notification.permission === 'granted';
+
+  let queue = [],
+    showing = false;
+  function nextToast() {
+    if (!queue.length) return (showing = false);
+    showing = true;
+    const n = queue.shift();
+    Nar.toast(n.t, n.s, n.k);
+    setTimeout(nextToast, 3600); // toast 3.4 сек харагдана
+  }
+
+  function osNotify(n, role) {
+    try {
+      const x = new Notification(n.t, {
+        body: n.s,
+        tag: 'sokh-' + role + '-' + n.id, // ижил мэдэгдэл давхардахгүй
+        icon: (document.querySelector('link[rel=icon]') || {}).href || undefined,
+        lang: 'mn',
+        requireInteraction: n.k === 'bad', // ус алдалт г.м. яаралтайг хэрэглэгч хаах хүртэл үлдээнэ
+      });
+      x.onclick = () => {
+        window.focus();
+        location.hash = '#/' + (n.link || 'notifications');
+        x.close();
+      };
+    } catch (e) {}
+  }
+
   function watchNotifs(role) {
     const top = () => (S.state.notifs[role][0] || {}).id;
     let seen = top();
@@ -245,14 +282,47 @@
         if (n.from !== role) fresh.push(n);
       }
       seen = list[0].id;
-      if (fresh.length) {
-        const n = fresh[0];
-        Nar.toast(
-          n.t,
-          n.s + (fresh.length > 1 ? ' · +' + (fresh.length - 1) + ' мэдэгдэл' : ''),
-          n.k,
-        );
+      if (!fresh.length) return;
+      fresh.reverse(); // хуучнаас нь шинэ рүү
+
+      if (document.hidden && osOn()) {
+        // таб нуугдсан → OS мэдэгдэл (хэт олон бол нэгтгэнэ)
+        if (fresh.length <= 3) fresh.forEach((n) => osNotify(n, role));
+        else
+          osNotify(
+            {
+              id: 'many-' + Date.now(),
+              k: 'acc',
+              t: fresh.length + ' шинэ мэдэгдэл',
+              s: fresh[fresh.length - 1].t,
+            },
+            role,
+          );
+        return;
       }
+      // хуудас харагдаж байна → toast ээлжлэн
+      const shown = fresh.slice(-3);
+      if (fresh.length > 3)
+        shown[0] = { ...shown[0], s: shown[0].s + ' · +' + (fresh.length - 3) + ' мэдэгдэл' };
+      queue = queue.concat(shown).slice(-3);
+      if (!showing) nextToast();
+    });
+  }
+
+  /** «Идэвхжүүлэх» товч → browser-ийн зөвшөөрөл асууна (хэрэглэгч дарсан үед л асуух ёстой) */
+  function askOS() {
+    if (!canOS()) return Nar.toast('Энэ browser мэдэгдэл дэмждэггүй', '', 'warn');
+    Notification.requestPermission().then((p) => {
+      if (p === 'granted') {
+        Nar.toast('Мэдэгдэл идэвхжлээ', 'Өөр цонхонд байхад ч дэлгэцийн буланд гарна', 'ok');
+        osNotify({ id: 'test', k: 'ok', t: 'СӨХ Platform', s: 'Мэдэгдэл ингэж харагдана' }, 'test');
+      } else if (p === 'denied')
+        Nar.toast(
+          'Мэдэгдэл хаалттай',
+          'Browser-ийн хаягийн мөрний 🔒 → Notifications → Allow',
+          'warn',
+        );
+      Shell.refresh(['notifs']);
     });
   }
 
@@ -264,6 +334,19 @@
         <h2 class="h2">Мэдэгдэл</h2>
         <button class="link" data-act="readAll">Бүгдийг уншсан</button>
       </div>
+      ${canOS() && Notification.permission !== 'granted'
+        ? html`<div class="flex ic g3 p3 soft-box mb2">
+            ${ic('bell', 18)}
+            <span class="grow t13"
+              >${Notification.permission === 'denied'
+                ? 'Мэдэгдэл хаалттай байна. Хаягийн мөрний 🔒 дээр дарж Notifications-ийг Allow болгоно уу.'
+                : 'Өөр цонхонд байхад ч ус алдалт, хүсэлт зэрэг мэдэгдэл дэлгэцийн буланд гарч ирнэ.'}</span
+            >
+            ${Notification.permission === 'denied'
+              ? ''
+              : html`<button class="btn s p" data-act="osNotif">Идэвхжүүлэх</button>`}
+          </div>`
+        : ''}
       ${list.map(
         (n) =>
           html`<sokh-alert
