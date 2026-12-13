@@ -79,10 +79,8 @@
   const SENSOR_COL = {
     off: '#64748B',
     low: '#F0B03E',
-    free: '#3DDC84',
-    get busy() {
-      return BAD();
-    },
+    free: '#22C55E',
+    busy: '#EF3B45', // LED-ийн улаан — theme-ээс хамаарахгүй, үргэлж тод
   };
   const sensorColor = (sens, stt) =>
     sens === 'off' || sens === 'low'
@@ -383,7 +381,8 @@
       const want = new Map();
       list.forEach((sl) => {
         target[sl.id] = targetOf(sl);
-        if (sl.st === 1 || sl.st === 2) want.set(sl.id, sl.mine ? '#0A72B8' : sl.color);
+        if (sl.st === 1 || sl.st === 2)
+          want.set(sl.id, sl.mine ? '#0A72B8' : o.carColor ? o.carColor(sl) : sl.color);
       });
       const r = pk.sync(want, animate);
       r.arr.forEach((id) => busy.add(id));
@@ -394,6 +393,96 @@
     }
     return { sync, pads, disp, cars: pk.cars };
   }
+
+  /* ---------- зогсоолын дугаар газар дээр будсан мэт (canvas texture) ----------
+     HTML шошгоос хөнгөн (96 зогсоол = 96 DOM элемент байхгүй), камер эргэхэд газартай хамт эргэнэ. */
+  const numTex = new Map();
+  function numberTex(txt, garage) {
+    const k = txt + ':' + (garage || '');
+    if (numTex.has(k)) return numTex.get(k);
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 80;
+    const g = c.getContext('2d');
+    g.font = '700 58px Inter, "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 8;
+    g.strokeStyle = garage === 'ink' ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.35)';
+    g.strokeText(txt, 80, 42);
+    g.fillStyle = garage === 'ink' ? '#59606A' : garage ? '#FFD45A' : '#FAFAF4';
+    g.fillText(txt, 80, 42);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
+    numTex.set(k, t);
+    return t;
+  }
+  const numGeo = {};
+  /** w — өргөн (м). Текстийн дээд тал −z руу; flip=true бол +z руу (эгнээний нөгөө тал) */
+  function numberMesh(txt, w, flip, garage) {
+    const geo = numGeo[w] || (numGeo[w] = new THREE.PlaneGeometry(w, w / 2).rotateX(-Math.PI / 2));
+    geo.userData.keep = true;
+    const m = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({
+        map: numberTex(txt, garage),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    if (flip) m.rotation.y = Math.PI;
+    m.renderOrder = 3;
+    return m;
+  }
+  const esc = (v) =>
+    String(v == null ? '' : v).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  const ST_NAME = {
+    free: 'Сул',
+    occ: 'Эзэлсэн',
+    guest: 'Зочин · түр',
+    res: 'Захиалсан',
+    mine: 'Таных',
+    own: 'Түрээсийн · сул',
+  };
+  /** Дарсан зогсоолын popup-ийн HTML (number, төлөв, машин, айл, мэдрэгч) */
+  function slotPopHtml(sl) {
+    const k = targetOf(sl);
+    const rows = [
+      ['Төлөв', ST_NAME[k]],
+      sl.plate && sl.plate !== '•••• •••' ? ['Машин', sl.plate] : null,
+      sl.own && sl.own !== 'x'
+        ? ['Түрээслэгч', sl.own.replace('-', '-р байр ') + ' тоот']
+        : sl.own === 'x'
+          ? ['Түрээс', 'Айлд хуваарилсан']
+          : null,
+      sl.fee ? ['Сарын төлбөр', '₮' + Number(sl.fee).toLocaleString('en-US')] : null,
+      [
+        'Мэдрэгч',
+        sl.sens === 'off' ? 'Холбогдохгүй' : sl.sens === 'low' ? 'Цэнэг ' + sl.bat + '%' : 'Онлайн',
+      ],
+    ].filter(Boolean);
+    return (
+      '<div class="p3-pop-h"><b class="p3-pop-n">' +
+      esc(sl.id) +
+      '</b><span class="p3-pop-st" style="background:' +
+      ST_COL[k] +
+      '">' +
+      esc(ST_NAME[k]) +
+      '</span></div>' +
+      rows
+        .slice(1)
+        .map(
+          (r) =>
+            '<div class="p3-pop-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>',
+        )
+        .join('')
+    );
+  }
+  const popKey = (sl) => [sl.st, sl.plate, sl.own, sl.sens, sl.mine, sl.fee].join('|');
 
   const WALLS = ['#EEE9E0', '#E3E8EE', '#F0E6DA', '#E6EBE3', '#EDE3E5', '#E2E7F0'];
   const shade = (hex, k) => {
@@ -432,6 +521,18 @@
         g.fillStyle = night ? '#2A3048' : '#55606E';
         g.fillRect(x0 + 31, y0 + 11, 2, 40);
         g.fillRect(x0 + 10, y0 + 36, 44, 2);
+        // тагт: шилэн хашлага + бетон хавтан (зүүн баганад) — орчин үеийн орон сууц
+        if (i === 0) {
+          g.fillStyle = night ? 'rgba(160,190,255,0.18)' : 'rgba(235,245,255,0.55)';
+          g.fillRect(x0 + 4, y0 + 38, 56, 16);
+          g.fillStyle = shade(wall, night ? -0.1 : 0.06);
+          g.fillRect(x0 + 2, y0 + 53, 60, 4);
+          g.fillStyle = night ? '#3A4266' : '#8A939E';
+          g.fillRect(x0 + 4, y0 + 37, 56, 1.5);
+        }
+        // хана хоорондын нарийн босоо хүрээ
+        g.fillStyle = shade(wall, -0.03);
+        g.fillRect(x0 + 62, y0, 2, 64);
       }
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -470,9 +571,10 @@
     const K = Math.max(1, MW / 84, MD / 64); // том хотхонд камер холдоно
     const B = Nar3D.stage(host, [62 * K, 72 * K, 84 * K], {
       target: [0, 2, 2],
-      min: 45,
+      min: 30,
       max: 180 * K,
       maxPolar: Math.PI / 2.25,
+      bounds: [MW / 2, MD / 2],
     });
     const { scene } = B;
     const fogC = new THREE.Color();
@@ -488,6 +590,10 @@
     const SH = Math.max(MW, MD) / 2 + 8;
     Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, far: 200 * K });
     scene.add(sun);
+    // эсрэг талын зөөлөн гэрэл — сүүдэртэй фасад хэт харанхуй болохгүй
+    const fill = new THREE.DirectionalLight('#CFE0FF', 0.35);
+    fill.position.set(-30 * K, 25 * K, -20 * K);
+    scene.add(fill);
     const ground = new THREE.Group(),
       blds = new THREE.Group(),
       lightsG = new THREE.Group(),
@@ -548,6 +654,7 @@
         padY: 0.375,
         opacity: 0.8,
         carScale: 0.7,
+        click: true,
         ex,
         xx: ex,
         // замаас зогсоолын талбай руу өгсөх налуу
@@ -567,7 +674,7 @@
           ];
         },
       });
-      return { l, spots, ctl, pos: Layout.lotSpots(l) };
+      return { l, spots, ctl, pos: Layout.lotSpots(l), nums: {} };
     });
     let lotInit = false;
 
@@ -759,15 +866,45 @@
           st === 'off' ? (Math.sin(t * 6) > 0 ? 2.2 : 0.1) : Math.sin(t * 9) > 0 ? 1.6 : 0.3;
       });
     });
+    // дарсан зогсоол → дугаар, төлөв, дэлгэрэнгүй popup (Зогсоол хуудастай ижил өгөгдөл)
+    let slotById = new Map(),
+      popSlot = null,
+      popSig = '';
+    const lotSpot = (id) => {
+      for (const o of lots) if (o.spots[id]) return o.spots[id];
+      return null;
+    };
+    function showSlotPop(id) {
+      const sl = slotById.get(id),
+        a = lotSpot(id);
+      if (!sl || !a) return B.popup(null);
+      popSlot = id;
+      popSig = popKey(sl);
+      B.popup(slotPopHtml(sl), [a.x, 1.6, a.z], () => (popSlot = null));
+    }
     B.onClick = (c) => {
-      if (!c) return opts.onSelectB(null);
+      if (!c) {
+        if (popSlot) {
+          popSlot = null;
+          B.popup(null);
+        }
+        return opts.onSelectB(null);
+      }
       if (c[0] === 'b') opts.onSelectB(c[1]);
       if (c[0] === 'l') opts.onSelectLight(c[1]);
+      if (c[0] === 's') {
+        showSlotPop(c[1]);
+        if (opts.onPickSlot) opts.onPickSlot(slotById.get(c[1]));
+      }
     };
     const refreshClickables = () => {
       B.clickables.length = 0;
       blds.children.forEach((g) => B.clickables.push(g));
       lightsG.children.forEach((g) => B.clickables.push(g));
+      lots.forEach((o) => {
+        Object.values(o.ctl.pads).forEach((p) => B.clickables.push(p.mesh));
+        o.ctl.cars.forEach((c) => B.clickables.push(c));
+      });
     };
 
     /* ---------- газар: зүлэг, бетон талбай, зам, тоглоом/спорт талбай, зогсоол ---------- */
@@ -913,8 +1050,164 @@
             add(plane(0.08, 2.2, white), l.x + 0.4 + c * Layout.SPOT_W, 0.37, z, 1);
         }
       });
+
+      /* ---------- явган хүний зам (замын хоёр талд, хашлага чулуутай) ---------- */
+      const walkTex = Nar3D.grainTexture(night ? '#3A4160' : '#D9D4CA', 12, 8);
+      const walkM = mat('#fff', { map: walkTex, roughness: 0.95 });
+      const curbM = mat(night ? '#4A5276' : '#B9B4AA', { roughness: 0.8 });
+      const SW = 1.7; // явган замын өргөн
+      LY.roads.forEach((rd) => {
+        const h = isH(rd);
+        const len = h ? Math.abs(rd.x2 - rd.x1) : Math.abs(rd.z2 - rd.z1);
+        const cx0 = (rd.x1 + rd.x2) / 2,
+          cz0 = (rd.z1 + rd.z2) / 2;
+        [-1, 1].forEach((sg) => {
+          const off = rd.w / 2 + SW / 2 + 0.12;
+          const sw = box(h ? len : SW, 0.1, h ? SW : len, walkM);
+          sw.position.set(h ? cx0 : rd.x1 + sg * off, 0.05, h ? rd.z1 + sg * off : cz0);
+          sw.receiveShadow = true;
+          ground.add(sw);
+          const cb = box(h ? len : 0.18, 0.16, h ? 0.18 : len, curbM);
+          cb.position.set(
+            h ? cx0 : rd.x1 + sg * (rd.w / 2 + 0.06),
+            0.08,
+            h ? rd.z1 + sg * (rd.w / 2 + 0.06) : cz0,
+          );
+          cb.receiveShadow = true;
+          ground.add(cb);
+        });
+      });
+
+      /* ---------- орц бүрээс зам руу хүрэх явган зам + сандал, бут, цэцгийн мандал ---------- */
+      const bushes = [],
+        flowers = [],
+        benches = [];
+      const roadDist = (d) => {
+        let best = 14;
+        LY.roads.forEach((rd) => {
+          const h = isH(rd);
+          if (d.dir[1] !== 0 && h) {
+            const x0 = Math.min(rd.x1, rd.x2),
+              x1 = Math.max(rd.x1, rd.x2);
+            const dz = (rd.z1 - d.z) * d.dir[1];
+            if (d.x > x0 && d.x < x1 && dz > 0) best = Math.min(best, dz - rd.w / 2 - SW - 0.1);
+          }
+          if (d.dir[0] !== 0 && !h) {
+            const z0 = Math.min(rd.z1, rd.z2),
+              z1 = Math.max(rd.z1, rd.z2);
+            const dx = (rd.x1 - d.x) * d.dir[0];
+            if (d.z > z0 && d.z < z1 && dx > 0) best = Math.min(best, dx - rd.w / 2 - SW - 0.1);
+          }
+        });
+        return Math.max(1.2, best);
+      };
+      D_B.forEach((b) => {
+        Layout.doorsOf(b).forEach((d, k) => {
+          const [dx, dz] = d.dir;
+          const len = roadDist(d);
+          const p = box(dx ? len : 2.2, 0.08, dx ? 2.2 : len, walkM);
+          p.position.set(d.x + (dx * len) / 2 - dx * 0.3, 0.04, d.z + (dz * len) / 2 - dz * 0.3);
+          p.receiveShadow = true;
+          ground.add(p);
+          // замын хоёр талд бут, цэцгийн мандал
+          [-1, 1].forEach((sg) => {
+            const px = dx ? 0 : sg * 1.9,
+              pz = dz ? 0 : sg * 1.9;
+            for (let j = 0; j < Math.min(3, Math.floor(len / 1.4)); j++) {
+              const t = 0.8 + j * 1.4;
+              bushes.push([d.x + px + dx * t, d.z + pz + dz * t, 0.42 + ((j + k) % 3) * 0.08]);
+            }
+            flowers.push([
+              d.x + px * 1.35 - dx * 0.2,
+              d.z + pz * 1.35 - dz * 0.2,
+              dx ? 0.7 : 1.6,
+              dx ? 1.6 : 0.7,
+            ]);
+          });
+          if (k === 0 && len > 3)
+            benches.push([
+              d.x + (dz ? 4.2 : dx * 2.2),
+              d.z + (dx ? 4.2 : dz * 2.2),
+              dx ? 0 : Math.PI / 2,
+            ]);
+        });
+      });
+      LY.parks.forEach((pk) => {
+        benches.push(
+          [pk.x + pk.w / 2, pk.z - 1.2, 0],
+          [pk.x + pk.w / 2, pk.z + pk.d + 1.2, Math.PI],
+        );
+      });
+      const tmp = new THREE.Object3D();
+      if (bushes.length) {
+        const im = new THREE.InstancedMesh(
+          new THREE.IcosahedronGeometry(1, 1),
+          mat(night ? '#22452F' : '#4E9A45', { flatShading: true, roughness: 0.95 }),
+          bushes.length,
+        );
+        bushes.forEach(([x, z, r], i) => {
+          tmp.position.set(x, r * 0.7, z);
+          tmp.scale.set(r, r * 0.8, r);
+          tmp.rotation.set(0, i, 0);
+          tmp.updateMatrix();
+          im.setMatrixAt(i, tmp.matrix);
+        });
+        im.castShadow = true;
+        ground.add(im);
+      }
+      if (flowers.length) {
+        const soil = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1, 0.22, 1),
+          mat(night ? '#3A2E2A' : '#6B4B3A', { roughness: 1 }),
+          flowers.length,
+        );
+        const bloom = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1, 0.12, 1),
+          mat(night ? '#7A4A6A' : '#F07FA0', { roughness: 0.9 }),
+          flowers.length,
+        );
+        flowers.forEach(([x, z, w, d], i) => {
+          tmp.rotation.set(0, 0, 0);
+          tmp.position.set(x, 0.11, z);
+          tmp.scale.set(w, 1, d);
+          tmp.updateMatrix();
+          soil.setMatrixAt(i, tmp.matrix);
+          tmp.position.set(x, 0.27, z);
+          tmp.scale.set(w * 0.86, 1, d * 0.86);
+          tmp.updateMatrix();
+          bloom.setMatrixAt(i, tmp.matrix);
+        });
+        ground.add(soil, bloom);
+      }
+      const benchM = mat(night ? '#5A4A3A' : '#A0714A', { roughness: 0.7 }),
+        legM = mat('#3A3F48', { metalness: 0.5, roughness: 0.4 });
+      benches.forEach(([x, z, ry]) => {
+        const g = new THREE.Group();
+        const seat = box(1.6, 0.08, 0.5, benchM);
+        seat.position.y = 0.45;
+        const back = box(1.6, 0.45, 0.07, benchM);
+        back.position.set(0, 0.72, -0.22);
+        [-0.7, 0.7].forEach((lx) => {
+          const leg = box(0.07, 0.45, 0.45, legM);
+          leg.position.set(lx, 0.22, 0);
+          g.add(leg);
+        });
+        g.add(seat, back);
+        g.position.set(x, 0.02, z);
+        g.rotation.y = ry;
+        g.traverse((m) => m.isMesh && (m.castShadow = true));
+        ground.add(g);
+      });
     }
 
+    const aoGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    aoGeo.userData.keep = true;
+    const aoM = new THREE.MeshBasicMaterial({
+      map: Nar3D.blob(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.55,
+    });
     function buildBuildings(s) {
       B.clear(blds);
       alarm = [];
@@ -963,6 +1256,7 @@
           emissiveIntensity: night ? 0.12 : 0,
         });
         const par = mat(night ? '#3A4266' : shade(wall, -0.1));
+        const bandM = mat(night ? '#454E78' : shade(wall, 0.05), { roughness: 0.7 });
         const g = new THREE.Group();
         const cx = b.x + w / 2,
           cz = b.z + d / 2;
@@ -989,6 +1283,17 @@
           pod.position.set(px, 0.62, pz);
           pod.castShadow = pod.receiveShadow = true;
           g.add(pod);
+          // газарт наалдсан зөөлөн сүүдэр (ambient occlusion-ийн оронд)
+          const ao = new THREE.Mesh(aoGeo, aoM);
+          ao.scale.set(q.w + 3.2, 1, q.d + 3.2);
+          ao.position.set(px, 0.012 - 0.3, pz);
+          g.add(ao);
+          // давхар хоорондын хэвтээ туузан хүрээ (4 давхар тутам) — орчин үеийн фасад
+          for (let f = 4; f < b.fl; f += 4) {
+            const band = box(q.w + 0.08, 0.14, q.d + 0.08, bandM);
+            band.position.set(px, 0.6 + f * FLOOR_H, pz);
+            g.add(band);
+          }
           [
             [q.w, 0.4, 0.16, 0, q.d / 2],
             [q.w, 0.4, 0.16, 0, -q.d / 2],
@@ -1028,7 +1333,10 @@
         // орц бүрт саравч + гэрэлтэй хаалга (layout-ын door тал руу, entr тоогоор)
         const [dx, dz] = DOOR[b.door] || DOOR.s;
         const canM = mat('#F2F2EE', { roughness: 0.4 }),
-          doorM = mat('#FFE7B0', { emissive: '#FFD27A', emissiveIntensity: night ? 1.4 : 0.35 });
+          doorM = mat('#FFE7B0', { emissive: '#FFD27A', emissiveIntensity: night ? 1.4 : 0.35 }),
+          frameM = mat('#2E343E', { roughness: 0.4, metalness: 0.5 }),
+          stepM = mat(night ? '#4A5276' : '#CFCAC0', { roughness: 0.9 }),
+          lampM = mat('#FFF1C8', { emissive: '#FFD58A', emissiveIntensity: night ? 2.4 : 0.4 });
         Layout.doorsOf(b).forEach((q) => {
           const ox = q.x - cx - dx * 0.9,
             oz = q.z - cz - dz * 0.9; // ханан дээрх цэг
@@ -1040,6 +1348,29 @@
           door.position.set(ox + dx * 0.21, 0.62, oz + dz * 0.21);
           door.rotation.y = Math.atan2(dx, dz);
           g.add(door);
+          // хаалганы хүрээ, шат, хананы 2 гэрэл
+          const frame = box(dx ? 0.06 : 1.7, 1.35, dx ? 1.7 : 0.06, frameM);
+          frame.position.set(ox + dx * 0.17, 0.7, oz + dz * 0.17);
+          g.add(frame);
+          [0, 1].forEach((k) => {
+            const st = box(dx ? 0.45 : 2.4, 0.11, dx ? 2.4 : 0.45, stepM);
+            st.position.set(
+              ox + dx * (0.45 + k * 0.42),
+              0.055 - 0.3 + (1 - k) * 0.11,
+              oz + dz * (0.45 + k * 0.42),
+            );
+            st.receiveShadow = true;
+            g.add(st);
+          });
+          [-1, 1].forEach((sg) => {
+            const lamp = box(0.14, 0.22, 0.14, lampM);
+            lamp.position.set(
+              ox + dx * 0.3 + (dz ? sg * 1.05 : 0),
+              1.15,
+              oz + dz * 0.3 + (dx ? sg * 1.05 : 0),
+            );
+            g.add(lamp);
+          });
         });
         if (s.mode === 'leak' && leakB.has(b.n)) {
           alarm.push(main.m);
@@ -1187,10 +1518,25 @@
         lots.forEach((o) => {
           const list = all.slice(off, off + o.l.n);
           off += o.l.n;
-          list.forEach((sl, i) => (o.spots[sl.id] = o.pos[i]));
+          list.forEach((sl, i) => {
+            o.spots[sl.id] = o.pos[i];
+            slotById.set(sl.id, sl);
+            // газар дээр будсан дугаар (нэг л удаа)
+            if (!o.nums[sl.id] && o.pos[i]) {
+              const a = o.pos[i];
+              const sg = Math.sign(a.az - a.z) || 1;
+              const m = numberMesh(sl.id, 1.5, sg < 0);
+              m.position.set(a.x, 0.39, a.z + sg * 0.62);
+              deco.add(m);
+              o.nums[sl.id] = m;
+            }
+          });
           o.ctl.sync(list, lotInit);
         });
         lotInit = true;
+        refreshClickables();
+        if (popSlot && slotById.get(popSlot) && popKey(slotById.get(popSlot)) !== popSig)
+          showSlotPop(popSlot);
       }
       // хөтөч — төлбөр төлөөгүй айлтай байрнууд
       debtInfo = D_B.map((b, i) => {
@@ -1230,35 +1576,32 @@
     const FW = cols * sw + 19, // шалны өргөн
       FD = total + 12.4; // шалны гүн
     const K = Math.max(1, FW / 74, FD / 56);
-    const B = Nar3D.stage(host, [40 * K, 62 * K, 72 * K], {
-      target: [0, 0, 0],
-      min: 40,
+    // ойрхон, дээрээс ташуу (жишээ зураг шиг) — машин, LED тод харагдана
+    const B = Nar3D.stage(host, [16 * K, 36 * K, 44 * K], {
+      target: [0, 0, 2],
+      min: 18,
       max: 190 * K,
       maxPolar: Math.PI / 2.3,
       narrow: 2.05,
+      bounds: [FW / 2, FD / 2],
     });
     const { scene } = B;
-    scene.background = Nar3D.skyTexture(
-      garage
-        ? [
-            [0, '#1C2027'],
-            [1, '#3A3F48'],
-          ]
-        : [
-            [0, '#9CCBEE'],
-            [0.6, '#DDEBF3'],
-            [1, '#F1EEE6'],
-          ],
-    );
-    scene.fog = new THREE.Fog(garage ? '#2E333B' : '#E9EEF0', 130 * K, 280 * K);
-    scene.add(
-      new THREE.HemisphereLight('#fff', garage ? '#22262C' : '#C9BFA8', garage ? 0.6 : 0.9),
-    );
-    const sun = new THREE.DirectionalLight(garage ? '#E8F0FF' : '#FFF4E2', garage ? 0.7 : 1.6);
-    sun.position.set(20, 40, 15);
+    /* Гэрэлтэй дотоод зогсоол (жишээ зураг шиг): цайвар бетон шал, цагаан зураас, шар багана,
+       зогсоол бүрийн LED (ногоон — сул, улаан — машинтай), шалан дээрх шар сум,
+       хананд «Сул зогсоол» самбар, цэнхэр P тэмдэг. Гадна зогсоол, гараж хоёулаа ижил загвартай. */
+    scene.background = Nar3D.skyTexture([
+      [0, '#E6E9EC'],
+      [1, '#F5F6F7'],
+    ]);
+    scene.fog = new THREE.Fog('#EEF0F2', 150 * K, 320 * K);
+    scene.add(new THREE.HemisphereLight('#FFFFFF', '#B4BAC1', 1.05));
+    scene.add(new THREE.AmbientLight('#FFFFFF', 0.2));
+    const sun = new THREE.DirectionalLight('#FFFFFF', 0.95);
+    sun.position.set(16, 46, 30);
     sun.castShadow = true;
     sun.shadow.mapSize.set(SHADOW(), SHADOW());
     sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 4;
     const SH = Math.max(40, FW / 2 + 4),
       SV = Math.max(40, FD / 2 + 4);
     Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SV, bottom: -SV });
@@ -1277,126 +1620,212 @@
       scene.add(m);
       return m;
     };
-    const floorTex = Nar3D.grainTexture(garage ? '#878B92' : '#5E636D', 24, 10);
+    const floorTex = Nar3D.grainTexture('#CDD1D5', 8, 10);
     add(
       new THREE.Mesh(
         new THREE.PlaneGeometry(FW, FD),
-        mat('#fff', { map: floorTex, roughness: 0.92 }),
+        mat('#fff', { map: floorTex, roughness: 0.55, metalness: 0.05 }),
       ),
       0,
       0,
       0,
       1,
     );
-    const lineM = mat('#F4F4EE', { roughness: 0.6 });
-    const yellowM = mat('#F2C23A', { roughness: 0.6 });
-    // зогсоолын зураас + дугуй тогтоогч
-    const stopM = mat(garage ? '#C9CDD2' : '#D8D4CA', { roughness: 0.8 });
+    const lineM = mat('#FFFFFF', { roughness: 0.5 });
+    const yellowM = mat('#F2BE22', { roughness: 0.55 });
+    const baseM = mat('#3B4048', { roughness: 0.7 });
+    // шар багана (доод хэсэг нь бараан хамгаалалттай)
+    const pillar = (x, z, h = 4.4, w = 0.8) => {
+      const p = box(w, h, w, yellowM);
+      p.position.set(x, h / 2, z);
+      p.castShadow = true;
+      p.receiveShadow = true;
+      scene.add(p);
+      const b = box(w + 0.04, 0.35, w + 0.04, baseM);
+      b.position.set(x, 0.175, z);
+      scene.add(b);
+    };
+    // зогсоолын цагаан зураас + дугуй тогтоогч
+    const stopM = mat('#E3E5E8', { roughness: 0.8 });
     rowsZ.forEach((z0, r) => {
       const back = r % 2 === 0 ? z0 + 0.15 : z0 + sd - 0.15;
       for (let c = 0; c <= cols; c++)
         add(
-          new THREE.Mesh(new THREE.PlaneGeometry(0.14, sd), lineM),
+          new THREE.Mesh(new THREE.PlaneGeometry(0.16, sd), lineM),
           x0 + c * sw,
           0.012,
           z0 + sd / 2,
           1,
         );
-      add(new THREE.Mesh(new THREE.PlaneGeometry(cols * sw, 0.14), lineM), 0, 0.012, back, 1);
+      add(new THREE.Mesh(new THREE.PlaneGeometry(cols * sw, 0.16), lineM), 0, 0.012, back, 1);
       for (let c = 0; c < cols; c++) {
-        const s = box(sw * 0.42, 0.14, 0.26, stopM);
-        s.position.set(x0 + c * sw + sw / 2, 0.07, back + (r % 2 === 0 ? 0.55 : -0.55));
+        const s = box(sw * 0.42, 0.12, 0.24, stopM);
+        s.position.set(x0 + c * sw + sw / 2, 0.06, back + (r % 2 === 0 ? 0.55 : -0.55));
         s.castShadow = true;
         scene.add(s);
       }
     });
+    // эгнээн дээрх шар сум — машин явах чиглэл (орцноос гүн рүү)
+    const arrowGeo = (() => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-1.3, -0.2);
+      sh.lineTo(0.25, -0.2);
+      sh.lineTo(0.25, -0.6);
+      sh.lineTo(1.3, 0);
+      sh.lineTo(0.25, 0.6);
+      sh.lineTo(0.25, 0.2);
+      sh.lineTo(-1.3, 0.2);
+      sh.closePath();
+      return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
+    })();
     aisleZ.forEach((z) => {
-      for (let k = 0; k < Math.floor((FW - 4) / 4); k++)
-        add(
-          new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.2), garage ? yellowM : lineM),
-          -FW / 2 + 3 + k * 4,
-          0.012,
-          z,
-          1,
-        );
-      // гарц — "P" самбар, хаалт
-      const post = box(0.25, 2.2, 0.25, mat('#3A3F48', { metalness: 0.5, roughness: 0.4 }));
-      post.position.set(x0 - 8.6, 1.1, z - 2.4);
+      const n = Math.max(2, Math.floor((cols * sw) / 11));
+      for (let k = 0; k < n; k++) {
+        const ar = new THREE.Mesh(arrowGeo, yellowM);
+        ar.position.set(x0 + ((k + 0.5) * cols * sw) / n, 0.014, z);
+        ar.receiveShadow = true;
+        scene.add(ar);
+      }
+      // орц — хаалт
+      const post = box(0.3, 1.1, 0.3, yellowM);
+      post.position.set(x0 - 8.6, 0.55, z - 2.4);
       post.castShadow = true;
       scene.add(post);
-      const bar = box(0.12, 0.12, 4.2, mat(BAD()));
-      bar.position.set(x0 - 8.6, 2.15, z - 0.3);
+      const bar = box(0.12, 0.12, 4.2, mat('#F4F4F2'));
+      bar.position.set(x0 - 8.6, 1.05, z - 0.3);
       bar.rotation.x = -1.2; // өргөгдсөн (нээлттэй) хаалт
       scene.add(bar);
     });
-    if (garage) {
-      const wallM = mat('#B9BDC3', { roughness: 0.85 });
-      [
-        [0, -FD / 2 + 0.5, FW, 1],
-        [0, FD / 2 - 0.5, FW, 1],
-        [FW / 2 - 0.5, 0, 1, FD],
-      ].forEach(([x, z, w, d]) => {
-        const m = box(w, 3.6, d, wallM);
-        m.position.set(x, 1.8, z);
-        m.castShadow = m.receiveShadow = true;
-        scene.add(m);
-        const st = box(w === 1 ? 1.02 : w, 0.4, d === 1 ? 1.02 : d, yellowM);
-        st.position.set(x, 0.2, z);
-        scene.add(st);
+    // арын хана: цайвар саарал, доод тал нь бараан хүрээтэй, шар баганатай
+    const wallZ = -FD / 2 + 0.4;
+    const wall = box(FW, 5, 0.6, mat('#E7E9EC', { roughness: 0.9 }));
+    wall.position.set(0, 2.5, wallZ);
+    wall.receiveShadow = true;
+    scene.add(wall);
+    const skirt = box(FW, 0.4, 0.64, mat('#A3A9B0', { roughness: 0.8 }));
+    skirt.position.set(0, 0.2, wallZ);
+    scene.add(skirt);
+    for (let k = 0; k <= Math.floor(cols / 3); k++) pillar(x0 + k * 3 * sw, wallZ + 0.5, 5, 0.9);
+    // эгнээ хоорондох намхан хашлага + шар багана
+    midsZ.forEach((z) => {
+      const curb = box(cols * sw + 2, 0.22, 0.6, mat('#DADDE1', { roughness: 0.85 }));
+      curb.position.set(0, 0.11, z);
+      curb.receiveShadow = true;
+      scene.add(curb);
+      for (let k = 0; k <= Math.floor(cols / 3); k++) pillar(x0 + k * 3 * sw, z, 3.6, 0.7);
+    });
+
+    // «Сул зогсоол» самбар — эгнээ бүрийн (A, B, C…) сул зогсоолын тоо, ногоон дижитал тоогоор
+    const ROWL = 'ABCDEFGH';
+    const bc = document.createElement('canvas');
+    bc.width = 512;
+    bc.height = 104 + rows * 64;
+    const boardTex = new THREE.CanvasTexture(bc);
+    boardTex.encoding = THREE.sRGBEncoding;
+    boardTex.anisotropy = 4;
+    let boardSig = '';
+    function paintBoard(free) {
+      const sig = free.join(',');
+      if (sig === boardSig) return;
+      boardSig = sig;
+      const g = bc.getContext('2d');
+      g.fillStyle = '#1B2027';
+      g.fillRect(0, 0, bc.width, bc.height);
+      g.strokeStyle = '#47505B';
+      g.lineWidth = 8;
+      g.strokeRect(4, 4, bc.width - 8, bc.height - 8);
+      g.fillStyle = '#F4F6F8';
+      g.font = '700 40px Inter, "Segoe UI", Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('СУЛ ЗОГСООЛ', bc.width / 2, 52);
+      free.forEach((n, r) => {
+        const y = 104 + r * 64 + 26;
+        g.textAlign = 'left';
+        g.fillStyle = '#F4F6F8';
+        g.font = '700 46px Inter, "Segoe UI", Arial, sans-serif';
+        g.fillText(ROWL[r] || String(r + 1), 70, y);
+        g.textAlign = 'right';
+        g.fillStyle = n ? '#3DDC84' : '#FF5A5F';
+        g.font = '700 50px Consolas, "Courier New", monospace';
+        g.shadowColor = g.fillStyle;
+        g.shadowBlur = 14;
+        g.fillText(String(n), bc.width - 70, y);
+        g.shadowBlur = 0;
       });
-      midsZ.forEach((z) => {
-        const mid = box(cols * sw + 3, 2.8, 1, mat('#A5AAB1', { roughness: 0.85 }));
-        mid.position.set(0, 1.4, z);
-        mid.castShadow = true;
-        scene.add(mid);
-      });
-      rowsZ.forEach((z, r) => {
-        for (let k = 0; k <= cols / 2; k++) {
-          const p = box(0.8, 4.4, 0.8, mat('#C9CDD2', { roughness: 0.8 }));
-          p.position.set(x0 + k * 2 * sw, 2.2, r % 2 === 0 ? z - 0.7 : z + sd + 0.7);
-          p.castShadow = true;
-          scene.add(p);
-        }
-      });
-      aisleZ.forEach((z) => {
-        const nl = Math.min(4, Math.max(2, Math.round((cols * sw) / 13)));
-        for (let k = 0; k < nl; k++) {
-          const pl = new THREE.PointLight('#DDE8FF', 14, 18);
-          pl.position.set(x0 + 2 + (k * (cols * sw - 4)) / (nl - 1), 4.2, z);
-          scene.add(pl);
-        }
-      });
-    } else
-      midsZ.forEach((midZ) => {
-        const m = box(cols * sw + 5, 0.5, 2.2, mat('#9CC47C', { roughness: 0.95 }));
-        m.position.set(0, 0.25, midZ);
-        m.receiveShadow = true;
-        scene.add(m);
-        for (let k = 0; k < Math.floor((cols * sw) / 9) + 1; k++) {
-          const x = x0 + 0.6 + k * 9;
-          const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1, 6), mat('#6E5038'));
-          tr.position.set(x, 1, midZ);
-          const top = new THREE.Mesh(
-            new THREE.IcosahedronGeometry(0.95, 1),
-            mat(k % 2 ? '#6DB054' : '#5C9E48', { flatShading: true }),
-          );
-          top.position.set(x, 2.1, midZ);
-          tr.castShadow = top.castShadow = true;
-          scene.add(tr, top);
-        }
-      });
+      boardTex.needsUpdate = true;
+    }
+    const bW = 5.4,
+      bH = (bW * bc.height) / bc.width;
+    const bx = x0 + Math.min(cols * sw * 0.32, 18);
+    const boardM = new THREE.Mesh(
+      new THREE.PlaneGeometry(bW, bH),
+      new THREE.MeshBasicMaterial({ map: boardTex }),
+    );
+    boardM.position.set(bx, Math.max(bH / 2 + 1.2, 4.9 - bH / 2), wallZ + 0.46);
+    scene.add(boardM);
+    const bFrame = box(bW + 0.3, bH + 0.3, 0.2, baseM);
+    bFrame.position.set(bx, boardM.position.y, wallZ + 0.3);
+    scene.add(bFrame);
+    // цэнхэр «P» тэмдэг
+    const pc = document.createElement('canvas');
+    pc.width = pc.height = 256;
+    {
+      const g = pc.getContext('2d');
+      g.fillStyle = '#2F7FD8';
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = '#FFFFFF';
+      g.font = '800 200px Inter, "Segoe UI", Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('P', 128, 140);
+    }
+    const pTex = new THREE.CanvasTexture(pc);
+    pTex.encoding = THREE.sRGBEncoding;
+    const pSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 2.4),
+      new THREE.MeshBasicMaterial({ map: pTex }),
+    );
+    pSign.position.set(FW / 2 - 3.2, 3.4, wallZ + 0.32);
+    scene.add(pSign);
 
     const spots = {},
       dots = {},
       senses = {};
-    const dotGeo = new THREE.SphereGeometry(0.18, 10, 10);
+    // зогсоол бүрийн LED: бараан суурь + гэрэлтэх бөмбөлөг + шалан дээрх өнгөт туяа
+    const dotGeo = new THREE.SphereGeometry(0.24, 14, 12);
+    const ledBaseGeo = new THREE.CylinderGeometry(0.26, 0.3, 0.16, 14);
+    const haloGeo = new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2);
+    const haloTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    })();
+    const ledBaseM = mat('#2E333A', { roughness: 0.5, metalness: 0.4 });
+    const halos = {};
+    // машины өнгө: зураг шиг ихэнх нь цагаан, мөнгөлөг, саарал, цөөн шар
+    const CAR_PAL = ['#F5F6F7', '#EEF0F2', '#F5F6F7', '#B7BCC3', '#7B8189', '#F5F6F7', '#F2B21B'];
+    const carColor = (sl) => {
+      const src = String(sl.color || '') + String(sl.id || '');
+      let h = 0;
+      for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) >>> 0;
+      return CAR_PAL[h % CAR_PAL.length];
+    };
     const ctl = lotCtl(B, scene, {
       spots,
       padW: sw - 0.5,
       padD: sd - 0.5,
       padY: 0.02,
-      opacity: 0.5,
-      carScale: garage ? 1.15 : 1.05,
+      opacity: 0.16,
+      carColor,
+      carScale: garage ? 1.4 : 1.35,
       ex: x0 - 12.4,
       xx: x0 - 12.4, // гарц зүүн талд — хотхоны map дээрхтэй адил нэг хаалгаар орж, гарна
       click: true,
@@ -1406,26 +1835,53 @@
         const c = sensorColor(senses[id], stt);
         dm.color.set(c);
         dm.emissive.set(c);
+        if (halos[id]) halos[id].color.set(c);
       },
     });
     const labelsG = new THREE.Group();
     scene.add(labelsG);
     const selFrame = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.PlaneGeometry(sw - 0.2, sd - 0.2).rotateX(-Math.PI / 2)),
-      new THREE.LineBasicMaterial({ color: '#ffffff' }),
+      new THREE.LineBasicMaterial({ color: '#2F7FD8' }),
     );
     selFrame.visible = false;
     scene.add(selFrame);
     B.frames.push((t) => {
       if (selFrame.visible) selFrame.scale.setScalar(1 + Math.sin(t * 5) * 0.015);
     });
+    // өнгөний тайлбар
+    const legend = document.createElement('div');
+    legend.className = 'p3-legend';
+    legend.innerHTML = ['free', 'occ', 'guest', 'res', 'own']
+      .map((k) => '<span><i style="background:' + ST_COL[k] + '"></i>' + ST_NAME[k] + '</span>')
+      .join('');
+    host.appendChild(legend);
+    const nums = {};
     let key = '',
       cur = null,
-      inited = false;
+      inited = false,
+      popId = null,
+      popSig = '';
+    function showPop(sl) {
+      const a = spots[sl.id];
+      if (!a) return;
+      popId = sl.id;
+      popSig = popKey(sl);
+      B.popup(slotPopHtml(sl), [a.x, sl.st === 1 || sl.st === 2 ? 2.2 : 1.2, a.z], () => {
+        popId = null;
+        if (opts.onClose) opts.onClose();
+      });
+    }
     B.onClick = (c) => {
       if (c && c[0] === 's') {
         const s = cur.slots.find((x) => x.id === c[1]);
-        if (s) opts.onPick(s);
+        if (s) {
+          showPop(s);
+          opts.onPick(s);
+        }
+      } else if (popId) {
+        popId = null;
+        B.popup(null);
       }
     };
     function update(s) {
@@ -1439,14 +1895,41 @@
           z = rowsZ[r] + sd / 2;
         if (!spots[sl.id]) {
           spots[sl.id] = { x, z, az: aisleZ[Math.floor(r / 2)], top };
-          const dm = mat(SENSOR_COL.free, { emissive: SENSOR_COL.free, emissiveIntensity: 1.4 });
+          const dm = mat(SENSOR_COL.free, { emissive: SENSOR_COL.free, emissiveIntensity: 0.9 });
+          const lz = top ? z + sd / 2 - 0.45 : z - sd / 2 + 0.45; // эгнээ рүү харсан ирмэг
+          const lx = x + sw / 2 - 0.55;
+          const base = new THREE.Mesh(ledBaseGeo, ledBaseM);
+          base.position.set(lx, 0.08, lz);
           const dot = new THREE.Mesh(dotGeo, dm);
-          dot.position.set(x, 0.14, top ? z + sd / 2 - 0.5 : z - sd / 2 + 0.5);
-          scene.add(dot);
+          dot.position.set(lx, 0.32, lz);
+          const hm = new THREE.MeshBasicMaterial({
+            map: haloTex,
+            color: SENSOR_COL.free,
+            transparent: true,
+            opacity: 0.85,
+            depthWrite: false,
+          });
+          const halo = new THREE.Mesh(haloGeo, hm);
+          halo.position.set(lx, 0.02, lz);
+          halo.renderOrder = 2;
+          scene.add(base, dot, halo);
           dots[sl.id] = dm;
+          halos[sl.id] = hm;
+          // газар дээр будсан зогсоолын дугаар (эгнээ рүү харсан тал)
+          const nm = numberMesh(sl.id, 3, !top, 'ink');
+          nm.position.set(x, 0.03, top ? z + sd / 2 - 1.45 : z - sd / 2 + 1.45);
+          scene.add(nm);
+          nums[sl.id] = nm;
         }
         senses[sl.id] = sl.sens;
       });
+      if (popId) {
+        const ps = list.find((x) => x.id === popId);
+        if (!ps) {
+          popId = null;
+          B.popup(null);
+        } else if (popKey(ps) !== popSig) showPop(ps);
+      }
       ctl.sync(list, inited);
       inited = true;
       const k =
@@ -1461,7 +1944,7 @@
           const g = new THREE.Group();
           labelsG.add(g);
           const ownFree = sl.own && sl.st === 0 && !sl.mine;
-          if ((sl.st === 0 && !sl.own && i % 2 === 0) || sl.st === 3 || sl.mine || ownFree) {
+          if (sl.st === 3 || sl.mine || ownFree) {
             const t = sl.mine
               ? sl.st === 1
                 ? 'Таны машин'
@@ -1474,13 +1957,19 @@
             const tc = sl.mine ? 'mine' : sl.st === 3 ? 'res' : ownFree ? 'own' : 'free';
             B.label(g, t, 'p3-tag ' + tc, [a.x, sl.st === 1 ? 3 : 1.6, a.z]);
           }
-          B.label(g, sl.id, 'p3-id', [a.x, 0.05, a.top ? a.z - sd / 2 + 0.9 : a.z + sd / 2 - 0.9]);
           // мэдрэгчийн өнгө (харагдах төлөвөөр)
           const dm = dots[sl.id];
           const c = sensorColor(sl.sens, ctl.disp[sl.id] || 'free');
           dm.color.set(c);
           dm.emissive.set(c);
+          halos[sl.id].color.set(c);
         });
+        // самбар: эгнээ бүрийн сул зогсоол
+        const free = Array.from({ length: rows }, () => 0);
+        list.forEach((sl, i) => {
+          if (sl.st === 0 && !sl.own && !sl.mine) free[Math.floor(i / cols) % rows]++;
+        });
+        paintBoard(free);
         const sel = s.selected && spots[s.selected];
         selFrame.visible = !!sel;
         if (sel) selFrame.position.set(sel.x, 0.06, sel.z);

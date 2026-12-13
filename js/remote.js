@@ -32,7 +32,8 @@
 
   // localStorage-ийн session серверийнхээс зөрвөл серверийнхийг үнэн гэж үзнэ
   const sess = Api.session();
-  if (sess.role !== B.role || sess.cx !== B.me.cx) Api.login(B.role, B.me.cx, B.me.login, B.me.name);
+  if (sess.role !== B.role || sess.cx !== B.me.cx)
+    Api.login(B.role, B.me.cx, B.me.login, B.me.name);
 
   const COLORS = D.CAR_COLORS;
   const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
@@ -42,8 +43,17 @@
     D.MONTHS.splice(0, D.MONTHS.length, ...b.months);
     if (b.staff) D.STAFF = b.staff;
     if (b.role === 'resident')
-      Object.assign(D.ME, { name: b.me.name, b: b.me.b, n: b.me.n, plate: b.me.plate, bill: b.me.bill, phone: b.me.phone, fam: b.me.fam });
-    if (b.role === 'staff') Object.assign(D.ME_STAFF, { n: b.me.name, role: b.me.pos, cats: b.me.cats });
+      Object.assign(D.ME, {
+        name: b.me.name,
+        b: b.me.b,
+        n: b.me.n,
+        plate: b.me.plate,
+        bill: b.me.bill,
+        phone: b.me.phone,
+        fam: b.me.fam,
+      });
+    if (b.role === 'staff')
+      Object.assign(D.ME_STAFF, { n: b.me.name, role: b.me.pos, cats: b.me.cats });
   }
   applyD(B);
 
@@ -55,14 +65,18 @@
   });
   let st = store.state;
   if (!st.theme)
-    st.theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    st.theme =
+      window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   let units = [];
   let ver = B.ver;
 
   /** boot-ын өгөгдлийг төлөвт буулгана */
   function apply(b) {
     st = store.state;
-    const slots = b.slots.map((s) => ({ ...s, color: s.st ? COLORS[Math.abs(hash(s.id + s.plate)) % COLORS.length] : undefined }));
+    const slots = b.slots.map((s) => ({
+      ...s,
+      color: s.st ? COLORS[Math.abs(hash(s.id + s.plate)) % COLORS.length] : undefined,
+    }));
     Object.assign(st, {
       sec: st.sec || 0,
       reqs: b.reqs,
@@ -134,7 +148,8 @@
       toast(r.msg || 'Алдаа гарлаа', '', 'bad');
       return r;
     }
-    if (okTitle !== false) toast(okTitle || r.msg || 'Хадгаллаа', okSub || (okTitle && r.msg) || '', 'ok');
+    if (okTitle !== false)
+      toast(okTitle || r.msg || 'Хадгаллаа', okSub || (okTitle && r.msg) || '', 'ok');
     await refresh();
     return r;
   }
@@ -151,14 +166,41 @@
       i.click();
     });
   }
+  /**
+   * Том зургийг (утасны 8–12MB зураг) browser дотор жижигрүүлнэ: урт тал ≤ 2000px, JPEG 0.85.
+   * Жижиг эсвэл уншиж чадаагүй бол анхныхаар нь буцаана (server ≤ 4MB шалгана).
+   */
+  async function shrink(file) {
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.5 * 1024 * 1024)
+      return file;
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+      return blob && blob.size < file.size
+        ? new File([blob], 'photo.jpg', { type: 'image/jpeg' })
+        : file;
+    } catch (e) {
+      return file;
+    }
+  }
   async function upload(url, file) {
     if (!file) return { ok: false };
+    file = await shrink(file);
     if (file.size > 4 * 1024 * 1024) {
       toast('Зураг 4MB-аас бага байна', '', 'warn');
       return { ok: false };
     }
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': file.type || 'image/jpeg' }, body: file });
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'image/jpeg' },
+        body: file,
+      });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) toast(j.error || 'Зураг хадгалагдсангүй', '', 'bad');
       return { ok: r.ok, ...j };
@@ -212,10 +254,13 @@
       }
       if (r.provider === 'mock') {
         const c = await Api.call('POST', '/payments/' + r.id + '/mock-confirm', {});
-        if (!c.ok || c.status !== 'paid') return toast(c.msg || 'Төлбөр батлагдсангүй', '', 'bad'), false;
+        if (!c.ok || c.status !== 'paid')
+          return toast(c.msg || 'Төлбөр батлагдсангүй', '', 'bad'), false;
       } else {
         const q = r.qr || {};
-        const link = (q.urls || []).find((u) => (u.description || u.name || '').includes(channel)) || (q.urls || [])[0];
+        const link =
+          (q.urls || []).find((u) => (u.description || u.name || '').includes(channel)) ||
+          (q.urls || [])[0];
         if (win) win.location = (link && link.link) || q.short_url || 'about:blank';
         // төлөгдсөн эсэхийг 10 минут хүртэл шалгана
         let paid = false;
@@ -224,14 +269,25 @@
           const s = await Api.call('GET', '/payments/' + r.id);
           paid = s.ok && s.status === 'paid';
         }
-        if (!paid) return toast('Төлбөр баталгаажаагүй байна', 'Төлсөн бол хэсэг хүлээгээд шинэчилнэ үү', 'warn'), false;
+        if (!paid)
+          return (
+            toast('Төлбөр баталгаажаагүй байна', 'Төлсөн бол хэсэг хүлээгээд шинэчилнэ үү', 'warn'),
+            false
+          );
       }
       await refresh();
       return true;
     },
     remind(b, n) {
       const u = unitOf(b, n);
-      if (u) act('POST', '/reminders', { unit_id: u.id }, 'Сануулга илгээгдлээ', b + '-р байр ' + n + ' · SMS + апп');
+      if (u)
+        act(
+          'POST',
+          '/reminders',
+          { unit_id: u.id },
+          'Сануулга илгээгдлээ',
+          b + '-р байр ' + n + ' · SMS + апп',
+        );
     },
     remindAll() {
       act('POST', '/reminders', { all: true }, 'Сануулга илгээгдлээ');
@@ -272,7 +328,13 @@
       if (B.role === 'staff') return act('POST', '/requests/' + q.rid + '/take', {}, false);
       const s = st.staff.find((x) => x.n === by);
       if (!s) return toast('Ажилтан олдсонгүй', '', 'warn');
-      return act('POST', '/requests/' + q.rid + '/assign', { staff_id: s.aid }, 'Ажилтан оноогдлоо', code + ' · ' + s.n);
+      return act(
+        'POST',
+        '/requests/' + q.rid + '/assign',
+        { staff_id: s.aid },
+        'Ажилтан оноогдлоо',
+        code + ' · ' + s.n,
+      );
     },
     setReqStatus(code, s) {
       return act('POST', '/requests/' + rq(code).rid + '/status', { status: s }, false);
@@ -281,14 +343,106 @@
     async addPhoto(code) {
       const f = await pickFile();
       if (!f) return false;
-      const r = await upload('api/requests/' + rq(code).rid + '/photos?kind=' + (B.role === 'resident' ? 'before' : 'after'), f);
+      const r = await upload(
+        'api/requests/' +
+          rq(code).rid +
+          '/photos?kind=' +
+          (B.role === 'resident' ? 'before' : 'after'),
+        f,
+      );
       if (r.ok) await refresh();
       return r.ok;
     },
 
+    /* ---------- хүсэлтийн дэлгэрэнгүй, хаах, архив (js/requests-ui.js) ---------- */
+    /** → Promise<{ ok, ...detail }> — үйл явдал, зураг, эрх (can) */
+    reqDetail(rid) {
+      return Api.call('GET', '/requests/' + rid);
+    },
+    /** Хаах: kind 'completed' | 'cancelled' (админ сонгоно) → Promise<{ ok, ...detail }> */
+    async closeRequest(rid, kind, note) {
+      const r = await Api.call('POST', '/requests/' + rid + '/close', { kind, note });
+      if (!r.ok) toast(r.msg || 'Хаах үед алдаа гарлаа', '', 'bad');
+      else {
+        toast(
+          r.close_kind === 'cancelled' ? 'Хүсэлт цуцлагдлаа' : 'Хүсэлт хаагдлаа',
+          r.code + ' · архивт шилжлээ',
+          'ok',
+        );
+        await refresh();
+      }
+      return r;
+    },
+    async reopenRequest(rid, note) {
+      const r = await Api.call('POST', '/requests/' + rid + '/reopen', { note });
+      if (!r.ok) toast(r.msg || 'Дахин нээж чадсангүй', '', 'bad');
+      else {
+        toast('Хүсэлт дахин нээгдлээ', r.code, 'acc');
+        await refresh();
+      }
+      return r;
+    },
+    /** Архив: { scope, q, page, kind } → Promise<{ ok, items, total, page, pages }> */
+    reqArchive(p) {
+      const qs = new URLSearchParams();
+      Object.entries(p || {}).forEach(
+        ([k, v]) => v !== undefined && v !== '' && v !== null && qs.set(k, v),
+      );
+      return Api.call('GET', '/requests?' + qs);
+    },
+    /** Хүсэлтэд зураг: kind 'before' | 'after' → Promise<{ ok }> (файл сонгуулна) */
+    async uploadReqPhoto(rid, kind) {
+      const f = await pickFile();
+      if (!f) return { ok: false, cancel: true };
+      const r = await upload(
+        'api/requests/' + rid + '/photos?kind=' + (kind === 'after' ? 'after' : 'before'),
+        f,
+      );
+      if (r.ok) {
+        toast(
+          'Зураг нэмэгдлээ',
+          kind === 'after' ? 'Засварын дараах зураг' : 'Хүсэлтийн зураг',
+          'ok',
+        );
+        await refresh();
+      }
+      return r;
+    },
+
+    /* ---------- камер (зөвхөн админ, /api/cameras) ---------- */
+    cams: {
+      list: () =>
+        fetch('api/cameras', { headers: { Accept: 'application/json' } }).then(
+          async (r) => {
+            const j = await r.json().catch(() => null);
+            return r.ok && Array.isArray(j)
+              ? { ok: true, items: j }
+              : { ok: false, msg: (j && j.error) || 'Камерын жагсаалт ачаалагдсангүй' };
+          },
+          () => ({ ok: false, msg: 'Сервертэй холбогдож чадсангүй' }),
+        ),
+      save: (x) =>
+        x.id ? Api.call('PATCH', '/cameras/' + x.id, x) : Api.call('POST', '/cameras', x),
+      remove: (id) => Api.call('DELETE', '/cameras/' + id),
+      check: (id) => Api.call('POST', '/cameras/' + id + '/check', {}),
+      checkAll: () => Api.call('POST', '/cameras/check', {}),
+      /** Камерын зураг (snapshot) оруулах → Promise<{ ok, id, url }> */
+      async uploadImage() {
+        const f = await pickFile();
+        if (!f) return { ok: false, cancel: true };
+        return upload('api/files', f);
+      },
+    },
+
     /* ---------- ус алдалт, гэрэл ---------- */
     newLeak(b, u, room) {
-      act('POST', '/leaks', { b, n: u, room }, 'Ус алдалт бүртгэгдлээ', b + '-р байр · ' + u + ' тоот · ' + room);
+      act(
+        'POST',
+        '/leaks',
+        { b, n: u, room },
+        'Ус алдалт бүртгэгдлээ',
+        b + '-р байр · ' + u + ' тоот · ' + room,
+      );
     },
     closeLeak(code) {
       const l = st.leaks.find((x) => x.id === code);
@@ -307,8 +461,18 @@
       if (!s || s.st !== 0) return;
       const mine = D.ME.b + '-' + D.ME.n;
       if (s.own && s.own !== mine)
-        return toast(id + ' түрээсийн зогсоол', 'Өөр айлд хуваарилагдсан тул захиалах боломжгүй', 'warn');
-      act('POST', '/parking/reserve', { slot_id: id }, id + ' захиалагдлаа', 'Хугацаандаа очиж зогсоно уу');
+        return toast(
+          id + ' түрээсийн зогсоол',
+          'Өөр айлд хуваарилагдсан тул захиалах боломжгүй',
+          'warn',
+        );
+      act(
+        'POST',
+        '/parking/reserve',
+        { slot_id: id },
+        id + ' захиалагдлаа',
+        'Хугацаандаа очиж зогсоно уу',
+      );
     },
     parkNotify() {
       act('POST', '/parking/queue', {}, 'Дараалалд бүртгэгдлээ', 'Сул зогсоол гармагц мэдэгдэнэ');
@@ -340,10 +504,22 @@
     /* ---------- санхүү ---------- */
     fund: () => st.fund,
     addExpense({ cat, t, amt, vendor }) {
-      act('POST', '/finance/ledger', { cat, title: t, amount: amt, vendor }, 'Зарлага нийтлэгдлээ', 'Оршин суугчид шууд харагдана');
+      act(
+        'POST',
+        '/finance/ledger',
+        { cat, title: t, amount: amt, vendor },
+        'Зарлага нийтлэгдлээ',
+        'Оршин суугчид шууд харагдана',
+      );
     },
     addWork({ cat, t, where }) {
-      act('POST', '/works', { cat, title: t, location: where }, 'Ажил тайланд нэмэгдлээ', 'Оршин суугчдад мэдэгдэл очлоо');
+      act(
+        'POST',
+        '/works',
+        { cat, title: t, location: where },
+        'Ажил тайланд нэмэгдлээ',
+        'Оршин суугчдад мэдэгдэл очлоо',
+      );
     },
     payObligation(id) {
       act('POST', '/finance/obligations/' + id + '/pay', {});
@@ -418,7 +594,9 @@
     lastPoll = Date.now();
     const top = ((st.notifs[B.role] || [])[0] || {}).id || 0;
     fetch('api/sync?since=' + top)
-      .then((r) => (r.status === 401 ? (Api.logout(), location.replace('index.html')) : r.ok ? r.json() : null))
+      .then((r) =>
+        r.status === 401 ? (Api.logout(), location.replace('index.html')) : r.ok ? r.json() : null,
+      )
       .then((s) => {
         if (s && (s.ver !== ver || s.notifs.length)) refresh();
       })

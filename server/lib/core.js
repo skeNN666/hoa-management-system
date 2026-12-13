@@ -129,7 +129,7 @@ async function unitByBN(q, cx, b, n) {
 async function pickStaff(q, cx, cat) {
   const { rows } = await q(
     `select a.id, a.name, count(r.id) as busy from accounts a
-     left join requests r on r.assignee_id = a.id and r.status between 1 and 3
+     left join requests r on r.assignee_id = a.id and r.status between 1 and 3 and r.closed_at is null
      where a.cx_id = $1 and a.role = 'staff' and a.status = 'active' and exists (select 1 from json_each(a.cats) where value = $2)
      group by a.id order by busy, a.created_at limit 1`,
     [cx, cat],

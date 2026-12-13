@@ -7,28 +7,49 @@
   // өнгийг зөв (sRGB → linear) тооцоолох — үгүй бол бүх юм цайвар харагдана
   if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
 
-  /** Хулгана/хуруугаар чирж эргүүлэх, scroll/pinch-ээр томруулах камер */
+  /**
+   * Камер удирдлага (хулгана + мэдрэгч дэлгэц):
+   *   • зүүн товч / 1 хуруу чирэх — эргүүлэх
+   *   • баруун товч, дунд товч, Shift/Ctrl + зүүн — зөөх (pan)
+   *   • 2 хуруу — чимхэж томруулах + хамт чирж зөөх
+   *   • дугуй — томруулах · гар: ← ↑ → ↓ зөөх, + − томруулах, 0 анхны байдал
+   * o.bounds: [halfX, halfZ] — зөөх хязгаар (хотхоны хүрээнээс гарахгүй)
+   */
   class OrbitCam {
     constructor(camera, dom, o) {
       this.camera = camera;
       this.dom = dom;
       this.target = new THREE.Vector3(...(o.target || [0, 0, 0]));
+      this.tGoal = this.target.clone();
       this.min = o.min || 20;
       this.max = o.max || 200;
       this.maxPolar = o.maxPolar || Math.PI / 2.2;
       this.minPolar = 0.15;
+      this.bounds = o.bounds || null;
       this.sph = new THREE.Spherical();
       this.goal = new THREE.Spherical();
       this.setFrom(camera.position);
       this.ptrs = new Map();
       this.pinch = 0;
+      this.mid = null;
       this.moved = 0;
+      this.mode = 'rotate';
+      this.onUse = null; // анх хөдөлгөхөд (зааврыг нуух)
+      this._r = new THREE.Vector3();
+      this._f = new THREE.Vector3();
+      dom.addEventListener('contextmenu', (e) => e.preventDefault());
       dom.addEventListener('pointerdown', (e) => {
         try {
           dom.setPointerCapture(e.pointerId);
         } catch (err) {} // зарим төхөөрөмж дэмжихгүй
         this.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
         this.moved = 0;
+        this.mode =
+          e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey || e.metaKey
+            ? 'pan'
+            : 'rotate';
+        this.mid = null;
+        this.pinch = 0;
       });
       dom.addEventListener('pointermove', (e) => {
         const p = this.ptrs.get(e.pointerId);
@@ -38,21 +59,29 @@
         p[0] = e.clientX;
         p[1] = e.clientY;
         this.moved += Math.abs(dx) + Math.abs(dy);
+        if (this.moved > 6 && this.onUse) this.onUse();
         if (this.ptrs.size === 1) {
-          const h = dom.clientHeight || 500;
-          this.goal.theta -= (dx / h) * Math.PI * 1.1;
-          this.goal.phi -= (dy / h) * Math.PI * 1.1;
+          if (this.mode === 'pan') this.pan(dx, dy);
+          else {
+            const h = dom.clientHeight || 500;
+            this.goal.theta -= (dx / h) * Math.PI * 1.1;
+            this.goal.phi -= (dy / h) * Math.PI * 1.1;
+          }
         } else if (this.ptrs.size === 2) {
           const [a, b] = [...this.ptrs.values()];
           const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
           if (this.pinch) this.zoom(this.pinch / d);
+          if (this.mid) this.pan(m[0] - this.mid[0], m[1] - this.mid[1]);
           this.pinch = d;
+          this.mid = m;
         }
         this.clamp();
       });
       const up = (e) => {
         this.ptrs.delete(e.pointerId);
         this.pinch = 0;
+        this.mid = null;
       };
       dom.addEventListener('pointerup', up);
       dom.addEventListener('pointercancel', up);
@@ -60,15 +89,57 @@
         'wheel',
         (e) => {
           e.preventDefault();
+          if (this.onUse) this.onUse();
           this.zoom(Math.exp(e.deltaY * 0.0012));
         },
         { passive: false },
       );
+      // гараар удирдах (canvas дээр focus байхад)
+      dom.tabIndex = 0;
+      dom.addEventListener('keydown', (e) => {
+        const k = e.key;
+        const step = 40;
+        if (k === 'ArrowLeft') this.pan(step, 0);
+        else if (k === 'ArrowRight') this.pan(-step, 0);
+        else if (k === 'ArrowUp') this.pan(0, step);
+        else if (k === 'ArrowDown') this.pan(0, -step);
+        else if (k === '+' || k === '=') this.zoom(0.85);
+        else if (k === '-' || k === '_') this.zoom(1.18);
+        else if (k === '0' || k === 'Home') this.reset();
+        else return;
+        e.preventDefault();
+        if (this.onUse) this.onUse();
+      });
     }
     setFrom(pos) {
       this.sph.setFromVector3(pos.clone().sub(this.target));
       this.goal.copy(this.sph);
       this.clamp();
+    }
+    /** Анхны байрлалыг санана (resize-ийн дараа ч reset() үүн рүү буцна) */
+    home(pos) {
+      this._home = { target: this.tGoal.clone(), pos: pos.clone() };
+    }
+    reset() {
+      if (!this._home) return;
+      this.tGoal.copy(this._home.target);
+      this.goal.setFromVector3(this._home.pos.clone().sub(this._home.target));
+      this.clamp();
+    }
+    /** Дэлгэцийн пикселээр зөөнө — газрын хавтгай дээр, камерын зайнаас хамааруулж */
+    pan(dx, dy) {
+      const h = this.dom.clientHeight || 500;
+      const k = (this.goal.radius * 1.1) / h;
+      const th = this.sph.theta;
+      this._r.set(Math.cos(th), 0, -Math.sin(th)); // дэлгэцийн баруун
+      this._f.set(Math.sin(th), 0, Math.cos(th)); // камер руу (газар дээр)
+      this.tGoal.addScaledVector(this._r, -dx * k).addScaledVector(this._f, -dy * k);
+      this.clampTarget();
+    }
+    clampTarget() {
+      if (!this.bounds) return;
+      this.tGoal.x = Math.max(-this.bounds[0], Math.min(this.bounds[0], this.tGoal.x));
+      this.tGoal.z = Math.max(-this.bounds[1], Math.min(this.bounds[1], this.tGoal.z));
     }
     zoom(k) {
       this.goal.radius = Math.min(this.max, Math.max(this.min, this.goal.radius * k));
@@ -84,6 +155,7 @@
       s.radius += (g.radius - s.radius) * k;
       s.phi += (g.phi - s.phi) * k;
       s.theta += (g.theta - s.theta) * k;
+      this.target.lerp(this.tGoal, k);
       this.camera.position.setFromSpherical(s).add(this.target);
       this.camera.lookAt(this.target);
     }
@@ -172,8 +244,10 @@
           scene.fog.near = fogBase[0] * k;
           scene.fog.far = fogBase[1] * k;
         } // камер холдоход манан ч холдоно
-        orbit.setFrom(new THREE.Vector3(cam[0] * k, cam[1] * k, cam[2] * k).add(orbit.target));
+        const home = new THREE.Vector3(cam[0] * k, cam[1] * k, cam[2] * k).add(orbit.target);
+        orbit.setFrom(home);
         orbit.sph.copy(orbit.goal);
+        orbit.home(home);
       }
     }
     // ResizeObserver-ийн callback дотор canvas-ын хэмжээг шууд өөрчилбөл тэр frame-д layout дахин
@@ -210,6 +284,72 @@
     renderer.domElement.addEventListener('pointermove', (e) => {
       if (!orbit.ptrs.size) renderer.domElement.style.cursor = pick(e) ? 'pointer' : 'grab';
     });
+    /* ---------- дэлгэц дээрх удирдлага: томруулах, анхны байдал, заавар ---------- */
+    let ctl = null;
+    let hideHint = () => {};
+    if (o.controls !== false) {
+      ctl = document.createElement('div');
+      ctl.className = 's3-ctl';
+      const I = (n) => (window.Nar && Nar.icon ? Nar.icon(n, 18) : '');
+      ctl.innerHTML =
+        '<button type="button" data-z="in" aria-label="Томруулах" title="Томруулах (+)">' +
+        I('plus') +
+        '</button>' +
+        '<button type="button" data-z="out" aria-label="Холдуулах" title="Холдуулах (−)">' +
+        I('minus') +
+        '</button>' +
+        '<button type="button" data-z="reset" aria-label="Анхны байдал" title="Анхны байдал (0)">' +
+        I('rotate-ccw') +
+        '</button>';
+      ctl.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.z === 'in') orbit.zoom(0.78);
+        if (b.dataset.z === 'out') orbit.zoom(1.28);
+        if (b.dataset.z === 'reset') orbit.reset();
+        hideHint();
+      });
+      host.appendChild(ctl);
+      const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      const hint = document.createElement('div');
+      hint.className = 's3-hint';
+      hint.textContent = touch
+        ? '1 хуруу — эргүүлэх · 2 хуруу — томруулах, зөөх'
+        : 'Чирэх — эргүүлэх · Баруун товч / Shift — зөөх · Дугуй — томруулах';
+      host.appendChild(hint);
+      hideHint = () => hint.classList.add('off');
+      orbit.onUse = hideHint;
+      setTimeout(hideHint, 6000);
+    }
+
+    /* ---------- 3D цэгт наалдсан popup (дарсан зогсоолын мэдээлэл г.м.) ---------- */
+    let pop = null;
+    /** popup(html, [x,y,z], onClose) — html=null бол хаана */
+    function popup(htmlStr, pos, onClose) {
+      if (pop) {
+        labels.remove(pop.it);
+        scene.remove(pop.a);
+        pop = null;
+      }
+      if (!htmlStr) return;
+      const a = new THREE.Object3D();
+      a.position.set(...pos);
+      scene.add(a);
+      const it = labels.add(
+        a,
+        htmlStr + '<button type="button" class="s3-pop-x" aria-label="Хаах">×</button>',
+        's3-pop',
+      );
+      it.el.classList.add('s3-pop-wrap');
+      it.el.querySelector('.s3-pop-x').addEventListener('click', (e) => {
+        e.stopPropagation();
+        popup(null);
+        if (onClose) onClose();
+      });
+      it.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pop = { a, it };
+    }
+
     const frames = [];
     const clock = new THREE.Clock();
     let dead = false;
@@ -250,6 +390,8 @@
       renderer.forceContextLoss();
       renderer.domElement.remove();
       labels.root.remove();
+      if (ctl) ctl.remove();
+      host.querySelectorAll('.s3-hint').forEach((x) => x.remove());
     }
     const api = {
       renderer,
@@ -260,6 +402,7 @@
       frames,
       clear,
       label,
+      popup,
       dispose,
       onClick() {},
     };
@@ -496,5 +639,6 @@
     walk,
     skyTexture,
     grainTexture,
+    blob,
   };
 })();

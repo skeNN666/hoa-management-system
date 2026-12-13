@@ -121,6 +121,88 @@
   }
 
   const STEPS = ['Хүлээн авсан', 'Эхэлсэн', 'Хүлээгдэж', 'Шийдэгдсэн'];
+  /** Сонгосон даалгаврын дэлгэрэнгүй — жагсаалтын мөрийн доор задарна (dropdown) */
+  function taskDetail(t) {
+    const kind = W.kindOf(t.cat, t.st);
+    const step = t.st === 4 ? 3 : t.st === 3 ? 2 : t.st === 2 ? 1 : 0;
+    return html`<section class="rq-drop st-drop col g4 rel ovh">
+      <div class="flex g2">
+        <span class="${'chip ' + (t.p === 'HIGH' ? 'c-bad' : t.p === 'MED' ? 'c-warn' : 'c-mute')}"
+          >Priority: ${t.p}</span
+        ><span class="chip c-acc">${REQ_STATUS[t.st]}</span>
+      </div>
+      <div class="card flat p3 t13">${t.desc}</div>
+      ${kind
+        ? html`<sokh-worker-scene class="max-xl" kind="${kind}"></sokh-worker-scene>${workNote(
+              kind,
+              true,
+            )}`
+        : ''}
+      <div class="hsteps">
+        ${STEPS.map(
+          (l, i) =>
+            html`<div class="${cx('hs', i <= step && 'done', i === step && t.st < 4 && 'cur')}">
+              <span class="hs-dot"></span><span class="t11 b">${l}</span>
+            </div>`,
+        )}
+      </div>
+      <div class="col g2">
+        <div class="flex jb ic g2 wrap">
+          <span class="th">Зураг</span>
+          <div class="flex g2">
+            <button class="btn s ghost" data-act="detail" data-arg="${t.id}">
+              ${ic('images', 15)}Дэлгэрэнгүй
+            </button>
+            ${t.closed
+              ? ''
+              : html`<button class="btn s" data-act="photo" data-arg="${t.id}">
+                  ${ic('camera', 15)}${t.st === 4 ? 'Дараах зураг нэмэх' : 'Зураг оруулах'}
+                </button>`}
+          </div>
+        </div>
+        ${ReqUI.thumbs(t)}
+      </div>
+      ${t.st < 4
+        ? html`<div class="flex wrap g2 bt pt3">
+            ${t.st === 1
+              ? html`<button class="btn p grow" data-act="status" data-arg="${t.id}:2">
+                  Ажил эхлүүлэх
+                </button>`
+              : ''}
+            ${t.st >= 2
+              ? html`<button
+                  class="btn"
+                  data-act="status"
+                  data-arg="${t.id + ':' + (t.st === 3 ? 2 : 3)}"
+                >
+                  ${t.st === 3 ? 'Үргэлжлүүлэх' : 'Хүлээлгэх'}
+                </button>`
+              : ''}
+            ${t.st >= 2
+              ? html`<button
+                  class="${cx('btn grow', t.photos ? 'okb' : 'dim')}"
+                  data-act="resolve"
+                  data-arg="${t.id}"
+                >
+                  ${t.photos ? 'Шийдэгдсэн гэж батлах' : 'Зураг оруулаад батална'}
+                </button>`
+              : ''}
+          </div>`
+        : ''}
+      ${ui.cele
+        ? html`<div class="cele view-in">
+            <div class="center">
+              <span class="cele-ic bob">${ic('party', 36)}</span
+              ><b class="block t20 mt1">Ажил шийдэгдлээ!</b>
+              <p class="muted t14">
+                Удирдлага, оршин суугчдад мэдэгдэл шууд очиж, сарын тайланд бүртгэгдлээ
+              </p>
+            </div>
+          </div>`
+        : ''}
+    </section>`;
+  }
+
   function tasks() {
     const m = mine();
     const f = ui.filter;
@@ -133,11 +215,8 @@
             ? q.st === 3
             : q.st === 4,
     );
-    const t = m.find((q) => q.id === ui.open);
-    const kind = t ? W.kindOf(t.cat, t.st) : null;
-    const step = t ? (t.st === 4 ? 3 : t.st === 3 ? 2 : t.st === 2 ? 1 : 0) : 0;
-    return html`<div class="cols c1 lg-left">
-      <div class="${cx('col g2', t && 'lg-up-hide')}">
+    return html`<div class="col g2 max-4">
+      <div class="col g2">
         ${seg(
           [
             ['all', 'Бүгд'],
@@ -150,115 +229,33 @@
         )}
         ${list.map(
           (q) =>
-            html`<button
-              class="${cx('card p4 col g1', ui.open === q.id && 'sel')}"
-              data-act="open"
-              data-arg="${q.id}"
+            html`<div
+              class="${cx('card rq-acc', ui.open === q.id && 'open sel')}"
               data-key="${q.id}"
               data-f="${q.cat || ''}"
               data-date="${Filter.day(q.createdAt)}"
             >
-              <div class="flex jb"><span class="num faint t12 b">#${q.id}</span>${prio(q.p)}</div>
-              <b class="t14">${q.title}</b>
-              <div class="flex jb ic t12 muted">
-                <span>${D.where(q)}</span><span class="chip c-acc">${REQ_STATUS[q.st]}</span>
-              </div>
-            </button>`,
+              <button
+                class="p4 col g1 rq-card"
+                data-act="tg"
+                data-arg="${q.id}"
+                aria-expanded="${ui.open === q.id}"
+              >
+                <div class="flex jb"><span class="num faint t12 b">#${q.id}</span>${prio(q.p)}</div>
+                <b class="t14">${q.title}</b>
+                <div class="flex jb ic t12 muted">
+                  <span>${D.where(q)}</span
+                  ><span class="flex ic g1"
+                    ><span class="chip c-acc">${REQ_STATUS[q.st]}</span
+                    ><span class="rq-chev">${ic('chevron-down', 16)}</span></span
+                  >
+                </div>
+              </button>
+              ${ui.open === q.id ? taskDetail(q) : ''}
+            </div>`,
         )}
         ${list.length ? '' : html`<p class="muted p4">Даалгавар алга</p>`}
       </div>
-      ${t
-        ? html`<section class="card pad-l col g4 rel ovh">
-            <div class="flex jb is">
-              <div>
-                <span class="num faint t12 b">#${t.id} · ${t.cat}</span>
-                <h2 class="t20 b">${t.title}</h2>
-                <p class="muted t13">${D.where(t)}</p>
-              </div>
-              <button class="btn s sq lg-down" data-act="open" data-arg="" aria-label="Хаах">
-                ${ic('x', 16)}
-              </button>
-            </div>
-            <div class="flex g2">
-              <span
-                class="${'chip ' +
-                (t.p === 'HIGH' ? 'c-bad' : t.p === 'MED' ? 'c-warn' : 'c-mute')}"
-                >Priority: ${t.p}</span
-              ><span class="chip c-acc">${REQ_STATUS[t.st]}</span>
-            </div>
-            <div class="card flat p3 t13">${t.desc}</div>
-            ${kind
-              ? html`<sokh-worker-scene class="max-xl" kind="${kind}"></sokh-worker-scene
-                  >${workNote(kind, true)}`
-              : ''}
-            <div class="hsteps">
-              ${STEPS.map(
-                (l, i) =>
-                  html`<div
-                    class="${cx('hs', i <= step && 'done', i === step && t.st < 4 && 'cur')}"
-                  >
-                    <span class="hs-dot"></span><span class="t11 b">${l}</span>
-                  </div>`,
-              )}
-            </div>
-            <div class="col g2">
-              <div class="flex jb ic">
-                <span class="th">Зураг</span
-                ><button class="btn s" data-act="photo" data-arg="${t.id}">
-                  ${ic('camera', 15)}Зураг оруулах
-                </button>
-              </div>
-              <div class="photos">
-                ${t.photos
-                  ? Array.from(
-                      { length: t.photos },
-                      () => html`<span class="photo">${ic('camera', 18)}</span>`,
-                    )
-                  : html`<span class="faint t12" style="margin:auto"
-                      >Өмнө / дараах зураг оруулна уу</span
-                    >`}
-              </div>
-            </div>
-            ${t.st < 4
-              ? html`<div class="flex wrap g2 bt pt3">
-                  ${t.st === 1
-                    ? html`<button class="btn p grow" data-act="status" data-arg="${t.id}:2">
-                        Ажил эхлүүлэх
-                      </button>`
-                    : ''}
-                  ${t.st >= 2
-                    ? html`<button
-                        class="btn"
-                        data-act="status"
-                        data-arg="${t.id + ':' + (t.st === 3 ? 2 : 3)}"
-                      >
-                        ${t.st === 3 ? 'Үргэлжлүүлэх' : 'Хүлээлгэх'}
-                      </button>`
-                    : ''}
-                  ${t.st >= 2
-                    ? html`<button
-                        class="${cx('btn grow', t.photos ? 'okb' : 'dim')}"
-                        data-act="resolve"
-                        data-arg="${t.id}"
-                      >
-                        ${t.photos ? 'Шийдэгдсэн гэж батлах' : 'Зураг оруулаад батална'}
-                      </button>`
-                    : ''}
-                </div>`
-              : ''}
-            ${ui.cele
-              ? html`<div class="cele view-in">
-                  <div class="center">
-                    <span class="cele-ic bob">${ic('party', 36)}</span
-                    ><b class="block t20 mt1">Ажил шийдэгдлээ!</b>
-                    <p class="muted t14">
-                      Удирдлага, оршин суугчдад мэдэгдэл шууд очиж, сарын тайланд бүртгэгдлээ
-                    </p>
-                  </div>
-                </div>`
-              : ''}
-          </section>`
-        : html`<div class="card empty lg-up">Жагсаалтаас сонгоод ажлаа удирдана</div>`}
     </div>`;
   }
 
@@ -324,6 +321,7 @@
           icon: 'inbox',
           badge: s.reqs.filter((q) => q.st === 0).length,
         },
+        { h: 'history', label: 'Түүх', icon: 'archive' },
         // Мэдэгдэл: дээд мөрний хонхоор нээгдэнэ
       ];
     },
@@ -331,13 +329,27 @@
       '': { title: 'Өнөөдөр', topics: ['reqs'], view: today },
       tasks: { title: 'Миний даалгавар', topics: ['reqs'], view: tasks },
       pool: { title: 'Шинэ хүсэлтүүд', topics: ['reqs', 'tick'], view: pool },
+      history: {
+        title: 'Хийсэн ажлын түүх',
+        topics: ['reqs'],
+        view: () =>
+          html`<div class="col g3 max-3">
+            ${ReqUI.archive({
+              scope: 'done',
+              title: 'Хийсэн ажил',
+              intro: 'Таны шийдсэн болон хаагдсан хүсэлтүүд. Дарж өмнө, дараах зургийг харна.',
+            })}
+          </div>`,
+      },
     },
     actions: {
       open: (id) => {
         set({ open: id || null });
         if (id && Nar.router.path !== 'tasks') Nar.router.go('tasks');
       },
+      tg: (id) => set({ open: ui.open === id ? null : id }),
       filter: (f) => set({ filter: f }),
+      detail: (id) => ReqUI.open(id),
       photo: (id) => {
         Promise.resolve(S.addPhoto(id)).then((ok) => {
           if (ok !== false) S.toast('Зураг нэмэгдлээ', 'Өмнө / дараах зураг', 'acc');

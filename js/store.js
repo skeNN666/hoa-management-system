@@ -190,6 +190,8 @@
     });
   }
 
+  const findReq = (key) =>
+    st.reqs.concat(st.reqArc || []).find((x) => x.id === key || (x.rid && x.rid === key));
   const S = {
     get state() {
       return store.state;
@@ -341,6 +343,179 @@
         q.photos++;
         emit(['reqs']);
       }
+    },
+
+    /* ---------- хүсэлтийн дэлгэрэнгүй, хаах, архив — server-гүй демо горим ----------
+       Server-тэй үед js/remote.js-ийн ижил нэртэй функцууд API руу явна. Энд зураг хадгалагдахгүй. */
+    reqDetail(key) {
+      const q = findReq(key);
+      if (!q) return Promise.resolve({ ok: false, msg: 'Хүсэлт олдсонгүй' });
+      const role = S.role;
+      const own = q.b === ME.b && q.u === ME.n;
+      const kinds = q.closed
+        ? []
+        : role === 'admin'
+          ? q.st === 4
+            ? ['completed']
+            : ['completed', 'cancelled']
+          : role === 'resident' && own
+            ? q.st === 4
+              ? ['completed']
+              : q.st === 0
+                ? ['cancelled']
+                : []
+            : [];
+      const at = (t) => new Date(t || Date.now()).toISOString();
+      const events = [
+        { status: 0, name: D.REQ_STATUS[0], note: 'Үүсгэв', by: '', at: at(q.createdAt) },
+      ];
+      if (q.st > 0)
+        events.push({
+          status: q.st,
+          name: D.REQ_STATUS[q.st],
+          note: '',
+          by: q.by || '',
+          at: at(q.stAt),
+        });
+      if (q.closed)
+        events.push({
+          status: q.st,
+          name: D.REQ_STATUS[q.st],
+          note: 'Хаав',
+          by: q.closedBy || '',
+          at: at(q.closed),
+        });
+      return Promise.resolve({
+        ok: true,
+        demo: true,
+        id: q.id,
+        code: q.id,
+        title: q.title,
+        cat: q.cat,
+        priority: q.p,
+        descr: q.desc,
+        b: q.b,
+        n: q.u,
+        source: q.from,
+        status: q.st,
+        statusName: D.REQ_STATUS[q.st],
+        assignee: q.by || '',
+        created_at: at(q.createdAt),
+        status_at: at(q.stAt),
+        resolved_at: q.st === 4 ? at(q.stAt) : null,
+        closed_at: q.closed ? at(q.closed) : null,
+        closed_by: q.closedBy || '',
+        close_note: q.closeNote || '',
+        close_kind: q.closeKind || null,
+        events,
+        photos: [],
+        can: {
+          close: kinds.length > 0,
+          closeKinds: kinds,
+          reopen: role === 'admin' && !!q.closed,
+          before: false,
+          after: false,
+        },
+      });
+    },
+    closeRequest(key, kind, note) {
+      const q = findReq(key);
+      if (!q || q.closed) return Promise.resolve({ ok: false, msg: 'Хүсэлт олдсонгүй' });
+      const k =
+        q.st === 4
+          ? 'completed'
+          : kind === 'cancelled' || S.role === 'resident'
+            ? 'cancelled'
+            : 'completed';
+      if (k === 'completed' && q.st !== 4) S.setReqStatus(q.id, 4, q.by);
+      Object.assign(q, {
+        closed: Date.now(),
+        closeKind: k,
+        closeNote: note || '',
+        closedBy: S.role === 'resident' ? ME.name : 'Админ',
+      });
+      // цуцалсан хүсэлт идэвхтэй жагсаалтаас гарна (server-ийн /api/boot-той адил)
+      if (k === 'cancelled') {
+        st.reqs.splice(st.reqs.indexOf(q), 1);
+        (st.reqArc = st.reqArc || []).unshift(q);
+      }
+      emit(['reqs']);
+      S.toast(
+        k === 'cancelled' ? 'Хүсэлт цуцлагдлаа' : 'Хүсэлт хаагдлаа',
+        q.id + ' · архивт шилжлээ',
+        'ok',
+      );
+      return S.reqDetail(q.id);
+    },
+    reopenRequest(key) {
+      const q = findReq(key);
+      if (!q || !q.closed) return Promise.resolve({ ok: false, msg: 'Хүсэлт олдсонгүй' });
+      const ai = (st.reqArc || []).indexOf(q);
+      if (ai >= 0) {
+        st.reqArc.splice(ai, 1);
+        st.reqs.unshift(q);
+      }
+      Object.assign(q, {
+        closed: null,
+        closeKind: null,
+        closeNote: '',
+        closedBy: '',
+        st: q.st === 4 ? (q.by ? 2 : 0) : q.st,
+        stAt: Date.now(),
+      });
+      emit(['reqs']);
+      S.toast('Хүсэлт дахин нээгдлээ', q.id, 'acc');
+      return S.reqDetail(q.id);
+    },
+    reqArchive(p = {}) {
+      const term = String(p.q || '').toLowerCase();
+      const role = S.role;
+      const list = st.reqs
+        .concat(st.reqArc || [])
+        .filter((q) => (p.scope === 'done' ? q.closed || q.st === 4 : q.closed))
+        .filter((q) => role !== 'resident' || (q.b === ME.b && q.u === ME.n))
+        .filter((q) => !p.kind || q.closeKind === p.kind)
+        .filter(
+          (q) =>
+            !term ||
+            (q.id + ' ' + q.title + ' ' + q.cat + ' ' + (q.by || '')).toLowerCase().includes(term),
+        )
+        .sort((a, b) => (b.closed || b.stAt) - (a.closed || a.stAt));
+      const page = Math.max(1, Number(p.page) || 1);
+      const at = (t) => (t ? new Date(t).toISOString() : null);
+      return Promise.resolve({
+        ok: true,
+        total: list.length,
+        page,
+        pages: Math.max(1, Math.ceil(list.length / 20)),
+        items: list.slice((page - 1) * 20, page * 20).map((q) => ({
+          id: q.id,
+          code: q.id,
+          title: q.title,
+          cat: q.cat,
+          priority: q.p,
+          b: q.b,
+          n: q.u,
+          status: q.st,
+          statusName: D.REQ_STATUS[q.st],
+          assignee: q.by || '',
+          created_at: at(q.createdAt),
+          resolved_at: q.st === 4 ? at(q.stAt) : null,
+          closed_at: at(q.closed),
+          closed_by: q.closedBy || '',
+          close_kind: q.closeKind || null,
+          photos: q.photos || 0,
+          after_photos: 0,
+        })),
+      });
+    },
+    uploadReqPhoto() {
+      S.toast(
+        'Зураг серверт хадгалагдана',
+        'Демо горимд зураг хадгалахгүй — server-тэй ажиллуулна уу',
+        'warn',
+      );
+      return Promise.resolve({ ok: false });
     },
 
     newLeak(b, u, room) {
@@ -711,7 +886,10 @@
   // Server-тэй (production) үед демо симуляц огт ажиллахгүй: энд ирсэн бол /api/boot амжилтгүй
   // болсон гэсэн үг → хуурамч өөрчлөлт үүсгэхгүй, хэрэглэгчид дахин ачаалахыг сануулна.
   if (window.Api && Api.online()) {
-    setTimeout(() => Nar.toast('Сервертэй холбогдож чадсангүй', 'Хуудсаа дахин ачаална уу', 'bad'), 300);
+    setTimeout(
+      () => Nar.toast('Сервертэй холбогдож чадсангүй', 'Хуудсаа дахин ачаална уу', 'bad'),
+      300,
+    );
     return;
   }
   // олон таб нээлттэй үед "шууд" симуляцыг зөвхөн нэг таб ажиллуулна

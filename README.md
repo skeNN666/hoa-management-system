@@ -72,7 +72,7 @@ js/nar/          ← өөрийн жижиг framework "Nar"
   nar.js         ← html`` template (автоматаар escape), store, олон таб sync, leader,
                    DOM morph (diff), Nar.define (Web Component), router, event delegation,
                    <nar-modal>, <nar-toast>
-  icons.js       ← өөрөө зурсан SVG icon-ууд
+  icons.js       ← Lucide (ISC) icon-уудын SVG path — нэг загвар, гадны файл татахгүй
   three-kit.js   ← Three.js дээрх туслах: OrbitCam (чирэх/zoom/pinch), HTML шошго, resize, click
 js/
   api.js         ← backend адаптер (server байвал серверт, үгүй бол localStorage) + session, эрх
@@ -86,6 +86,8 @@ js/
   report.js      ← ил тод тайлан component: <sokh-fund-stats>, <sokh-cat-bars>, <sokh-ledger>,
                    <sokh-work-timeline>, <sokh-bld-rates>, <sokh-bill-share> (admin + resident)
   scenes.js      ← 3D: хотхоны map, зогсоол
+  requests-ui.js ← хүсэлтийн дэлгэрэнгүй, өмнө/дараах зураг, lightbox, хаах, архив (3 эрхэд)
+  cameras-admin.js ← Удирдлага → Камер (нэмэх, засах, устгах, холболт шалгах)
   shell.js       ← <sokh-shell mobile="drawer|bottom" banner>: цэс, header, доод цэс, мэдэгдэл
                    (апп доторх toast + Windows/macOS-ийн мэдэгдэл — доорх «Мэдэгдэл» хэсэг)
   accounts.js            ← бүртгэлийн дүрэм (server-гүй демо горим)
@@ -206,13 +208,14 @@ wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00
 | **Хотхон, map** | `GET /api/complexes` · `PATCH /api/complexes/:id` · `PUT /api/settings` · `GET /api/layouts` · `PUT/DELETE /api/layouts/:id` · `POST /api/files` · `GET /api/files/:id`                                    |
 | **Айл**         | `PATCH /api/units/:id`                                                                                                                                                                                     |
 | **Төлбөр**      | `POST /api/invoices/run` · `POST /api/payments` (QPay QR + банкны апп) · `GET /api/payments/:id` · `/api/pay/qpay/callback` · `POST /api/payments/manual` · `POST /api/reminders`                          |
-| **Хүсэлт**      | `POST /api/requests` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=after`                                                                                                                 |
+| **Хүсэлт**      | `POST /api/requests` · `POST …/:id/take` · `…/assign` · `…/status` · `…/photos?kind=before\|after` · `GET /api/requests/:id` (түүх, зураг, эрх) · `POST …/:id/close` · `…/reopen` (админ) · `GET /api/requests?scope=closed\|done&q=&kind=&page=` (архив) |
 | **Ус алдалт**   | `POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign`                                                                                                                             |
 | **Гэрэл**       | `POST /api/lights/:id/report` · `POST /api/lights/:id/fix`                                                                                                                                                 |
 | **Зогсоол**     | `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental`                                                                                   |
 | **Санхүү**      | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish`                                                                   |
 | **Тоолуур**     | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV)                                                                  |
 | **Мэдэгдэл**    | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket)                                                                                                                      |
+| **Камер**      | `GET/POST /api/cameras` · `PATCH/DELETE /api/cameras/:id` · `POST /api/cameras/:id/check` · `POST /api/cameras/check` (зөвхөн админ; дотоод сүлжээний хаягийг `CAMERA_ALLOW_PRIVATE=1` үед л шалгана) |
 | **IoT**         | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·meter·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`)                      |
 | **Cron**        | `GET /api/cron/daily` (`Authorization: Bearer $CRON_SECRET`): нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ                                                                                           |
 

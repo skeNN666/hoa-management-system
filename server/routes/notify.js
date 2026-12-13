@@ -9,6 +9,7 @@ const db = require('../db');
 const C = require('../lib/core');
 const B = require('../lib/billing');
 const R = require('../lib/requests');
+const Cam = require('../lib/cameras');
 const P = require('../lib/parking');
 const { flush, isProd } = require('../lib/notify');
 const { HttpError, int, safeEq } = require('../lib/util');
@@ -57,7 +58,8 @@ module.exports = (on) => {
   on('GET', '/api/cron/daily', async (c) => {
     const secret = process.env.CRON_SECRET;
     const h = String(c.req.headers.authorization || '');
-    if (secret ? !safeEq(h, 'Bearer ' + secret) : isProd()) throw new HttpError(401, 'Unauthorized');
+    if (secret ? !safeEq(h, 'Bearer ' + secret) : isProd())
+      throw new HttpError(401, 'Unauthorized');
     const out = {};
     const { rows } = await db.query('select * from complexes order by id');
     for (const cx of rows) {
@@ -73,11 +75,19 @@ module.exports = (on) => {
     }
     const sms = await flush({ limit: 500 });
     // Cloudflare: DB-д үлдсэн хуучин зургуудыг R2 руу (өдөрт 200 хүртэл)
-    const files = await C.moveFilesToR2(db.query, 200).catch((e) => ({ error: String(e.message || e) }));
+    const files = await C.moveFilesToR2(db.query, 200).catch((e) => ({
+      error: String(e.message || e),
+    }));
+    // камерын холболтын төлөв (өдөр бүр, хамгийн удаан шалгагдсан 50)
+    const cams = await db
+      .query('select * from cameras where enabled order by checked_at nulls first limit 50')
+      .then(({ rows }) => Promise.all(rows.map((r) => Cam.check(db.query, r))))
+      .then((l) => ({ checked: l.length, online: l.filter((r) => r.status === 'online').length }))
+      .catch((e) => ({ error: String(e.message || e) }));
     await db.query('delete from sessions where expires_at < now()');
     await db.query('delete from rate_limits where reset_at < now()');
     await db.query("delete from otps where expires_at < now('-1 day')");
     await db.query("delete from notifications where not unread and created_at < now('-180 days')");
-    return { ok: true, sms, files, complexes: out };
+    return { ok: true, sms, files, cameras: cams, complexes: out };
   });
 };

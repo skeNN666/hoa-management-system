@@ -36,6 +36,8 @@ const mapReq = (r) => ({
   from: r.source === 'system' ? 'sensor' : r.source,
   by: r.assignee_name || undefined,
   ref: r.ref,
+  closed: ms(r.closed_at),
+  closeKind: r.close_kind || undefined,
 });
 const mapLeak = (l) => ({
   id: l.code,
@@ -48,7 +50,15 @@ const mapLeak = (l) => ({
   times: [l.detected_at, l.notified_at, l.closed_at, l.assigned_at, l.fixed_at].map(hm),
   by: l.assignee_name || undefined,
 });
-const mapNotif = (n) => ({ id: n.id, k: n.kind, t: n.title, s: n.body, time: hm(n.created_at), unread: n.unread, link: n.link });
+const mapNotif = (n) => ({
+  id: n.id,
+  k: n.kind,
+  t: n.title,
+  s: n.body,
+  time: hm(n.created_at),
+  unread: n.unread,
+  link: n.link,
+});
 
 module.exports = (on) => {
   on('GET', '/api/boot', async (c) => {
@@ -68,10 +78,11 @@ module.exports = (on) => {
     let rw = '';
     if (isRes) rw = ' and r.unit_id = $' + rp.push(me.unit_id || 0);
     if (me.role === 'staff')
-      rw = ` and (r.assignee_id = $${rp.push(me.id)} or (r.status = 0 ${me.cats.length ? 'and r.cat in (select value from json_each($' + rp.push(me.cats) + '))' : ''}))`;
+      rw = ` and (r.assignee_id = $${rp.push(me.id)} or (r.status = 0 and r.closed_at is null ${me.cats.length ? 'and r.cat in (select value from json_each($' + rp.push(me.cats) + '))' : ''}))`;
     const reqs = q(
       `select r.*, (select count(*) from request_photos p where p.request_id = r.id) as photos
-       from requests r where r.cx_id = $1 ${rw} and (r.status < 4 or r.resolved_at > now('-30 days'))
+       from requests r where r.cx_id = $1 ${rw} and (r.closed_at is null or r.status = 4)
+         and (r.status < 4 or r.resolved_at > now('-30 days'))
        order by r.created_at desc limit 300`,
       rp,
     );
@@ -90,10 +101,22 @@ module.exports = (on) => {
        where s.cx_id = $1 and s.active order by s.zone desc, s.id`,
       [cx],
     );
-    const notifs = q('select * from notifications where account_id = $1 order by id desc limit 30', [me.id]);
-    const ledger = q('select * from ledger where cx_id = $1 and month >= $2 order by date desc, id desc', [cx, from]);
-    const works = q('select * from works where cx_id = $1 and month >= $2 order by date desc, id desc', [cx, from]);
-    const obl = q('select * from obligations where cx_id = $1 order by paid_at nulls first, due_date, id', [cx]);
+    const notifs = q(
+      'select * from notifications where account_id = $1 order by id desc limit 30',
+      [me.id],
+    );
+    const ledger = q(
+      'select * from ledger where cx_id = $1 and month >= $2 order by date desc, id desc',
+      [cx, from],
+    );
+    const works = q(
+      'select * from works where cx_id = $1 and month >= $2 order by date desc, id desc',
+      [cx, from],
+    );
+    const obl = q(
+      'select * from obligations where cx_id = $1 order by paid_at nulls first, due_date, id',
+      [cx],
+    );
     const reps = q('select month, published_at from reports where cx_id = $1', [cx]);
     const months = q(
       `select m from (select month m from ledger where cx_id = $1 union select month from works where cx_id = $1
@@ -101,7 +124,19 @@ module.exports = (on) => {
       [cx, cur, from],
     );
     const ver = q('select ver from complexes where id = $1', [cx]);
-    const [Rq, Lk, Li, Sl, Nt, Lg, Wk, Ob, Rp, Mo, Vr] = await Promise.all([reqs, leaks, lights, slots, notifs, ledger, works, obl, reps, months, ver]);
+    const [Rq, Lk, Li, Sl, Nt, Lg, Wk, Ob, Rp, Mo, Vr] = await Promise.all([
+      reqs,
+      leaks,
+      lights,
+      slots,
+      notifs,
+      ledger,
+      works,
+      obl,
+      reps,
+      months,
+      ver,
+    ]);
     const f = await fund(q, cxRow, cur);
 
     // ---- айлууд ----
@@ -139,7 +174,13 @@ module.exports = (on) => {
       const by = new Map(rows.map((r) => [r.b, r]));
       units = buildings.map((B) => {
         const r = by.get(B.n) || { n: B.units, paid: 0 };
-        return Array.from({ length: r.n }, (_, k) => ({ b: B.n, n: k + 1, st: k < r.paid ? 0 : 2, amt: 0, prev: 0 }));
+        return Array.from({ length: r.n }, (_, k) => ({
+          b: B.n,
+          n: k + 1,
+          st: k < r.paid ? 0 : 2,
+          amt: 0,
+          prev: 0,
+        }));
       });
     }
 
@@ -148,29 +189,82 @@ module.exports = (on) => {
       role: me.role,
       month: cur,
       months: Mo.rows.map((r) => [r.m, monthLabel(r.m)]),
-      me: { id: me.id, name: me.name, login: me.login, role: me.role, cx, pos: me.pos, cats: me.cats, phone: me.phone },
+      me: {
+        id: me.id,
+        name: me.name,
+        login: me.login,
+        role: me.role,
+        cx,
+        pos: me.pos,
+        cats: me.cats,
+        phone: me.phone,
+      },
       rights: A.RIGHTS[me.role],
       reqs: Rq.rows.map(mapReq),
       leaks: Lk.rows.map(mapLeak),
       lights: Li.rows.map((l) => ({ id: l.id, x: l.x, z: l.z, loc: l.loc, st: l.status })),
       slots: Sl.rows.map((s) => {
         const stale = s.last_seen && Date.now() - new Date(s.last_seen).getTime() > 3600e3;
-        const base = { id: s.id, zone: s.zone, st: s.state, sens: stale ? 'off' : s.sensor, bat: s.battery == null ? 80 : s.battery };
+        const base = {
+          id: s.id,
+          zone: s.zone,
+          st: s.state,
+          sens: stale ? 'off' : s.sensor,
+          bat: s.battery == null ? 80 : s.battery,
+        };
         const mine = s.res_acc === me.id || (isRes && !!me.unit_id && s.rent_unit === me.unit_id);
-        if (isAdmin) return { ...base, plate: s.plate, own: s.rent_unit ? s.rent_b + '-' + s.rent_n : undefined, fee: s.fee || undefined, mine: false };
+        if (isAdmin)
+          return {
+            ...base,
+            plate: s.plate,
+            own: s.rent_unit ? s.rent_b + '-' + s.rent_n : undefined,
+            fee: s.fee || undefined,
+            mine: false,
+          };
         return {
           ...base,
           plate: mine ? s.plate : s.state ? '•••• •••' : '',
-          own: s.rent_unit ? (mine && s.rent_unit === me.unit_id ? s.rent_b + '-' + s.rent_n : 'x') : undefined,
+          own: s.rent_unit
+            ? mine && s.rent_unit === me.unit_id
+              ? s.rent_b + '-' + s.rent_n
+              : 'x'
+            : undefined,
           fee: mine ? s.fee : undefined,
           mine: s.res_acc === me.id,
         };
       }),
       notifs: { admin: [], staff: [], resident: [], [me.role]: Nt.rows.map(mapNotif) },
-      ledger: Lg.rows.map((x) => ({ id: x.code, month: x.month, date: md(x.date), cat: x.cat, t: x.title, amt: x.amount, vendor: x.vendor })),
-      works: Wk.rows.map((x) => ({ id: x.code, month: x.month, date: md(x.date), cat: x.cat, t: x.title, where: x.location, by: x.by_name, src: x.source, req: x.request_id })),
-      obligations: Ob.rows.map((o) => ({ id: o.id, cat: o.cat, t: o.title, amt: o.amount, due: md(o.due_date), paid: !!o.paid_at })),
-      reportPub: Object.fromEntries(Rp.rows.map((r) => [r.month, mdOf(r.published_at) + ' ' + hm(r.published_at)])),
+      ledger: Lg.rows.map((x) => ({
+        id: x.code,
+        month: x.month,
+        date: md(x.date),
+        cat: x.cat,
+        t: x.title,
+        amt: x.amount,
+        vendor: x.vendor,
+      })),
+      works: Wk.rows.map((x) => ({
+        id: x.code,
+        month: x.month,
+        date: md(x.date),
+        cat: x.cat,
+        t: x.title,
+        where: x.location,
+        by: x.by_name,
+        src: x.source,
+        req: x.request_id,
+      })),
+      obligations: Ob.rows.map((o) => ({
+        id: o.id,
+        cat: o.cat,
+        t: o.title,
+        amt: o.amount,
+        due: md(o.due_date),
+        paid: !!o.paid_at,
+      })),
+      reportPub: Object.fromEntries(
+        Rp.rows.map((r) => [r.month, mdOf(r.published_at) + ' ' + hm(r.published_at)]),
+      ),
       fund: f,
       units,
     };
@@ -182,7 +276,17 @@ module.exports = (on) => {
          from accounts a where a.cx_id = $1 and a.role = 'staff' and a.status in ('active', 'disabled') order by a.login`,
         [cx],
       );
-      out.staff = rows.map((s) => ({ aid: s.id, id: s.login, n: s.name, role: s.pos, cat: s.cats[0] || '', cats: s.cats, on: s.status === 'active', done: s.done, rating: 4.6 }));
+      out.staff = rows.map((s) => ({
+        aid: s.id,
+        id: s.login,
+        n: s.name,
+        role: s.pos,
+        cat: s.cats[0] || '',
+        cats: s.cats,
+        on: s.status === 'active',
+        done: s.done,
+        rating: 4.6,
+      }));
     }
     if (isAdmin) {
       const [pay, rem, hist] = await Promise.all([
@@ -191,7 +295,10 @@ module.exports = (on) => {
            where p.cx_id = $1 and p.status = 'paid' order by p.paid_at desc limit 20`,
           [cx],
         ),
-        q("select u.b, u.n from reminders r join units u on u.id = r.unit_id where r.cx_id = $1 and r.month = $2", [cx, cur]),
+        q(
+          'select u.b, u.n from reminders r join units u on u.id = r.unit_id where r.cx_id = $1 and r.month = $2',
+          [cx, cur],
+        ),
         q(
           `select month, count(*) as n, sum(amount) as sum, min(created_at) as at,
              (sum(min(paid, amount)) * 1.0 / nullif(sum(amount), 0)) as rate
@@ -210,31 +317,53 @@ module.exports = (on) => {
       out.reminded = Object.fromEntries(rem.rows.map((r) => [r.b + '-' + r.n, true]));
       out.invoice = C.settingsOf(cxRow).invoice;
       out.sla = C.settingsOf(cxRow).sla;
-      out.invHist = hist.rows.map((h) => ({ month: h.month, at: mdOf(h.at) + ' · ' + hm(h.at), n: h.n, sum: h.sum, rate: h.rate || 0 }));
+      out.invHist = hist.rows.map((h) => ({
+        month: h.month,
+        at: mdOf(h.at) + ' · ' + hm(h.at),
+        n: h.n,
+        sum: h.sum,
+        rate: h.rate || 0,
+      }));
     }
     if (me.role === 'staff') out.payments = [];
     if (isRes) {
-      const unit = me.unit_id ? (await q('select * from units where id = $1', [me.unit_id])).rows[0] : null;
+      const unit = me.unit_id
+        ? (await q('select * from units where id = $1', [me.unit_id])).rows[0]
+        : null;
       const [inv, pays, res, queue, rent] = await Promise.all([
-        q("select * from invoices where unit_id = $1 order by month desc limit 6", [me.unit_id || 0]),
-        q("select * from payments where unit_id = $1 and status = 'paid' order by paid_at desc limit 12", [me.unit_id || 0]),
-        q("select * from slot_reservations where account_id = $1 and status in ('held', 'parked')", [me.id]),
+        q('select * from invoices where unit_id = $1 order by month desc limit 6', [
+          me.unit_id || 0,
+        ]),
+        q(
+          "select * from payments where unit_id = $1 and status = 'paid' order by paid_at desc limit 12",
+          [me.unit_id || 0],
+        ),
+        q(
+          "select * from slot_reservations where account_id = $1 and status in ('held', 'parked')",
+          [me.id],
+        ),
         q(
           `select w.*, (select count(*) from park_queue x where x.cx_id = w.cx_id and x.status = 'waiting'
              and (x.created_at, x.id) <= (w.created_at, w.id)) as pos
            from park_queue w where w.account_id = $1 and w.status in ('waiting', 'offered')`,
           [me.id],
         ),
-        q('select slot_id, fee from slot_rentals where unit_id = $1 and end_at is null', [me.unit_id || 0]),
+        q('select slot_id, fee from slot_rentals where unit_id = $1 and end_at is null', [
+          me.unit_id || 0,
+        ]),
       ]);
       const open = inv.rows.filter((i) => i.status === 'unpaid');
       const due = open.reduce((a, i) => a + i.amount - i.paid, 0);
       const last = inv.rows[0] || null;
       const items = last ? last.items.map((x) => [x.t, x.amt]) : [];
-      const prevDebt = open.filter((i) => last && i.month < last.month).reduce((a, i) => a + i.amount - i.paid, 0);
+      const prevDebt = open
+        .filter((i) => last && i.month < last.month)
+        .reduce((a, i) => a + i.amount - i.paid, 0);
       if (prevDebt) items.push(['Өмнөх өр', prevDebt]);
       const dueDate = open.length ? open[open.length - 1].due_date : last ? last.due_date : '';
-      const days = dueDate ? Math.round((Date.parse(dueDate) - Date.parse(local().date)) / 864e5) : 0;
+      const days = dueDate
+        ? Math.round((Date.parse(dueDate) - Date.parse(local().date)) / 864e5)
+        : 0;
       out.bill = {
         due,
         total: last ? last.amount + prevDebt : 0,
@@ -244,7 +373,12 @@ module.exports = (on) => {
         items,
         dueDate: md(dueDate),
         days,
-        history: pays.rows.map((p) => [mdOf(p.paid_at), 'СӨХ · ' + p.channel, p.amount, p.ebarimt ? 'eBarimt' : '']),
+        history: pays.rows.map((p) => [
+          mdOf(p.paid_at),
+          'СӨХ · ' + p.channel,
+          p.amount,
+          p.ebarimt ? 'eBarimt' : '',
+        ]),
       };
       out.paid = due === 0;
       // цэцэг: хугацаа ойртох тусам хатна (0 — шинэ, 1 — бүрэн хатсан)
@@ -258,10 +392,22 @@ module.exports = (on) => {
         w = queue.rows[0];
       const left = (t) => Math.max(0, Math.round((new Date(t).getTime() - Date.now()) / 1000));
       out.park = r
-        ? { stage: r.status === 'held' ? 'reserved' : 'parked', slot: r.slot_id, hold: r.status === 'held' ? left(r.expires_at) : 0, pos: 0, until: ms(r.expires_at) }
+        ? {
+            stage: r.status === 'held' ? 'reserved' : 'parked',
+            slot: r.slot_id,
+            hold: r.status === 'held' ? left(r.expires_at) : 0,
+            pos: 0,
+            until: ms(r.expires_at),
+          }
         : w
           ? w.status === 'offered'
-            ? { stage: 'found', slot: w.slot_id, hold: left(w.offer_expires_at), pos: 1, until: ms(w.offer_expires_at) }
+            ? {
+                stage: 'found',
+                slot: w.slot_id,
+                hold: left(w.offer_expires_at),
+                pos: 1,
+                until: ms(w.offer_expires_at),
+              }
             : { stage: 'waiting', slot: '', hold: 0, pos: w.pos }
           : { stage: 'idle', slot: '', hold: 0, pos: 0 };
       out.rental = rent.rows[0] || null;

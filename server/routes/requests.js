@@ -5,20 +5,39 @@
  *   POST /api/requests/:id/assign      (админ) { staff_id }
  *   POST /api/requests/:id/status      { status, note }
  *   POST /api/requests/:id/photos?kind=before|after   body = зураг
+ *   GET  /api/requests?scope=closed|done|all&q=&page=&limit=   архив (хаагдсан / дууссан), эрхээр шүүгдэнэ
+ *   GET  /api/requests/:id             дэлгэрэнгүй: үйл явдал, өмнө/дараах зураг, эрх (can)
+ *   POST /api/requests/:id/close       { kind?: 'completed'|'cancelled', note } (админ, өөрийн айлын оршин суугч)
+ *   POST /api/requests/:id/reopen      { note } (админ)
  */
 const db = require('../db');
 const C = require('../lib/core');
 const R = require('../lib/requests');
+const { notify } = require('../lib/notify');
 const { bad, notFound, forbid, clean, int } = require('../lib/util');
 
-const CATS = ['Лифт', 'Сантехник', 'Цахилгаан', 'Дулаан', 'Засвар', 'Ариун цэвэр', 'Харуул', 'Цэвэрлэгээ', 'Тохижилт', 'Бусад'];
+const CATS = [
+  'Лифт',
+  'Сантехник',
+  'Цахилгаан',
+  'Дулаан',
+  'Засвар',
+  'Ариун цэвэр',
+  'Харуул',
+  'Цэвэрлэгээ',
+  'Тохижилт',
+  'Бусад',
+];
 const PRI = ['LOW', 'MED', 'HIGH'];
 
 /** Хүсэлтийг харах эрх */
 function canSee(me, r) {
   if (me.role === 'admin') return true;
   if (me.role === 'resident') return r.unit_id && r.unit_id === me.unit_id;
-  return r.assignee_id === me.id || (r.status === 0 && (!me.cats.length || me.cats.includes(r.cat)));
+  return (
+    r.assignee_id === me.id ||
+    (r.status === 0 && !r.closed_at && (!me.cats.length || me.cats.includes(r.cat)))
+  );
 }
 async function load(q, me, id, lock) {
   const { rows } = await q('select * from requests where id = $1 and cx_id = $2', [
@@ -74,10 +93,10 @@ module.exports = (on) => {
     const x = await c.json();
     return db.tx(async (q) => {
       const r = await load(q, me, c.params.id, true);
-      const { rows } = await q("select * from accounts where id = $1 and cx_id = $2 and role = 'staff' and status = 'active'", [
-        x.staff_id,
-        me.cx_id,
-      ]);
+      const { rows } = await q(
+        "select * from accounts where id = $1 and cx_id = $2 and role = 'staff' and status = 'active'",
+        [x.staff_id, me.cx_id],
+      );
       if (!rows[0]) throw bad('Ажилтан олдсонгүй');
       const out = await R.assign(q, r, rows[0], me);
       await C.audit(q, c, 'request.assign', 'request', r.id, { staff: rows[0].login });
@@ -102,13 +121,126 @@ module.exports = (on) => {
     const buf = await c.raw(C.MAX_FILE + 1);
     return db.tx(async (q) => {
       const r = await load(q, me, c.params.id, true);
-      if (me.role === 'resident' && kind === 'after') throw forbid('Дараах зургийг ажилтан оруулна');
-      if (me.role === 'staff' && r.assignee_id !== me.id) throw forbid('Энэ хүсэлт танд оноогдоогүй байна');
-      if (r.status === 4) throw bad('Шийдэгдсэн хүсэлтэд зураг нэмэхгүй');
+      const block = R.photoBlock(me, r, kind);
+      if (block) throw (me.role === 'admin' || r.closed_at || r.status === 4 ? bad : forbid)(block);
+      const { rows } = await q('select count(*) as n from request_photos where request_id = $1', [
+        r.id,
+      ]);
+      if (rows[0].n >= R.MAX_PHOTOS) throw bad('Нэг хүсэлтэд ' + R.MAX_PHOTOS + ' хүртэл зураг');
       const f = await C.saveFile(q, me.cx_id, buf, me.login, false);
-      await q('insert into request_photos (request_id, file_id, kind, by_id) values ($1, $2, $3, $4)', [r.id, f.id, kind, me.id]);
+      await q(
+        'insert into request_photos (request_id, file_id, kind, by_id) values ($1, $2, $3, $4)',
+        [r.id, f.id, kind, me.id],
+      );
+      if (kind === 'after' && r.status === 4 && r.unit_id)
+        await notify(
+          q,
+          me.cx_id,
+          { unit: r.unit_id },
+          {
+            kind: 'acc',
+            title: 'Засварын дараах зураг нэмэгдлээ',
+            body: r.code + ' · ' + r.title,
+          },
+        );
       await C.touch(q, me.cx_id);
       return { ok: true, url: f.url, kind };
+    });
+  });
+
+  /* ---------- архив, дэлгэрэнгүй, хаах ---------- */
+  on('GET', '/api/requests', async (c) => {
+    const me = await c.need();
+    const scope = ['closed', 'done', 'all'].includes(c.query.scope) ? c.query.scope : 'closed';
+    const limit = int(c.query.limit, 1, 50) || 20;
+    const page = int(c.query.page, 1, 10000) || 1;
+    const p = [me.cx_id];
+    let w = 'r.cx_id = $1';
+    if (scope === 'closed') w += ' and r.closed_at is not null';
+    if (scope === 'done') w += ' and (r.closed_at is not null or r.status = 4)';
+    if (me.role === 'resident') w += ' and r.unit_id = $' + p.push(me.unit_id || 0);
+    if (me.role === 'staff') w += ' and r.assignee_id = $' + p.push(me.id);
+    // SQLite-ийн lower()/LIKE зөвхөн латин үсгийг ялгалгүй харьцуулдаг тул кирилл үсгийн
+    // хувилбаруудыг (жижиг, Том эхтэй, ТОМ) тус тусад нь хайна
+    const term = clean(c.query.q, 80).replace(/[%_]/g, '');
+    if (term) {
+      const lo = term.toLowerCase();
+      const vars = [
+        ...new Set([term, lo, lo.charAt(0).toUpperCase() + lo.slice(1), term.toUpperCase()]),
+      ];
+      const cols = ['r.code', 'r.title', 'r.cat', 'r.assignee_name', "(r.b || '-' || r.n)"];
+      const ors = vars.map((v) => {
+        const i = p.push('%' + v + '%');
+        return cols.map((col) => col + ' like $' + i).join(' or ');
+      });
+      w += ' and (' + ors.join(' or ') + ')';
+    }
+    if (c.query.cat && CATS.includes(c.query.cat)) w += ' and r.cat = $' + p.push(c.query.cat);
+    if (c.query.kind === 'completed' || c.query.kind === 'cancelled')
+      w += ' and r.close_kind = $' + p.push(c.query.kind);
+    const total = (await db.query('select count(*) as n from requests r where ' + w, p)).rows[0].n;
+    const { rows } = await db.query(
+      `select r.*, (select count(*) from request_photos x where x.request_id = r.id) as photos,
+         (select count(*) from request_photos x where x.request_id = r.id and x.kind = 'after') as after_photos
+       from requests r where ${w}
+       order by coalesce(r.closed_at, r.resolved_at, r.status_at) desc, r.id desc
+       limit ${limit} offset ${(page - 1) * limit}`,
+      p,
+    );
+    return {
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      items: rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        title: r.title,
+        cat: r.cat,
+        priority: r.priority,
+        b: r.b,
+        n: r.n,
+        status: r.status,
+        statusName: R.STATUS[r.status],
+        assignee: r.assignee_name || '',
+        created_at: r.created_at,
+        resolved_at: r.resolved_at,
+        closed_at: r.closed_at,
+        closed_by: r.closed_by_name || '',
+        close_kind: r.close_kind,
+        photos: r.photos,
+        after_photos: r.after_photos,
+      })),
+    };
+  });
+
+  on('GET', '/api/requests/:id', async (c) => {
+    const me = await c.need();
+    const r = await load(db.query, me, c.params.id);
+    return R.detail(db.query, me, r);
+  });
+
+  on('POST', '/api/requests/:id/close', async (c) => {
+    const me = await c.need('admin', 'resident');
+    const x = await c.json();
+    return db.tx(async (q) => {
+      const r = await load(q, me, c.params.id, true);
+      const out = await R.close(q, r, me, x.kind, clean(x.note, 300));
+      await C.audit(q, c, 'request.close', 'request', r.id, {
+        kind: out.close_kind,
+        status: out.status,
+      });
+      return R.detail(q, me, out);
+    });
+  });
+
+  on('POST', '/api/requests/:id/reopen', async (c) => {
+    const me = await c.need('admin');
+    const x = await c.json();
+    return db.tx(async (q) => {
+      const r = await load(q, me, c.params.id, true);
+      const out = await R.reopen(q, r, me, clean(x.note, 300));
+      await C.audit(q, c, 'request.reopen', 'request', r.id, { status: out.status });
+      return R.detail(q, me, out);
     });
   });
 };

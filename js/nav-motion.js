@@ -213,7 +213,7 @@
     const dist = Math.abs(y - from.y);
     if (ind._anim) ind._anim.cancel();
     ind._anim = ind.animate([K(from.y, from.h, 0), mid, K(y, h, 1)], {
-      duration: Math.min(620, 380 + dist * 0.8),
+      duration: Math.min(340, 200 + dist * 0.4),
       easing: EASE,
     });
     // идэвхтэй цэсний текст pill ирэх үед цайрна
@@ -279,7 +279,7 @@
     void v.offsetWidth;
     v.classList.add('page-enter');
     clearTimeout(enter.t);
-    enter.t = setTimeout(() => v.classList.remove('page-enter'), 1200);
+    enter.t = setTimeout(() => v.classList.remove('page-enter'), 250);
   }
   function go(href) {
     const from = order(location.hash || '#/'),
@@ -294,10 +294,11 @@
     const t = document.startViewTransition(
       () =>
         new Promise((res) => {
-          const done = () => requestAnimationFrame(() => requestAnimationFrame(res));
+          // Nar.app hashchange дээр дараагийн frame-д зурна → нэг frame хүлээхэд хангалттай
+          const done = () => requestAnimationFrame(() => setTimeout(res, 0));
           window.addEventListener('hashchange', done, { once: true });
           location.hash = href;
-          setTimeout(res, 400); // Shell зурахгүй бол гацахгүй
+          setTimeout(res, 150); // Shell зурахгүй бол гацахгүй
         }),
     );
     t.finished.finally(() => (busy = false));

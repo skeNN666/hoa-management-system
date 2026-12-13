@@ -69,7 +69,14 @@
     const was = ui.sim.on;
     const on = !!(r.ok && r.on);
     set({
-      sim: { ...ui.sim, loaded: true, on, until: r.until || null, last: r.last || '', count: r.count || 0 },
+      sim: {
+        ...ui.sim,
+        loaded: true,
+        on,
+        until: r.until || null,
+        last: r.last || '',
+        count: r.count || 0,
+      },
     });
     if (was && !on) S.toast('Туршилтын горим хаагдлаа', '60 минутын хугацаа дууслаа', 'ok');
     if (on !== was || !simTimer) simPoll(on);
@@ -107,7 +114,9 @@
         >Туршилтын горим нээлттэй · ${simLeft()} мин үлдсэн
         <span class="sim-banner-sub">· хуурамч өгөгдөл үүсч байна</span></span
       >
-      <button class="d-btn" data-act="simOff" ${ui.sim.busy ? Nar.raw('disabled') : ''}>Хаах</button>
+      <button class="d-btn" data-act="simOff" ${ui.sim.busy ? Nar.raw('disabled') : ''}>
+        Хаах
+      </button>
     </div>`;
   }
   /** Хянах самбарын карт */
@@ -122,13 +131,15 @@
           <span class="${cx('sim-st', on && 'on')}">${on ? 'Нээлттэй' : 'Хаалттай'}</span></span
         >
         ${on
-          ? html`<span class="t13 sim-last">${ui.sim.last || 'Эхний үйл явдлыг хүлээж байна…'}</span>
+          ? html`<span class="t13 sim-last"
+                >${ui.sim.last || 'Эхний үйл явдлыг хүлээж байна…'}</span
+              >
               <span class="t12 muted"
                 >${ui.sim.count || 0} үйл явдал · ${simLeft()} мин үлдсэн</span
               >`
           : html`<span class="t12 muted"
-              >Жинхэнэ мэдрэгчийн оронд 60 минут хуурамч өгөгдөл үүсгэнэ: зогсоол, тоолуур, гэрэл, ус
-              алдалт</span
+              >Жинхэнэ мэдрэгчийн оронд 60 минут хуурамч өгөгдөл үүсгэнэ: зогсоол, тоолуур, гэрэл,
+              ус алдалт</span
             >`}
       </div>
       <button
@@ -172,7 +183,9 @@
             data-key="${'cb' + n}"
           >
             <span class="nowrap">${n}-р байр</span>
-            <span class="${cx('d-bar', p < 60 && 'low')}"><i style="${'width:' + p + '%'}"></i></span>
+            <span class="${cx('d-bar', p < 60 && 'low')}"
+              ><i style="${'width:' + p + '%'}"></i
+            ></span>
             <b class="num right">${p}%</b>
           </a>`;
         })}
@@ -231,7 +244,10 @@
           </div>`;
         })}
       </div>
-      ${goBtn(rows.length > shown.length ? 'Бүх ' + rows.length + ' ажилтан' : 'Ажилтнууд', '#/staff')}
+      ${goBtn(
+        rows.length > shown.length ? 'Бүх ' + rows.length + ' ажилтан' : 'Ажилтнууд',
+        '#/staff',
+      )}
     </section>`;
   }
 
@@ -450,35 +466,36 @@
         )}
 
         <div class="d-full d-pair">
-        <section class="d-card" aria-label="Төлбөр">
-          <div class="d-top">
-            <span class="d-ic">${ic('wallet', 18)}</span>
-            <span class="d-sub">Өр</span>
-          </div>
-          ${debtors.length
-            ? html`<span class="d-n"
-                  ><span class="d-cur">₮</span>${money(debtSum).replace('₮', '')}</span
-                >
-                <div
-                  class="d-bar"
-                  role="img"
-                  aria-label="${nf(debtors.length) +
-                  ' өртэй айлын ' +
-                  nf(overdue.length) +
-                  ' нь 2+ сар хэтэрсэн'}"
-                >
-                  <i style="${'width:' + pct + '%'}"></i>
-                </div>
-                <span class="d-sub"
-                  >${nf(debtors.length)} айл, үүнээс ${nf(overdue.length)} нь 2+ сар</span
-                >`
-            : html`<span class="d-title">Өртэй айл алга</span>`}
-          ${goBtn('Жагсаалт ба сануулга', '#/payments')}
-        </section>
-        ${collectCard()}
+          <section class="d-card" aria-label="Төлбөр">
+            <div class="d-top">
+              <span class="d-ic">${ic('wallet', 18)}</span>
+              <span class="d-sub">Өр</span>
+            </div>
+            ${debtors.length
+              ? html`<span class="d-n"
+                    ><span class="d-cur">₮</span>${money(debtSum).replace('₮', '')}</span
+                  >
+                  <div
+                    class="d-bar"
+                    role="img"
+                    aria-label="${nf(debtors.length) +
+                    ' өртэй айлын ' +
+                    nf(overdue.length) +
+                    ' нь 2+ сар хэтэрсэн'}"
+                  >
+                    <i style="${'width:' + pct + '%'}"></i>
+                  </div>
+                  <span class="d-sub"
+                    >${nf(debtors.length)} айл, үүнээс ${nf(overdue.length)} нь 2+ сар</span
+                  >`
+              : html`<span class="d-title">Өртэй айл алга</span>`}
+            ${goBtn('Жагсаалт ба сануулга', '#/payments')}
+          </section>
+          ${collectCard()}
         </div>
 
-        ${staffCard(s)} ${calm.length
+        ${staffCard(s)}
+        ${calm.length
           ? html`<section class="d-card" aria-label="Ус алдалт">
               <div class="d-top">
                 <span class="d-ic">${ic('droplet', 18)}</span>
@@ -572,7 +589,12 @@
           ? html`<section class="d-card d-full" aria-label="Яг одоо ус алдаж байна">
               ${act.map(
                 (x, i) =>
-                  html`<div class="d-urow" data-key="${x.id}" data-f="${x.id}" data-by="${x.by || ''}">
+                  html`<div
+                    class="d-urow"
+                    data-key="${x.id}"
+                    data-f="${x.id}"
+                    data-by="${x.by || ''}"
+                  >
                     <span class="d-ic bad">${ic('droplet', 20)}</span>
                     <div class="d-utext">
                       <span class="d-tag"
@@ -597,7 +619,12 @@
           : ''}
         ${rest.map(
           (x) =>
-            html`<section class="d-card" data-key="${x.id}" data-f="${x.id}" data-by="${x.by || ''}">
+            html`<section
+              class="d-card"
+              data-key="${x.id}"
+              data-f="${x.id}"
+              data-by="${x.by || ''}"
+            >
               <div class="d-top">
                 <span class="d-ic">${ic('droplet', 18)}</span>
                 <span class="${cx('d-chip', x.st === 'closed' && 'acc')}"
@@ -1021,7 +1048,7 @@
                       data-arg="${k}"
                       ${s.reminded[k] ? Nar.raw('disabled') : ''}
                     >
-                      ${s.reminded[k] ? '✓ Илгээсэн' : 'Сануулга'}
+                      ${s.reminded[k] ? html`${ic('check', 14)}Илгээсэн` : 'Сануулга'}
                     </button>
                   </div>`;
                 })}
@@ -1438,8 +1465,18 @@
   /* ------------------------------ Ус · дулаан · цахилгаан ------------------------------ */
   // Бүх тоо серверт оруулсан тоолуурын заалтаас (js/meters.js → /api/meters). Демо өгөгдөл байхгүй.
   const PART_ALL = ['cold', 'hot', 'gcal', 'kwh'];
-  const PART_LBL = { cold: 'Хүйтэн ус (м³)', hot: 'Халуун ус (м³)', gcal: 'Дулаан (Гкал)', kwh: 'Цахилгаан (кВт·ц)' };
-  const SRC = { manual: 'СӨХ', resident: 'Оршин суугч', device: 'Ухаалаг тоолуур', import: 'Импорт' };
+  const PART_LBL = {
+    cold: 'Хүйтэн ус (м³)',
+    hot: 'Халуун ус (м³)',
+    gcal: 'Дулаан (Гкал)',
+    kwh: 'Цахилгаан (кВт·ц)',
+  };
+  const SRC = {
+    manual: 'СӨХ',
+    resident: 'Оршин суугч',
+    device: 'Ухаалаг тоолуур',
+    import: 'Импорт',
+  };
   const num2 = (v) => (v == null ? '—' : Math.round(v * 1000) / 1000);
   function waterMsg(t, s) {
     return html`<section class="card p5 col g2 ic center">
@@ -1477,7 +1514,12 @@
     const selRow = sel && W && W.rows.find((r) => r.n === ui.wu);
     const part = m === MI.cur;
     const tot = all.reduce(
-      (a, x) => ({ tot: a.tot + x.tot, cost: a.cost + x.cost, read: a.read + x.read, units: a.units + x.units }),
+      (a, x) => ({
+        tot: a.tot + x.tot,
+        cost: a.cost + x.cost,
+        read: a.read + x.read,
+        units: a.units + x.units,
+      }),
       { tot: 0, cost: 0, read: 0, units: 0 },
     );
     const M = W ? W.month : { tot: 0, cost: 0 };
@@ -1486,7 +1528,9 @@
         ${Util.tabs(kind, 'utK')}
         <div class="flex wrap g2 ic">
           ${seg(
-            months.slice(-3).map((x, i, a) => [x, Util.mLabel(x) + (i === a.length - 1 ? ' · одоо' : '')]),
+            months
+              .slice(-3)
+              .map((x, i, a) => [x, Util.mLabel(x) + (i === a.length - 1 ? ' · одоо' : '')]),
             m,
             'waterM',
           )}
@@ -1532,7 +1576,9 @@
               <h2 class="h2">${ui.wb}-р байр · ${K.gen} хэрэглээ сараар</h2>
               ${Util.legend(kind)}
             </div>
-            ${W ? Util.chart(kind, W.months, { d: 0, sel: m, act: 'waterM' }) : html`<p class="muted t13">Ачаалж байна…</p>`}
+            ${W
+              ? Util.chart(kind, W.months, { d: 0, sel: m, act: 'waterM' })
+              : html`<p class="muted t13">Ачаалж байна…</p>`}
           </section>
           <section class="card pad col g3">
             <div class="flex jb ic wrap g2">
@@ -1546,50 +1592,54 @@
             ${!W
               ? html`<p class="muted t13">Ачаалж байна…</p>`
               : html`<div class="ovx">
-                  <div class="floors" style="${'--per:' + BB.per}">
-                    ${floors.map(
-                      (f) =>
-                        html`<div class="flex ic g2">
-                          <span class="fl-n num">${f}</span>
-                          <div class="fl-row">
-                            ${W.rows
-                              .filter((r) => Math.ceil(r.n / BB.per) === f)
-                              .map(
-                                (r) =>
-                                  html`<button
-                                    class="${cx(
-                                      'unit',
-                                      r.has ? 'wq' + q(r.tot) : 'wnone',
-                                      r.high && 'whigh',
-                                      ui.wu === r.n && 'sel',
-                                    )}"
-                                    data-act="waterU"
-                                    data-arg="${r.n}"
-                                    title="${r.n +
-                                    ' тоот · ' +
-                                    (r.has ? fm(r.tot) + ' · ' + money(r.cost) : r.read ? 'анхны заалт' : 'заалт оруулаагүй')}"
-                                  >
-                                    ${r.n}
-                                  </button>`,
-                              )}
-                          </div>
-                        </div>`,
-                    )}
+                    <div class="floors" style="${'--per:' + BB.per}">
+                      ${floors.map(
+                        (f) =>
+                          html`<div class="flex ic g2">
+                            <span class="fl-n num">${f}</span>
+                            <div class="fl-row">
+                              ${W.rows
+                                .filter((r) => Math.ceil(r.n / BB.per) === f)
+                                .map(
+                                  (r) =>
+                                    html`<button
+                                      class="${cx(
+                                        'unit',
+                                        r.has ? 'wq' + q(r.tot) : 'wnone',
+                                        r.high && 'whigh',
+                                        ui.wu === r.n && 'sel',
+                                      )}"
+                                      data-act="waterU"
+                                      data-arg="${r.n}"
+                                      title="${r.n +
+                                      ' тоот · ' +
+                                      (r.has
+                                        ? fm(r.tot) + ' · ' + money(r.cost)
+                                        : r.read
+                                          ? 'анхны заалт'
+                                          : 'заалт оруулаагүй')}"
+                                    >
+                                      ${r.n}
+                                    </button>`,
+                                )}
+                            </div>
+                          </div>`,
+                      )}
+                    </div>
                   </div>
-                </div>
-                ${W.used
-                  ? ''
-                  : html`<p class="muted t13 soft-box p3">
-                      ${Util.mLabel(m)}-д ${K.gen} хэрэглээ тооцогдоогүй байна. Хэрэглээ гарахын тулд
-                      тухайн сар болон өмнөх сарын заалт хоёулаа оруулагдсан байх ёстой.
-                    </p>`}`}
+                  ${W.used
+                    ? ''
+                    : html`<p class="muted t13 soft-box p3">
+                        ${Util.mLabel(m)}-д ${K.gen} хэрэглээ тооцогдоогүй байна. Хэрэглээ гарахын
+                        тулд тухайн сар болон өмнөх сарын заалт хоёулаа оруулагдсан байх ёстой.
+                      </p>`}`}
           </section>
           <section class="card pad col g2">
             <h2 class="h2 mb2">Хотхон · байраар (${K.label}, ${Util.mLabel(m)})</h2>
             <div class="flex g2 py2 t12 b muted">
-              <span class="grow">Байр</span><span class="w-td">Заалт</span><span class="w-td">Нийт</span
-              ><span class="w-td">Айлын дундаж</span><span class="w-td">Төлбөр</span
-              ><span class="w-td">Хэт их</span>
+              <span class="grow">Байр</span><span class="w-td">Заалт</span
+              ><span class="w-td">Нийт</span><span class="w-td">Айлын дундаж</span
+              ><span class="w-td">Төлбөр</span><span class="w-td">Хэт их</span>
             </div>
             ${all.map(
               (x) =>
@@ -1600,7 +1650,8 @@
                   data-arg="${x.b}"
                 >
                   <b class="grow" style="text-align:left">${x.b}-р байр</b
-                  ><span class="${cx('w-td num', x.read < x.units && 'warnc')}">${x.read}/${x.units}</span
+                  ><span class="${cx('w-td num', x.read < x.units && 'warnc')}"
+                    >${x.read}/${x.units}</span
                   ><span class="w-td num">${fm(x.tot, 0)}</span
                   ><span class="w-td num">${fm(x.avg)}</span><b class="w-td num">${money(x.cost)}</b
                   ><span class="${cx('w-td num b', x.high ? 'badc' : 'muted')}"
@@ -1618,25 +1669,36 @@
         <aside class="col g4 xl-sticky">
           <section class="card p5 col g3">
             ${!ui.wu
-              ? html`<p class="muted">Айлын хэрэглээг харах, заалт оруулахын тулд тоот сонгоно уу</p>`
+              ? html`<p class="muted">
+                  Айлын хэрэглээг харах, заалт оруулахын тулд тоот сонгоно уу
+                </p>`
               : !sel
                 ? html`<p class="muted">Ачаалж байна…</p>`
-                : html`<span class="th">${ui.wb}-р байр · ${Math.ceil(ui.wu / BB.per)}-р давхар</span
+                : html`<span class="th"
+                      >${ui.wb}-р байр · ${Math.ceil(ui.wu / BB.per)}-р давхар</span
                     ><b class="t24">${ui.wu} тоот</b>
                     ${selRow && selRow.high
-                      ? html`<span class="chip c-bad self-start">${ic('alert', 13)}Хэт их хэрэглээ · ${K.high}</span>`
+                      ? html`<span class="chip c-bad self-start"
+                          >${ic('alert', 13)}Хэт их хэрэглээ · ${K.high}</span
+                        >`
                       : selRow && selRow.has
                         ? html`<span class="chip c-ok self-start">${ic('ok', 13)}Хэвийн</span>`
-                        : html`<span class="chip c-mute self-start">${Util.mLabel(m)} · хэрэглээ тооцогдоогүй</span>`}
+                        : html`<span class="chip c-mute self-start"
+                            >${Util.mLabel(m)} · хэрэглээ тооцогдоогүй</span
+                          >`}
                     ${[['Өмчлөгч', (selRow && selRow.owner) || '—']]
                       .concat(
                         selRow && selRow.has
                           ? K.parts
-                              .map((p) => [Util.mLabel(m) + ' · ' + p.label.toLowerCase(), fm(selRow[p.k], 2)])
+                              .map((p) => [
+                                Util.mLabel(m) + ' · ' + p.label.toLowerCase(),
+                                fm(selRow[p.k], 2),
+                              ])
                               .concat([[Util.mLabel(m) + ' · төлбөр', money(selRow.cost)]])
                           : [],
                         K.parts.map((p) => [
-                          'Сүүлийн заалт' + (K.parts.length > 1 ? ' · ' + p.label.toLowerCase() : ''),
+                          'Сүүлийн заалт' +
+                            (K.parts.length > 1 ? ' · ' + p.label.toLowerCase() : ''),
                           sel.meter[p.k] == null
                             ? '—'
                             : num2(sel.meter[p.k]) + ' (' + Util.mLabel(sel.lastAt[p.k].m) + ')',
@@ -1661,11 +1723,15 @@
                                 data-in="mtrIn"
                                 data-k="${k}"
                                 data-key="${'mi' + ui.wb + '-' + ui.wu + k + m}"
-                                placeholder="${det && det.last && det.last[k] ? String(det.last[k].v) : '0'}"
+                                placeholder="${det && det.last && det.last[k]
+                                  ? String(det.last[k].v)
+                                  : '0'}"
                             /></label>`,
                         )}
                       </div>
-                      <button class="btn p self-start" data-act="mtrSave">${ic('ok', 15)}Хадгалах</button>
+                      <button class="btn p self-start" data-act="mtrSave">
+                        ${ic('ok', 15)}Хадгалах
+                      </button>
                       <span class="faint t12"
                         >Хоосон талбарыг алгасна. Өмнөх сарын заалтаас бага байж болохгүй.</span
                       >
@@ -1674,7 +1740,14 @@
                       ? html`<button
                           class="btn"
                           data-act="task"
-                          data-arg="${K.worker + ' · ' + ui.wb + '-р байр ' + ui.wu + ' тоот · ' + K.gen + ' хэрэглээ шалгах'}"
+                          data-arg="${K.worker +
+                          ' · ' +
+                          ui.wb +
+                          '-р байр ' +
+                          ui.wu +
+                          ' тоот · ' +
+                          K.gen +
+                          ' хэрэглээ шалгах'}"
                         >
                           ${ic('wrench', 15)}${K.worker} илгээх
                         </button>`
@@ -1684,12 +1757,20 @@
                           <span class="th">Заалтын түүх</span>
                           ${det.readings.slice(0, 10).map(
                             (r) =>
-                              html`<div class="flex jb g2 bb pb1" data-key="${'rh' + r.month + r.part}">
+                              html`<div
+                                class="flex jb g2 bb pb1"
+                                data-key="${'rh' + r.month + r.part}"
+                              >
                                 <span class="muted"
                                   >${Util.mLabel(r.month)} · ${PART_LBL[r.part]}</span
                                 ><span
                                   ><b class="num">${num2(r.value)}</b>
-                                  <span class="faint">· ${SRC[r.source] || r.source}${r.by_name && r.source !== 'device' ? ' · ' + r.by_name : ''}</span></span
+                                  <span class="faint"
+                                    >·
+                                    ${SRC[r.source] || r.source}${r.by_name && r.source !== 'device'
+                                      ? ' · ' + r.by_name
+                                      : ''}</span
+                                  ></span
                                 >
                               </div>`,
                           )}
@@ -1701,12 +1782,21 @@
             ${W && W.high.length
               ? W.high.map(
                   (r) =>
-                    html`<button class="trow flex jb ic p2 t13" data-act="waterU" data-arg="${r.n}" data-key="${'wh' + r.n}">
+                    html`<button
+                      class="trow flex jb ic p2 t13"
+                      data-act="waterU"
+                      data-arg="${r.n}"
+                      data-key="${'wh' + r.n}"
+                    >
                       <b class="num">${r.n} тоот</b
-                      ><span class="num badc b">${fm(r.tot)} · ${Math.round((r.tot / W.avg) * 10) / 10}×</span>
+                      ><span class="num badc b"
+                        >${fm(r.tot)} · ${Math.round((r.tot / W.avg) * 10) / 10}×</span
+                      >
                     </button>`,
                 )
-              : html`<span class="muted t13">${W && W.used ? 'Бүх айл хэвийн' : 'Хэрэглээ тооцогдоогүй'}</span>`}
+              : html`<span class="muted t13"
+                  >${W && W.used ? 'Бүх айл хэвийн' : 'Хэрэглээ тооцогдоогүй'}</span
+                >`}
           </section>
         </aside>
       </div>
@@ -1748,24 +1838,40 @@
         <button class="btn s sq" data-act="__close" aria-label="Хаах">${ic('x', 16)}</button>
       </div>
       <div class="col g3">
-        ${seg(months.map((x) => [x, Util.mLabel(x)]), I.month, 'impM')}
+        ${seg(
+          months.map((x) => [x, Util.mLabel(x)]),
+          I.month,
+          'impM',
+        )}
         <p class="t12 muted">
-          Мөр бүр: <b>байр, тоот, хүйтэн ус, халуун ус, дулаан, цахилгаан</b> (таслал, цэг таслал эсвэл
-          tab-аар). Байхгүй баганыг хоосон үлдээнэ. Жишээ: <span class="num">5,34,128.4,61.2,,10450</span>
+          Мөр бүр: <b>байр, тоот, хүйтэн ус, халуун ус, дулаан, цахилгаан</b> (таслал, цэг таслал
+          эсвэл tab-аар). Байхгүй баганыг хоосон үлдээнэ. Жишээ:
+          <span class="num">5,34,128.4,61.2,,10450</span>
         </p>
-        <textarea class="inp w-csv" data-in="impText" placeholder="байр,тоот,хүйтэн,халуун,дулаан,цахилгаан
+        <textarea
+          class="inp w-csv"
+          data-in="impText"
+          placeholder="байр,тоот,хүйтэн,халуун,дулаан,цахилгаан
 5,1,128.4,61.2,32.10,10450
-5,2,98.0,40.5,,8820">${I.text}</textarea>
+5,2,98.0,40.5,,8820"
+        >
+${I.text}</textarea
+        >
         <span class="t13"
-          ><b class="num">${P.rows.length}</b> мөр уншигдлаа${P.bad.length
+          ><b class="num">${P.rows.length}</b> мөр
+          уншигдлаа${P.bad.length
             ? html` · <span class="warnc">буруу мөр: ${P.bad.slice(0, 10).join(', ')}</span>`
             : ''}</span
         >
-        <button class="btn p self-start" data-act="impRun">${ic('file', 15)}${Util.mLabel(I.month)}ын заалт хадгалах</button>
+        <button class="btn p self-start" data-act="impRun">
+          ${ic('file', 15)}${Util.mLabel(I.month)}ын заалт хадгалах
+        </button>
         ${I.res
           ? html`<div class="soft-box p3 col g1 t12">
               <b>${I.res.msg}</b>
-              ${(I.res.errors || []).slice(0, 30).map((e) => html`<span class="badc">${e.row}-р мөр · ${e.msg}</span>`)}
+              ${(I.res.errors || [])
+                .slice(0, 30)
+                .map((e) => html`<span class="badc">${e.row}-р мөр · ${e.msg}</span>`)}
             </div>`
           : ''}
       </div>`;
@@ -1790,7 +1896,12 @@
           ].map(
             ([k, l]) =>
               html`<label class="field"
-                >${l}<input class="inp num" inputmode="decimal" data-in="setT" data-k="${k}" placeholder="${String(T[k])}"
+                >${l}<input
+                  class="inp num"
+                  inputmode="decimal"
+                  data-in="setT"
+                  data-k="${k}"
+                  placeholder="${String(T[k])}"
               /></label>`,
           )}
           <label class="field"
@@ -1803,10 +1914,12 @@
           /></label>
         </div>
         <div class="flex ic g3 t13 semi">
-          ${switchBtn(MI.billWater, 'utTog', 'billWater')}Өмнөх сарын усны хэрэглээг СӨХ-ийн нэхэмжлэлд оруулах
+          ${switchBtn(MI.billWater, 'utTog', 'billWater')}Өмнөх сарын усны хэрэглээг СӨХ-ийн
+          нэхэмжлэлд оруулах
         </div>
         <div class="flex ic g3 t13 semi">
-          ${switchBtn(MI.residentSubmit, 'utTog', 'residentSubmit')}Оршин суугч заалтаа апп-аар илгээж болно
+          ${switchBtn(MI.residentSubmit, 'utTog', 'residentSubmit')}Оршин суугч заалтаа апп-аар
+          илгээж болно
         </div>
         <button class="btn p self-start" data-act="setSave">${ic('ok', 15)}Хадгалах</button>
       </div>`;
@@ -1930,10 +2043,12 @@
   /* ------------------------------ Хүсэлт ------------------------------ */
   // Өгөгдөл 5 төлөвтэй хэвээр (REQ_STATUS), харин админд 3 таб л харагдана:
   // Шинэ (0) · Явагдаж буй (1–3) · Дууссан (4)
+  // «Архив» таб нь /api/requests?scope=closed-оос (хаагдсан бүх хүсэлт, хайлттай) — js/requests-ui.js
   const REQ_TABS = [
     ['new', 'Шинэ', (q) => q.st === 0],
     ['run', 'Явагдаж буй', (q) => q.st > 0 && q.st < 4],
-    ['done', 'Дууссан', (q) => q.st === 4],
+    ['done', 'Дууссан', (q) => q.st === 4 && !q.closed],
+    ['arc', 'Архив', () => false],
   ];
   const RUN_NAME = ['', 'Хүлээн авсан', 'Хийгдэж байна', 'Оршин суугч шалгаж байна', 'Дууссан'];
   const SLA_OPTS = [15, 30, 60, 120];
@@ -1971,32 +2086,40 @@
         tab[0] === 'new'
           ? html`<span class="r-go">Хуваарилах</span>`
           : html`<span class="r-who">${q.by || 'Хариуцагчгүй'}</span>`;
-      return html`<button
-        class="${cx('r-row', hot && 'late')}"
-        data-act="openReq"
-        data-arg="${q.id}"
+      const on = ReqUI.expanded(q.id);
+      return html`<div
+        class="${cx('r-acc', on && 'open')}"
         data-key="${q.id}"
         data-f="${q.id + ' ' + (q.desc || '')}"
         data-date="${Filter.day(q.createdAt)}"
         data-by="${q.by || ''}"
       >
-        <span class="${cx('r-dot', q.p === 'high' && 'hi')}" aria-hidden="true"></span>
-        <span class="r-main">
-          <span class="r-title">${q.title}</span>
-          <span class="r-sub"
-            >${reqAddr(q)} ·
-            ${q.cat}${tab[0] === 'run' ? ' · ' + RUN_NAME[q.st] : ''}${q.p === 'high'
-              ? html` · <span class="r-hi">Яаралтай</span>`
-              : ''}</span
-          >
-        </span>
-        <span class="r-time"
-          >${hot ? 'Хугацаа хэтэрсэн · ' : ''}${tab[0] === 'done'
-            ? since(now - q.stAt) + ' өмнө'
-            : since(now - q.stAt)}</span
+        <button
+          class="${cx('r-row', hot && 'late')}"
+          data-act="reqToggle"
+          data-arg="${q.id}"
+          aria-expanded="${on}"
         >
-        ${right}
-      </button>`;
+          <span class="${cx('r-dot', q.p === 'high' && 'hi')}" aria-hidden="true"></span>
+          <span class="r-main">
+            <span class="r-title">${q.title}</span>
+            <span class="r-sub"
+              >${reqAddr(q)} ·
+              ${q.cat}${tab[0] === 'run' ? ' · ' + RUN_NAME[q.st] : ''}${q.p === 'high'
+                ? html` · <span class="r-hi">Яаралтай</span>`
+                : ''}</span
+            >
+          </span>
+          <span class="r-time"
+            >${q.photos ? html`<span class="r-ph">${ic('image', 12)}${q.photos}</span>` : ''}${hot
+              ? 'Хугацаа хэтэрсэн · '
+              : ''}${tab[0] === 'done' ? since(now - q.stAt) + ' өмнө' : since(now - q.stAt)}</span
+          >
+          ${right}
+          <span class="rq-chev" aria-hidden="true">${ic('chevron-down', 16)}</span>
+        </button>
+        ${ReqUI.panel(q.id)}
+      </div>`;
     };
 
     return html`<div class="dash">
@@ -2031,7 +2154,7 @@
             data-act="reqTab"
             data-arg="${t[0]}"
           >
-            ${t[1]}${t[0] === 'done'
+            ${t[0] === 'arc' ? ic('archive', 14) : ''}${t[1]}${t[0] === 'done' || t[0] === 'arc'
               ? ''
               : n
                 ? html`<span class="${cx('r-n', t[0] === 'new' && 'hot')}">${n}</span>`
@@ -2040,67 +2163,79 @@
         })}
       </div>
 
-      ${list.length
-        ? html`<section class="d-card r-list" aria-label="${tab[1]}">${list.map(row)}</section>`
-        : html`<section class="d-card r-empty">
-            <span class="d-ic ok">${ic('check', 20)}</span>
-            <span class="d-sub"
-              >${tab[0] === 'new'
-                ? 'Шинэ хүсэлт алга. Бүгд хариуцагчтай.'
-                : tab[0] === 'run'
-                  ? 'Одоогоор хийгдэж буй ажил алга.'
-                  : 'Дууссан хүсэлт алга.'}</span
-            >
-          </section>`}
+      ${tab[0] === 'arc'
+        ? html`<section class="d-card p4">
+            ${ReqUI.archive({
+              scope: 'closed',
+              title: 'Хаагдсан хүсэлтүүд',
+              intro:
+                'Хаагдсан (дууссан, цуцалсан) бүх хүсэлт. Дарж дэлгэрэнгүй, өмнө ба дараах зургийг харна.',
+            })}
+          </section>`
+        : list.length
+          ? html`<section class="d-card r-list" aria-label="${tab[1]}">${list.map(row)}</section>`
+          : html`<section class="d-card r-empty">
+              <span class="d-ic ok">${ic('check', 20)}</span>
+              <span class="d-sub"
+                >${tab[0] === 'new'
+                  ? 'Шинэ хүсэлт алга. Бүгд хариуцагчтай.'
+                  : tab[0] === 'run'
+                    ? 'Одоогоор хийгдэж буй ажил алга.'
+                    : 'Хаагдаагүй дууссан хүсэлт алга. Хаагдсан хүсэлтүүд «Архив»-т.'}</span
+              >
+            </section>`}
     </div>`;
   }
-  let openReqId = null;
-  function reqDrawer() {
-    const q = st().reqs.find((x) => x.id === openReqId);
+  /** Хүсэлтийн дэлгэрэнгүй (js/requests-ui.js) доторх админы хэсэг: төлөв солих, ажилтан оноох */
+  function reqExtra(d) {
+    const q = st().reqs.find((x) => x.id === d.code);
     if (!q) return '';
-    return html`<div class="flex jb">
-        <span class="faint t12">${q.cat} · ${q.id}</span
-        ><button data-act="__close" aria-label="Хаах">${ic('x', 18)}</button>
-      </div>
-      <h2 class="t20">${q.title}</h2>
-      <p class="muted t13">
-        ${reqAddr(q)} ·
-        ${q.from === 'resident' ? 'Оршин суугчаас' : q.from === 'sensor' ? 'Мэдрэгчээс' : 'Админ'}
-      </p>
-      <div class="card flat p3 t13">${q.desc}</div>
-      <div class="flex wrap g1">
-        ${RUN_NAME.map((l, i) => (i ? l : 'Шинэ')).map(
-          (l, i) =>
-            html`<button
-              class="${cx('d-pill r-st', q.st === i && 'on')}"
-              data-act="reqSt"
-              data-arg="${q.id + ':' + i}"
-            >
-              ${l}
-            </button>`,
-        )}
-      </div>
-      <div class="col g1">
-        <span class="th">Ажилтан оноох</span>${st()
-          .staff.filter((s) => s.cat === q.cat || q.cat === 'Засвар')
-          .slice(0, 4)
-          .map(
-            (s) =>
+    const pool = st().staff.filter((s) => s.on !== false && (s.cats || [s.cat]).includes(q.cat));
+    const list = (pool.length ? pool : st().staff).slice(0, 5);
+    return html`<div class="col g1">
+        <span class="th">Төлөв</span>
+        <div class="flex wrap g1">
+          ${RUN_NAME.map((l, i) => (i ? l : 'Шинэ')).map(
+            (l, i) =>
               html`<button
-                class="${cx('trow flex ic g3 p2 t13', q.by === s.n && 'acc-soft')}"
-                data-act="assign"
-                data-arg="${q.id + ':' + s.n}"
+                class="${cx('d-pill r-st', q.st === i && 'on')}"
+                data-act="reqSt"
+                data-arg="${q.id + ':' + i}"
+                ${i === 0 || q.st === 4 ? Nar.raw('disabled') : ''}
               >
-                <span class="avatar soft">${(s.n.split(' ')[1] || s.n).slice(0, 2)}</span
-                ><span class="grow"
-                  ><b>${s.n}</b
-                  ><span class="block muted t12"
-                    >${s.role} · ${s.on ? 'Ээлжинд' : 'Амралттай'}</span
-                  ></span
-                >${q.by === s.n ? html`<span class="chip c-acc">Хариуцсан</span>` : ''}
+                ${l}
               </button>`,
           )}
-      </div>`;
+        </div>
+        ${q.st === 4
+          ? html`<span class="faint t12"
+              >Шийдэгдсэн хүсэлтийг доорх «Хаах»-аар архивт шилжүүлнэ.</span
+            >`
+          : ''}
+      </div>
+      ${q.st < 4
+        ? html`<div class="col g1">
+            <span class="th">Ажилтан оноох</span>
+            ${list.length
+              ? list.map(
+                  (s) =>
+                    html`<button
+                      class="${cx('trow flex ic g3 p2 t13', q.by === s.n && 'acc-soft')}"
+                      data-act="assign"
+                      data-arg="${q.id + ':' + s.n}"
+                    >
+                      <span class="avatar soft">${(s.n.split(' ')[1] || s.n).slice(0, 2)}</span
+                      ><span class="grow"
+                        ><b>${s.n}</b
+                        ><span class="block muted t12"
+                          >${s.role} · ${s.on ? 'Ээлжинд' : 'Амралттай'}</span
+                        ></span
+                      >${q.by === s.n ? html`<span class="chip c-acc">Хариуцсан</span>` : ''}
+                    </button>`,
+                )
+              : html`<span class="faint t13">Ажилтан бүртгэгдээгүй байна.</span>`}
+          </div>`
+        : ''}`;
   }
 
   function staffView() {
@@ -2250,7 +2385,7 @@
   const madeBox = (m, who) =>
     m
       ? html`<div class="soft-box p3 col g1 t13">
-          <b class="okc">✓ ${m.name} бүртгэгдлээ</b>
+          <b class="okc flex ic g1">${ic('ok', 16)}${m.name} бүртгэгдлээ</b>
           <span>Нэвтрэх нэр: <b class="num">${m.login}</b></span>
           <span>Нууц үг: <b class="num">${m.pw}</b></span>
           <span class="muted t12">Энэ мэдээллийг ${who} өгнө үү — дахин харагдахгүй.</span>
@@ -2355,7 +2490,7 @@
     set({});
     const r = await Api.accounts[fn](f);
     ui.acc.busy = false;
-    if (!r.ok) return (set({}), S.toast('Бүртгэл үүссэнгүй', r.msg, 'warn'));
+    if (!r.ok) return set({}), S.toast('Бүртгэл үүссэнгүй', r.msg, 'warn');
     ui.acc.made = { name: r.acc.name, login: r.acc.login, pw: f.pw };
     ui.acc.f = f.b ? { b: f.b } : {}; // сонгосон байр select-д харагдсаар үлдэнэ
     clearInputs('accF');
@@ -2875,7 +3010,7 @@
               ${y.hist.length ? '' : Nar.raw('disabled')}
               title="Буцаах (Ctrl+Z)"
             >
-              ↶ Буцаах
+              ${ic('rotate-ccw', 14)}Буцаах
             </button>
             <button
               class="btn s"
@@ -2883,12 +3018,12 @@
               ${y.fut.length ? '' : Nar.raw('disabled')}
               title="Дахих (Ctrl+Y)"
             >
-              ↷ Дахих
+              ${ic('rotate-ccw', 14, 'flip')}Дахих
             </button>
             ${y.view === '2d'
               ? html`<span class="ly-sep"></span>
                   <button class="btn s sq" data-act="lyZoom" data-arg="in" aria-label="Томруулах">
-                    +
+                    ${ic('plus', 15)}
                   </button>
                   <button
                     class="btn s sq"
@@ -2896,7 +3031,7 @@
                     data-arg="out"
                     aria-label="Жижигрүүлэх"
                   >
-                    −
+                    ${ic('minus', 15)}
                   </button>
                   <button class="btn s" data-act="lyZoom" data-arg="fit">Бүтэн харах</button>
                   <span class="ly-sep"></span>
@@ -2925,13 +3060,15 @@
                   data-arg="0.9"
                   aria-label="Жижигрүүлэх"
                 >
-                  −
+                  ${ic('minus', 15)}
                 </button>
                 <button class="btn s sq" data-act="lyBgScale" data-arg="1.1" aria-label="Томруулах">
-                  +
+                  ${ic('plus', 15)}
                 </button>
                 <button class="${cx('btn s', y.bgMove && 'p')}" data-act="lyBgMove">
-                  ${y.bgMove ? 'Зургийг чирж байна ✓' : 'Зургийг зөөх'}
+                  ${ic(y.bgMove ? 'check' : 'move', 14)}${y.bgMove
+                    ? 'Зургийг чирж байна'
+                    : 'Зургийг зөөх'}
                 </button>
                 <button class="btn s" data-act="lyBgDel">${ic('x', 14)}Хасах</button>
               </div>`
@@ -3328,6 +3465,7 @@ ${y.text}</textarea
             { h: 'map', label: 'Газрын зураг' },
             { h: 'residents', label: 'Орон сууц' },
             { h: 'parking', label: 'Зогсоол' },
+            { h: 'cameras', label: 'Камер' },
             { h: 'layout', label: 'Бүтэц засах' },
           ],
         },
@@ -3366,13 +3504,16 @@ ${y.text}</textarea
       },
       residents: { title: 'Байр ба оршин суугч', topics: ['pay'], view: residents },
       parking: { title: 'Зогсоол', topics: ['slots'], view: parking, after: parkAfter },
+      cameras: { title: 'Камер', topics: [], view: CamPage.view },
       layout: { title: 'Хотхоны бүтэц', view: layoutView, after: lyAfter },
       requests: { title: 'Хүсэлт', topics: ['reqs', 'tick'], view: requests },
       staff: { title: 'Ажилтан', topics: ['reqs'], view: staffView },
       accounts: { title: 'Бүртгэл', view: accountsView },
     },
+    onRoute: CamPage.onRoute,
     actions: {
       ...lyActions,
+      ...CamPage.actions,
       simOn: () => simSwitch(true),
       simOff: () => simSwitch(false),
       // табын хооронд маягт, шинэ бүртгэлийн мэдээлэл холилдохгүй
@@ -3452,10 +3593,8 @@ ${y.text}</textarea
           );
       },
       reqTab: (k) => set({ reqTab: k }),
-      openReq: (id) => {
-        openReqId = id;
-        Nar.modal.open(reqDrawer, { side: true });
-      },
+      openReq: (id) => ReqUI.open(id, { extra: reqExtra }),
+      reqToggle: (id) => ReqUI.toggle(id, { extra: reqExtra }),
       reqSt: (a) => {
         const [id, k] = a.split(':');
         S.setReqStatus(id, Number(k));
@@ -3493,6 +3632,7 @@ ${y.text}</textarea
     bannerTopics: ['fund', 'pay', 'payments', 'ledger', 'remind', 'ui'],
     inputs: {
       ...lyInputs,
+      ...CamPage.inputs,
       accF: (v, el) => (ui.acc.f[el.dataset.k] = v),
       mtrIn: (v, el) => (ui.mf[el.dataset.k] = v),
       impText: (v) => {

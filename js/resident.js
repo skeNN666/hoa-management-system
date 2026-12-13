@@ -5,7 +5,7 @@
   const { ic, seg } = Shell;
   const { ME, REQ_STATUS } = D;
   const ROOMS = ['Угаалгын өрөө', 'Гал тогоо', 'Бойлер'];
-  const ui = { guide: 'hello', mini: true, gk: 0, repM: D.CUR_MONTH, ut: 'water' };
+  const ui = { guide: 'hello', mini: true, gk: 0, repM: D.CUR_MONTH, ut: 'water', rqTab: 'open' };
   const set = (p) => {
     Object.assign(ui, p);
     Shell.refresh(['ui']);
@@ -129,13 +129,15 @@
         ${cur
           ? html`<section class="card p4 col g3">
               <div class="flex jb ic">
-                <span class="th">Миний хүсэлт</span
+                <a href="#/requests" class="th link-th">Миний хүсэлт ${ic('chevron-right', 13)}</a
                 ><span
                   class="${'chip ' + (cur.st === 4 ? 'c-ok' : cur.st === 2 ? 'c-warn' : 'c-acc')}"
                   >${REQ_STATUS[cur.st]}</span
                 >
               </div>
-              <span class="t15">${cur.title}</span>
+              <button class="rq-link t15" data-act="rqOpen" data-arg="${cur.id}">
+                ${cur.title}
+              </button>
               <span class="muted t13">${curMsg}</span>
               <div class="track">
                 ${[0, 1, 2, 4].map(
@@ -224,7 +226,12 @@
         <div class="list">
           ${hist.map(
             ([d, t, a]) =>
-              html`<div class="flex ic g3 py2 t13" data-key="${d}" data-f="" data-date="${Filter.day(d)}">
+              html`<div
+                class="flex ic g3 py2 t13"
+                data-key="${d}"
+                data-f=""
+                data-date="${Filter.day(d)}"
+              >
                 <span class="chip icon s round c-ok">${ic('ok', 15)}</span
                 ><span class="grow"
                   ><b class="block">${t}</b><span class="muted num t12">${d}</span></span
@@ -251,8 +258,15 @@
   function waterPage() {
     const MI = S.meters();
     if (!MI.online)
-      return waterMsg('Сервертэй холбогдоогүй байна', 'Тоолуурын заалт нэвтэрч орсны дараа харагдана.');
-    if (!ME.b) return waterMsg('Айл холбогдоогүй байна', 'Таны бүртгэлийг айлтай холбохыг СӨХ-өөс хүснэ үү.');
+      return waterMsg(
+        'Сервертэй холбогдоогүй байна',
+        'Тоолуурын заалт нэвтэрч орсны дараа харагдана.',
+      );
+    if (!ME.b)
+      return waterMsg(
+        'Айл холбогдоогүй байна',
+        'Таны бүртгэлийг айлтай холбохыг СӨХ-өөс хүснэ үү.',
+      );
     if (!MI.ready || MI.err)
       return MI.err ? waterMsg('Ачаалж чадсангүй', MI.err) : waterMsg('Ачаалж байна…', '');
     const kind = ui.ut;
@@ -304,7 +318,9 @@
                     ${K.parts.map(
                       (p) =>
                         html`<div class="soft-box p3 col g1">
-                          <span class="flex ic g1 t12 b"><i class="${'w-key ' + p.k}"></i>${p.label}</span>
+                          <span class="flex ic g1 t12 b"
+                            ><i class="${'w-key ' + p.k}"></i>${p.label}</span
+                          >
                           <b class="num t20">${fm(l[p.k], d2)}</b>
                           <span class="muted t12 num"
                             >${D.money(l[p.k] * p.tariff)} · ${D.money(p.tariff)}/${K.unit}</span
@@ -321,8 +337,10 @@
                 (p) =>
                   html`<span
                     >Сүүлийн заалт · ${p.label.toLowerCase()}
-                    <b class="w-meter num">${w.meter[p.k] == null ? '—' : r3(w.meter[p.k])}</b
-                    >${w.lastAt[p.k] ? ' (' + Util.mLabel(w.lastAt[p.k].m) + ')' : ''}</span
+                    <b class="w-meter num">${w.meter[p.k] == null ? '—' : r3(w.meter[p.k])}</b>${w
+                      .lastAt[p.k]
+                      ? ' (' + Util.mLabel(w.lastAt[p.k].m) + ')'
+                      : ''}</span
                   >`,
               )}
             </div>
@@ -358,7 +376,9 @@
           ${MI.residentSubmit
             ? html`<section class="card p5 col g2">
                 <span class="th">Тоолуурын заалт илгээх · ${Util.mLabel(MI.cur)}</span>
-                <span class="muted t12">Тоолуур дээрх тоог бүтнээр нь бичнэ үү. Хоосон талбарыг алгасна.</span>
+                <span class="muted t12"
+                  >Тоолуур дээрх тоог бүтнээр нь бичнэ үү. Хоосон талбарыг алгасна.</span
+                >
                 <div class="cols gs c2">
                   ${['cold', 'hot', 'gcal', 'kwh'].map(
                     (k) =>
@@ -368,14 +388,17 @@
                           inputmode="decimal"
                           data-in="mtrIn"
                           data-k="${k}"
-                          placeholder="${det && det.last && det.last[k] ? String(det.last[k].v) : '0'}"
+                          placeholder="${det && det.last && det.last[k]
+                            ? String(det.last[k].v)
+                            : '0'}"
                       /></label>`,
                   )}
                 </div>
                 <button class="btn p self-start" data-act="mtrSend">${ic('ok', 15)}Илгээх</button>
                 ${readCur.length
                   ? html`<span class="okc t12"
-                      >${ic('ok', 13)}Энэ сард илгээсэн: ${readCur.map((r) => MLBL[r.part] + ' ' + r3(r.value)).join(' · ')}</span
+                      >${ic('ok', 13)}Энэ сард илгээсэн:
+                      ${readCur.map((r) => MLBL[r.part] + ' ' + r3(r.value)).join(' · ')}</span
                     >`
                   : ''}
               </section>`
@@ -384,9 +407,15 @@
             <span class="th">Байрны дундажтай харьцуулбал · ${Util.mLabel(l.m)}</span>
             ${diff != null
               ? html`<b class="${cx('t18', diff > 20 ? 'badc' : diff < 0 ? 'okc' : '')}"
-                    >${diff === 0 ? 'Дундажтай ижил' : diff > 0 ? 'Дунджаас ' + diff + '% их' : 'Дунджаас ' + -diff + '% бага'}</b
+                    >${diff === 0
+                      ? 'Дундажтай ижил'
+                      : diff > 0
+                        ? 'Дунджаас ' + diff + '% их'
+                        : 'Дунджаас ' + -diff + '% бага'}</b
                   >
-                  <span class="muted t13">Та ${fm(l.tot)} · ${ME.b}-р байрны айлын дундаж ${fm(avg)}</span>
+                  <span class="muted t13"
+                    >Та ${fm(l.tot)} · ${ME.b}-р байрны айлын дундаж ${fm(avg)}</span
+                  >
                   ${diff > 50 ? html`<p class="t13 badc">${K.tip}</p>` : ''}`
               : html`<span class="muted t13">Харьцуулах мэдээлэл хангалтгүй</span>`}
           </section>
@@ -397,15 +426,27 @@
                   (r) =>
                     html`<div class="flex jb g2 bb pb1" data-key="${'rh' + r.month + r.part}">
                       <span class="muted">${Util.mLabel(r.month)} · ${MLBL[r.part]}</span
-                      ><span><b class="num">${r3(r.value)}</b> <span class="faint">· ${SRC[r.source] || ''}</span></span>
+                      ><span
+                        ><b class="num">${r3(r.value)}</b>
+                        <span class="faint">· ${SRC[r.source] || ''}</span></span
+                      >
                     </div>`,
                 )}
               </section>`
             : ''}
           <section class="card p4 col g1 t12 muted">
             <b class="t13" style="color:var(--ink)">Тариф · ${K.label}</b>
-            ${K.parts.map((p) => html`<span>${p.label}: ${D.money(p.tariff)} / ${K.unit}${p.note ? ' ' + p.note : ''}</span>`)}
-            <span>${kind === 'water' && MI.billWater ? 'Өмнөх сарын усны хэрэглээ дараа сарын СӨХ-ийн нэхэмжлэлд орно.' : K.bill}</span>
+            ${K.parts.map(
+              (p) =>
+                html`<span
+                  >${p.label}: ${D.money(p.tariff)} / ${K.unit}${p.note ? ' ' + p.note : ''}</span
+                >`,
+            )}
+            <span
+              >${kind === 'water' && MI.billWater
+                ? 'Өмнөх сарын усны хэрэглээ дараа сарын СӨХ-ийн нэхэмжлэлд орно.'
+                : K.bill}</span
+            >
           </section>
         </aside>
       </div>
@@ -538,20 +579,10 @@
         };
   }
 
-  const PS_NAME = {
-    free: 'сул',
-    occ: 'машинтай',
-    res: 'захиалгатай',
-    mine: 'таных',
-    own: 'өөр айлын түрээсийн',
-  };
   function parkPage() {
     const s = st();
     const p = s.park;
     const all = s.slots.filter((x) => x.zone === 'p');
-    const lot = D.LAYOUT.lots[0] || { cols: 12 };
-    const cols = Math.max(1, lot.cols || 12);
-    const rows = Math.ceil(all.length / cols);
     const rent = S.slotOf(ME.b, ME.n);
     const canPick = p.stage === 'idle';
     const tone = (sl) =>
@@ -567,37 +598,6 @@
     const free = all.filter((sl) => tone(sl) === 'free').length;
     const stat = parkStatus(s, p, free);
 
-    const bay = (sl, back) => {
-      const t = tone(sl);
-      const car = t === 'occ' || (t === 'mine' && sl.st === 1);
-      const pick = canPick && sl.st === 0 && (t === 'free' || t === 'mine');
-      return html`<button
-        class="${cx('bay', t, back, car && 'car')}"
-        data-act="reserve"
-        data-arg="${sl.id}"
-        aria-label="${sl.id + ', ' + PS_NAME[t]}"
-        title="${sl.id + ' · ' + PS_NAME[t]}"
-        ${pick ? '' : Nar.raw('disabled')}
-      >
-        <span class="bay-n">${sl.id}</span>
-      </button>`;
-    };
-    const out = [];
-    for (let r = 0; r < rows; r++) {
-      const back = r % 2 === 0 ? 'top' : 'bot'; // зогсоолын арын зураас аль талд
-      out.push(
-        html`<div class="bays" style="${'--cols:' + cols}">
-          ${all.slice(r * cols, (r + 1) * cols).map((sl) => bay(sl, back))}
-        </div>`,
-      );
-      if (r + 1 < rows)
-        out.push(
-          r % 2 === 0
-            ? html`<div class="lane">${r === 0 ? html`<span>Орц →</span>` : ''}</div>`
-            : html`<div class="verge"></div>`,
-        );
-    }
-
     return html`<section class="card p5 col g4">
       <div class="flex wrap jb ic g3">
         <div class="col g1">
@@ -606,15 +606,126 @@
         </div>
         <div class="flex wrap ic g2">${stat.a}</div>
       </div>
-      <div class="ovx">
-        <div class="asphalt" style="${'--cols:' + cols}">${out}</div>
+      <div class="park-box park-r card p0 ovh">
+        <sokh-scene3d key="park-p"></sokh-scene3d>
       </div>
-      <div class="lot-key">
-        <span><i class="k-free"></i>Сул — дарж захиална</span>
-        <span><i class="k-car"></i>Машинтай</span>
-        <span><i class="k-mine"></i>Таных</span>
-      </div>
+      <p class="faint t12">
+        ${canPick
+          ? 'Ногоон гэрэлтэй зогсоол дээр дарвал 10 минут танд хадгална. Чирж эргүүлнэ, хуруугаар томруулна.'
+          : 'Чирж эргүүлнэ, хуруугаар томруулна.'}
+      </p>
     </section>`;
+  }
+  // 3D зогсоол (админтай ижил загвар): ногоон LED — сул, улаан — машинтай
+  function parkAfter(view) {
+    const el = view.querySelector('sokh-scene3d[key="park-p"]');
+    if (!el) return;
+    const s = st();
+    const p = s.park;
+    const rent = S.slotOf(ME.b, ME.n);
+    const slots = s.slots.map((sl) =>
+      p.slot === sl.id && !sl.mine && p.stage !== 'idle'
+        ? Object.assign({}, sl, { mine: true })
+        : sl,
+    );
+    el.use((host) =>
+      Scenes.parking(host, {
+        zone: 'p',
+        onPick: (sl) => {
+          const ps = st().park;
+          const own = rent && rent.id === sl.id;
+          if (ps.stage === 'idle' && sl.st === 0 && (!sl.own || own || sl.mine))
+            S.reserveSlot(sl.id);
+        },
+      }),
+    ).update({ slots, selected: p.stage !== 'idle' ? p.slot : null });
+  }
+
+  /* ------------------------------ Миний хүсэлт ------------------------------ */
+  const RQ_MSG = [
+    'СӨХ хүлээн авахыг хүлээж байна',
+    'Ажилтан хүлээн авлаа',
+    'Засвар хийгдэж байна',
+    'Материал хүлээж байна',
+    'Засвар дууссан — шалгаад хаана уу',
+  ];
+  function reqPage() {
+    const s = st();
+    const mine = s.reqs.filter((q) => q.b === ME.b && q.u === ME.n && !q.closed);
+    const done = mine.filter((q) => q.st === 4).length;
+    const tabs = [
+      ['open', 'Идэвхтэй', mine.length],
+      ['arc', 'Хаагдсан', 0],
+    ];
+    // dropdown: мөр дээр дарахад доошоо задарч зураг, түүх, хаах товч гарна
+    const card = (q) =>
+      html`<div class="${cx('card rq-acc', ReqUI.expanded(q.id) && 'open')}" data-key="${q.id}">
+        <button
+          class="p4 col g2 rq-card"
+          data-act="rqToggle"
+          data-arg="${q.id}"
+          aria-expanded="${ReqUI.expanded(q.id)}"
+        >
+          <div class="flex jb ic g2">
+            <span class="faint t12">#${q.id} · ${q.cat}</span>
+            <span class="${'chip ' + (q.st === 4 ? 'c-ok' : q.st === 2 ? 'c-warn' : 'c-acc')}"
+              >${REQ_STATUS[q.st]}</span
+            >
+          </div>
+          <b class="t15">${q.title}</b>
+          <span class="muted t13"
+            >${q.st > 0 && q.st < 4 && q.by ? q.by + ' · ' : ''}${RQ_MSG[q.st]}</span
+          >
+          <div class="flex jb ic t12 faint">
+            <span class="flex ic g1">${ic('calendar', 13)}${ReqUI.when(q.createdAt)}</span>
+            <span class="flex ic g1"
+              >${q.photos ? html`${ic('image', 13)}${q.photos} зураг` : ''}<span class="rq-chev"
+                >${ic('chevron-down', 16)}</span
+              ></span
+            >
+          </div>
+        </button>
+        ${ReqUI.panel(q.id)}
+      </div>`;
+    return html`<div class="col g4 max-4">
+      <div class="flex wrap jb ic g2">
+        <div class="seg" role="tablist" aria-label="Хүсэлт">
+          ${tabs.map(
+            ([k, l, n]) =>
+              html`<button
+                role="tab"
+                aria-selected="${ui.rqTab === k}"
+                class="${cx(ui.rqTab === k && 'on')}"
+                data-act="rqTab"
+                data-arg="${k}"
+              >
+                ${l}${n ? ' · ' + n : ''}
+              </button>`,
+          )}
+        </div>
+        <button class="btn p s" data-act="req">${ic('plus', 16)}Хүсэлт гаргах</button>
+      </div>
+      ${ui.rqTab === 'arc'
+        ? ReqUI.archive({
+            scope: 'closed',
+            title: 'Хаагдсан хүсэлт',
+            intro: 'Хаасан болон цуцалсан хүсэлтүүд. Дарж засварын өмнө, дараах зургийг харна.',
+          })
+        : mine.length
+          ? html`${done
+                ? html`<p class="rq-hint">
+                    ${ic('info', 15)}<span
+                      >${done} хүсэлтийн засвар дууссан. Шалгаад «Засвар хийгдсэн — хаах»-ыг дарж
+                      баталгаажуулна уу.</span
+                    >
+                  </p>`
+                : ''}
+              <div class="col g2">${mine.map(card)}</div>`
+          : html`<div class="card empty col ic g2">
+              ${ic('clipboard', 28)}<b class="t15">Идэвхтэй хүсэлт алга</b
+              ><span class="muted t13">Эвдрэл, засвар гарвал «Хүсэлт гаргах»-аар илгээнэ үү.</span>
+            </div>`}
+    </div>`;
   }
 
   function profile() {
@@ -651,12 +762,17 @@
             </button>`}
       </section>
       <section class="card p5 col g1">
-        <h2 class="h2 mb2">Хүсэлтийн түүх</h2>
+        <div class="flex jb ic mb2">
+          <h2 class="h2">Хүсэлтийн түүх</h2>
+          <a href="#/requests" class="link t13">Бүгд →</a>
+        </div>
         <div class="list">
           ${hist.map(
             (q) =>
-              html`<div
-                class="flex ic g3 py2 t13"
+              html`<button
+                class="rq-hist-row"
+                data-act="rqOpen"
+                data-arg="${q.id}"
                 data-key="${q.id}"
                 data-f="${q.cat || ''}"
                 data-date="${Filter.day(q.createdAt)}"
@@ -667,9 +783,12 @@
                 ><span class="grow"
                   ><b class="block">#${q.id} ${q.title}</b
                   ><span class="muted t12">${q.by || '—'}</span></span
-                ><span class="chip c-mute">${REQ_STATUS[q.st]}</span>
-              </div>`,
+                ><span class="${'chip ' + (q.closed ? 'c-ok' : 'c-mute')}"
+                  >${q.closed ? 'Хаагдсан' : REQ_STATUS[q.st]}</span
+                >
+              </button>`,
           )}
+          ${hist.length ? '' : html`<p class="muted t13 py2">Хүсэлт гаргаагүй байна.</p>`}
         </div>
       </section>
     </div>`;
@@ -768,7 +887,9 @@
         'reqP',
       )}
       <button class="${cx('btn', req.photo && 'c-ok')}" data-act="reqPhoto">
-        ${ic('camera', 16)}${req.photo ? 'Зураг хавсаргасан ✓' : 'Зураг хавсаргах'}
+        ${ic(req.photo ? 'check' : 'camera', 16)}${req.photo
+          ? 'Зураг хавсаргасан'
+          : 'Зураг хавсаргах'}
       </button>
       <button class="btn p lg" data-act="reqSend">Илгээх</button>`;
   }
@@ -927,6 +1048,15 @@
       const s = st();
       return [
         { h: '', label: 'Нүүр', icon: 'home' },
+        // доод цэсэнд 5 л багтана → хүсэлтийг нүүрний «Миний хүсэлт», профайлаас нээнэ
+        {
+          h: 'requests',
+          label: 'Хүсэлт',
+          icon: 'wrench',
+          bn: false,
+          badge: s.reqs.filter((q) => q.b === ME.b && q.u === ME.n && q.st === 4 && !q.closed)
+            .length,
+        },
         { h: 'pay', label: 'Төлбөр', icon: 'card', badge: s.paid ? 0 : 1 },
         { h: 'water', label: 'Тоолуур', icon: 'droplet' },
         { h: 'report', label: 'Тайлан', icon: 'chart' },
@@ -948,14 +1078,18 @@
         topics: ['ledger', 'works', 'fund', 'pay', 'payments'],
         view: reportPage,
       },
-      parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage },
+      parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage, after: parkAfter },
       profile: { title: 'Профайл', topics: ['reqs', 'theme'], view: profile },
+      requests: { title: 'Миний хүсэлт', topics: ['reqs'], view: reqPage },
     },
     extra: guide,
     extraTopics: ['ui', 'pay'],
     actions: {
       pay: openPay,
       req: () => openReq(),
+      rqOpen: (id) => ReqUI.open(id),
+      rqToggle: (id) => ReqUI.toggle(id),
+      rqTab: (k) => set({ rqTab: k === 'arc' ? 'arc' : 'open' }),
       go: (h) => Nar.router.go(h),
       repM: (m) => set({ repM: m }),
       ut: (k) => set({ ut: k }),

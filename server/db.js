@@ -31,7 +31,7 @@ const MIG = path.join(HERE, '..', 'migrations');
 const NOW_FMT = "'%Y-%m-%dT%H:%M:%fZ'";
 
 const JSON_COLS = new Set(['layout', 'settings', 'items', 'provider_data', 'ebarimt', 'payload', 'summary', 'cats', 'data', 'ids']);
-const BOOL_COLS = new Set(['active', 'public', 'used', 'unread', 'sla_alerted', 'ok']);
+const BOOL_COLS = new Set(['active', 'public', 'used', 'unread', 'sla_alerted', 'ok', 'enabled']);
 
 const cache = new Map();
 /** Postgres маягийн бичлэгийг SQLite руу: $n → ?n, now() → strftime(…) */

@@ -954,9 +954,12 @@ sokh-bill-share {
   flex-shrink: 0;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2.1;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.ico.flip {
+  transform: scaleX(-1);
 }
 
 /* table-ish rows */
