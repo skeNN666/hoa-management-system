@@ -3,8 +3,8 @@
  *
  *   CamPage.view() / after(el) / actions / inputs  — admin.js-ийн Shell.boot-д нэгтгэнэ
  *
- * Өгөгдөл: S.cams (js/remote.js → /api/cameras). Server-гүй демо горимд S.cams байхгүй →
- * «server шаардлагатай» төлөв харуулна (хуурамч камер үүсгэхгүй).
+ * Өгөгдөл: S.cams (js/remote.js → /api/cameras). Server-гүй үед, эсвэл «Демо камер» товчоор
+ * js/cameras-demo.js-ийн CamDemo.items-ийг харуулна (canvas CCTV дүрс / бэлэн видео, DB-д бичихгүй).
  *
  * Хоёр төрлийн төлөв:
  *   • Холболт (server-ийн шалгалт)  — online · offline · unknown  (status, status_note, checked_at)
@@ -22,6 +22,7 @@
     ['embed', 'Embed хуудас (iframe)', 'YouTube Live, камерын вэб хуудас'],
   ];
   const KIND_NAME = Object.fromEntries(KINDS.map((k) => [k[0], k[1]]));
+  KIND_NAME.demo = 'Демо дүрс';
   const CONN = {
     online: ['Онлайн', 'ok', 'wifi'],
     offline: ['Офлайн', 'bad', 'wifi-off'],
@@ -57,15 +58,19 @@
   try {
     const v = localStorage.getItem('sokh-cam-view');
     if (v === 'list' || v === 'grid') ui.view = v;
+    ui.demo = localStorage.getItem('sokh-cam-demo') === '1';
   } catch (e) {}
 
   const refresh = () => Shell.refresh(['ui']);
   const modalRefresh = () => Nar.modal.refresh();
   const online = () => !!(S.remote && S.cams);
-  const byId = (id) => ui.items.find((c) => c.id === Number(id));
+  const hasDemo = () => !!window.CamDemo;
+  const demoMode = () => hasDemo() && (!online() || ui.demo);
+  const items = () => (demoMode() ? CamDemo.items : ui.items);
+  const byId = (id) => items().find((c) => c.id === Number(id));
 
   function load(quiet) {
-    if (!online() || ui.loading) return;
+    if (!online() || demoMode() || ui.loading) return;
     ui.loading = true;
     if (!quiet) ui.err = null;
     S.cams.list().then((r) => {
@@ -106,6 +111,19 @@
         el: html`<div class="cam-ph">
           ${ic('video-off', big ? 40 : 28)}<span>Камер идэвхгүй</span>
         </div>`,
+      };
+    // демо: canvas-д зурна (cameras-demo.js), бэлэн / оруулсан видео ч мөн энд
+    if (c.kind === 'demo')
+      return {
+        state: 'live',
+        el: html`<canvas
+          data-demo="${c.id}"
+          data-key="${k}"
+          width="640"
+          height="360"
+          role="img"
+          aria-label="${c.name} — демо дүрс"
+        ></canvas>`,
       };
     // жагсаалт харагдацад урсгал нээхгүй (олон холболт) — зөвхөн зураг
     if (!big && ui.view === 'list')
@@ -299,36 +317,38 @@
             >${ic('pin', 12)}${c.location || 'Байршилгүй'} · ${KIND_NAME[c.kind]}</span
           >
         </div>
-        <div class="cam-tools">
-          <button
-            class="btn s sq ghost"
-            data-act="camCheck"
-            data-arg="${c.id}"
-            aria-label="Холболт шалгах"
-            title="Холболт шалгах"
-            ${ui.busy[c.id] ? Nar.raw('disabled') : ''}
-          >
-            ${ic('refresh', 15, ui.busy[c.id] === 'check' ? 'spin' : '')}
-          </button>
-          <button
-            class="btn s sq ghost"
-            data-act="camEdit"
-            data-arg="${c.id}"
-            aria-label="Засах"
-            title="Засах"
-          >
-            ${ic('edit', 15)}
-          </button>
-          <button
-            class="btn s sq ghost danger-h"
-            data-act="camDel"
-            data-arg="${c.id}"
-            aria-label="Устгах"
-            title="Устгах"
-          >
-            ${ic('trash', 15)}
-          </button>
-        </div>
+        ${c.demo
+          ? demoTools(c)
+          : html`<div class="cam-tools">
+              <button
+                class="btn s sq ghost"
+                data-act="camCheck"
+                data-arg="${c.id}"
+                aria-label="Холболт шалгах"
+                title="Холболт шалгах"
+                ${ui.busy[c.id] ? Nar.raw('disabled') : ''}
+              >
+                ${ic('refresh', 15, ui.busy[c.id] === 'check' ? 'spin' : '')}
+              </button>
+              <button
+                class="btn s sq ghost"
+                data-act="camEdit"
+                data-arg="${c.id}"
+                aria-label="Засах"
+                title="Засах"
+              >
+                ${ic('edit', 15)}
+              </button>
+              <button
+                class="btn s sq ghost danger-h"
+                data-act="camDel"
+                data-arg="${c.id}"
+                aria-label="Устгах"
+                title="Устгах"
+              >
+                ${ic('trash', 15)}
+              </button>
+            </div>`}
       </div>
       <p class="cam-note faint t12" title="${c.status_note}">
         ${ic('clock', 12)}${ago(c.checked_at)}${c.status_note ? ' · ' + c.status_note : ''}
@@ -355,28 +375,56 @@
       <div class="cam-row-st">
         ${connBadge(c)}<span class="faint t12">${ago(c.checked_at)}</span>
       </div>
-      <div class="cam-tools">
-        <button
-          class="btn s sq ghost"
-          data-act="camCheck"
-          data-arg="${c.id}"
-          aria-label="Холболт шалгах"
-          ${ui.busy[c.id] ? Nar.raw('disabled') : ''}
-        >
-          ${ic('refresh', 15, ui.busy[c.id] === 'check' ? 'spin' : '')}
-        </button>
-        <button class="btn s sq ghost" data-act="camEdit" data-arg="${c.id}" aria-label="Засах">
-          ${ic('edit', 15)}
-        </button>
-        <button
-          class="btn s sq ghost danger-h"
-          data-act="camDel"
-          data-arg="${c.id}"
-          aria-label="Устгах"
-        >
-          ${ic('trash', 15)}
-        </button>
-      </div>
+      ${c.demo
+        ? demoTools(c)
+        : html`<div class="cam-tools">
+            <button
+              class="btn s sq ghost"
+              data-act="camCheck"
+              data-arg="${c.id}"
+              aria-label="Холболт шалгах"
+              ${ui.busy[c.id] ? Nar.raw('disabled') : ''}
+            >
+              ${ic('refresh', 15, ui.busy[c.id] === 'check' ? 'spin' : '')}
+            </button>
+            <button class="btn s sq ghost" data-act="camEdit" data-arg="${c.id}" aria-label="Засах">
+              ${ic('edit', 15)}
+            </button>
+            <button
+              class="btn s sq ghost danger-h"
+              data-act="camDel"
+              data-arg="${c.id}"
+              aria-label="Устгах"
+            >
+              ${ic('trash', 15)}
+            </button>
+          </div>`}
+    </div>`;
+  }
+  /** Демо камерын хэрэгсэл: видео оруулах / хасах */
+  function demoTools(c) {
+    const v = CamDemo.hasVideo(c.id);
+    return html`<div class="cam-tools">
+      <button
+        class="btn s sq ghost"
+        data-act="camDemoVid"
+        data-arg="${c.id}"
+        aria-label="Бэлэн видео оруулах"
+        title="Бэлэн видео оруулах (mp4/webm)"
+      >
+        ${ic('upload', 15)}
+      </button>
+      ${v === 'file'
+        ? html`<button
+            class="btn s sq ghost danger-h"
+            data-act="camDemoVidDel"
+            data-arg="${c.id}"
+            aria-label="Видео хасах"
+            title="Видео хасах — демо дүрс рүү буцна"
+          >
+            ${ic('x', 15)}
+          </button>`
+        : ''}
     </div>`;
   }
 
@@ -388,7 +436,7 @@
     </section>`;
   }
   function view() {
-    if (!online())
+    if (!online() && !hasDemo())
       return html`<div class="col g4">
         ${state(
           'cctv',
@@ -396,8 +444,9 @@
           'Камерын тохиргоо өгөгдлийн санд хадгалагддаг тул server-тэй (npm start эсвэл Cloudflare) нэвтэрсэн үед ашиглана.',
         )}
       </div>`;
-    if (!ui.loaded && !ui.err) load();
-    const all = ui.items;
+    const demo = demoMode();
+    if (!demo && !ui.loaded && !ui.err) load();
+    const all = items();
     const n = (s) => all.filter((c) => c.enabled && c.status === s).length;
     const locs = [...new Set(all.map((c) => c.location || ''))].sort();
     if (ui.loc && !locs.includes(ui.loc)) ui.loc = '';
@@ -426,6 +475,16 @@
         </p>
       </div>
       <div class="flex wrap g2">
+        ${online() && hasDemo()
+          ? html`<button
+              class="${cx('d-btn', demo && 'on')}"
+              data-act="camDemo"
+              aria-pressed="${demo}"
+              title="Бодит камергүй үед хотхоны дүрсийг демогоор харуулна"
+            >
+              ${ic('video', 15)}${demo ? 'Демогоос гарах' : 'Демо камер'}
+            </button>`
+          : ''}
         ${all.length
           ? html`<button
               class="d-btn"
@@ -437,12 +496,27 @@
                 : 'Бүгдийг шалгах'}
             </button>`
           : ''}
-        <button class="btn p s" data-act="camNew">${ic('plus', 16)}Камер нэмэх</button>
+        ${demo
+          ? ''
+          : html`<button class="btn p s" data-act="camNew">${ic('plus', 16)}Камер нэмэх</button>`}
       </div>
     </header>`;
+    const banner = demo
+      ? html`<div class="cam-demo-note">
+          ${ic('info', 16)}
+          <span
+            ><b>Демо горим</b> — бодит камер биш, хотхоны дүрсийг жишээгээр харуулж байна.
+            ${online()
+              ? ''
+              : 'Бодит камер холбохын тулд server-тэй (npm start эсвэл Cloudflare) нэвтэрнэ үү. '}Камер
+            бүрийн «Бэлэн видео оруулах» товчоор өөрийн бичлэгийг (mp4/webm) тавьж болно.</span
+          >
+        </div>`
+      : '';
 
     let body;
-    if (ui.err && !ui.loaded)
+    if (demo) body = null;
+    else if (ui.err && !ui.loaded)
       body = state(
         'alert',
         'Камерын жагсаалт ачаалагдсангүй',
@@ -467,7 +541,9 @@
         'Хаалга, зогсоол, орц, тоглоомын талбайн камераа нэмж нэг дороос хянана. MJPEG, HLS, видео, зураг, embed холбоос дэмжинэ.',
         html`<button class="btn p" data-act="camNew">${ic('plus', 16)}Эхний камераа нэмэх</button>`,
       );
-    else if (!list.length)
+    if (body) {
+      /* алдаа / ачаалж байна / хоосон */
+    } else if (!list.length)
       body = state('search', 'Тохирох камер алга', 'Хайлт эсвэл байршлын шүүлтүүрээ өөрчилнө үү.');
     else
       body = groups.map(
@@ -483,7 +559,7 @@
       );
 
     return html`<div class="dash cam-page">
-      ${head}
+      ${head}${banner}
       ${all.length
         ? html`<div class="cam-bar">
             <label class="inp-icon grow"
@@ -570,22 +646,35 @@
           <dd>${c.status_note || '—'}</dd>
         </div>
       </dl>
-      <div class="flex wrap g2">
-        ${c.stream_url
-          ? html`<a class="btn s" href="${c.stream_url}" target="_blank" rel="noopener"
-              >${ic('external', 14)}Шинэ цонхонд</a
-            >`
-          : ''}
-        <button
-          class="btn s"
-          data-act="camCheck"
-          data-arg="${c.id}"
-          ${ui.busy[c.id] ? Nar.raw('disabled') : ''}
-        >
-          ${ic('refresh', 14, ui.busy[c.id] === 'check' ? 'spin' : '')}Холболт шалгах
-        </button>
-        <button class="btn s" data-act="camEdit" data-arg="${c.id}">${ic('edit', 14)}Засах</button>
-      </div>
+      ${c.demo
+        ? html`<div class="flex wrap g2">
+            <button class="btn s" data-act="camDemoVid" data-arg="${c.id}">
+              ${ic('upload', 14)}Бэлэн видео оруулах
+            </button>
+            ${CamDemo.hasVideo(c.id) === 'file'
+              ? html`<button class="btn s ghost" data-act="camDemoVidDel" data-arg="${c.id}">
+                  ${ic('x', 14)}Видео хасах
+                </button>`
+              : ''}
+          </div>`
+        : html`<div class="flex wrap g2">
+            ${c.stream_url
+              ? html`<a class="btn s" href="${c.stream_url}" target="_blank" rel="noopener"
+                  >${ic('external', 14)}Шинэ цонхонд</a
+                >`
+              : ''}
+            <button
+              class="btn s"
+              data-act="camCheck"
+              data-arg="${c.id}"
+              ${ui.busy[c.id] ? Nar.raw('disabled') : ''}
+            >
+              ${ic('refresh', 14, ui.busy[c.id] === 'check' ? 'spin' : '')}Холболт шалгах
+            </button>
+            <button class="btn s" data-act="camEdit" data-arg="${c.id}">
+              ${ic('edit', 14)}Засах
+            </button>
+          </div>`}
     </div>`;
   }
 
@@ -620,7 +709,13 @@
   }
   function form() {
     const f = ui.form;
-    const locs = [...new Set(ui.items.map((c) => c.location).filter(Boolean))];
+    const locs = [
+      ...new Set(
+        items()
+          .map((c) => c.location)
+          .filter(Boolean),
+      ),
+    ];
     const kind = KINDS.find((k) => k[0] === f.kind) || KINDS[0];
     const fld = (label, k, ph, o = {}) =>
       html`<label class="field"
@@ -729,6 +824,13 @@
   /* ---------- үйлдэл ---------- */
   async function check(id) {
     if (ui.busy[id]) return;
+    const dc = id < 0 && byId(id);
+    if (dc) {
+      dc.checked_at = dc.last_ok_at = new Date().toISOString();
+      S.toast(dc.name + ' · Онлайн', 'Демо дүрс', 'ok');
+      refresh();
+      return modalRefresh();
+    }
     ui.busy[id] = 'check';
     refresh();
     modalRefresh();
@@ -775,8 +877,48 @@
       refresh();
       if (ui.full) modalRefresh();
     },
+    camDemo: () => {
+      ui.demo = !ui.demo;
+      try {
+        localStorage.setItem('sokh-cam-demo', ui.demo ? '1' : '0');
+      } catch (e) {}
+      ui.loc = '';
+      refresh();
+    },
+    camDemoVid: (id) => {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'video/*';
+      inp.onchange = () => {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        if (!/^video\//.test(f.type)) return S.toast('Видео файл сонгоно уу', 'mp4, webm', 'bad');
+        CamDemo.setVideo(Number(id), f);
+        S.toast('Видео оруулагдлаа', f.name + ' · зөвхөн энэ browser-т', 'ok');
+        setTimeout(() => {
+          refresh();
+          if (ui.full) modalRefresh();
+        }, 300);
+      };
+      inp.click();
+    },
+    camDemoVidDel: (id) => {
+      CamDemo.clearVideo(Number(id));
+      refresh();
+      if (ui.full) modalRefresh();
+    },
     camCheckAll: async () => {
       if (ui.checking) return;
+      if (demoMode()) {
+        const now = new Date().toISOString();
+        CamDemo.items.forEach((c) => (c.checked_at = c.last_ok_at = now));
+        S.toast(
+          'Холболт шалгагдлаа',
+          CamDemo.items.length + ' / ' + CamDemo.items.length + ' камер онлайн (демо)',
+          'ok',
+        );
+        return refresh();
+      }
       ui.checking = true;
       refresh();
       const r = await S.cams.checkAll();
@@ -909,7 +1051,7 @@
   }, IMG_EVERY);
   // хуудас руу орох бүрт жагсаалтыг чимээгүй шинэчилнэ (өөр админ өөрчилсөн байж болно)
   const onRoute = (p) => {
-    if (p === 'cameras' && ui.loaded) load(true);
+    if (p === 'cameras' && ui.loaded && !demoMode()) load(true);
   };
 
   window.CamPage = { view, actions, inputs, onRoute, stats: () => ui.items };

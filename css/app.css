@@ -5224,6 +5224,7 @@ sokh-due {
 }
 .cam-screen > img,
 .cam-screen > video,
+.cam-screen > canvas,
 .cam-screen > iframe {
   position: absolute;
   inset: 0;
@@ -5423,10 +5424,35 @@ sokh-due {
   overflow: hidden;
   background: #0f1216;
 }
-.cam-thumb > img {
+.cam-thumb > img,
+.cam-thumb > canvas {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.cam-demo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.cam-demo-note b {
+  font-weight: 600;
+}
+.cam-demo-note > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.d-btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .cam-thumb .cam-ph {
   font-size: 0;
