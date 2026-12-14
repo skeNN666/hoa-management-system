@@ -307,7 +307,7 @@
           sub:
             (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр') +
             ' · ' +
-            (grp.length > 1 ? grp.length + ' хүсэлт · хамгийн удаан нь ' : '') +
+            (grp.length > 1 ? grp.length + ' ижил хүсэлт · хамгийн удаан нь ' : '') +
             ago(now - q.stAt) +
             ' хүлээж байна',
           cta: 'Нээх',
@@ -450,9 +450,7 @@
                     <span class="d-ic bad">${ic(u.icon, 20)}</span>
                     <div class="d-utext">
                       <span class="d-title"
-                        >${u.title}${u.n > 1
-                          ? html` <span class="d-cnt">×${u.n}</span>`
-                          : ''}${u.photos
+                        >${u.title}${u.photos
                           ? html` <span class="r-ph" title="Зурагтай — нээж харна уу"
                               >${ic('image', 12)}${u.photos}</span
                             >`

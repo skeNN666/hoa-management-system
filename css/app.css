@@ -829,16 +829,6 @@
   background: var(--surface);
   color: var(--accent);
 }
-.d-cnt {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--line);
-  font-size: 12px;
-  font-weight: 600;
-  vertical-align: middle;
-}
 .d-utext .r-ph {
   margin: 0 0 0 6px;
   font-size: 12px;

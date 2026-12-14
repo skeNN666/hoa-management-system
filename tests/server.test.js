@@ -384,6 +384,7 @@ server.listen(0, async () => {
       cat: 'Лифт',
       priority: 'HIGH',
       descr: '7 давхар',
+      force: true,
     });
     ok(r);
     req = r.j;
@@ -425,14 +426,14 @@ server.listen(0, async () => {
     );
   });
   await test('буруу шилжилт (0 → 4) болон бусдын хүсэлтийг өөрчлөхгүй', async () => {
-    const r = await resident.post('/api/requests', { title: 'Цонх хагарсан', cat: 'Засвар' });
+    const r = await resident.post('/api/requests', { title: 'Цонх хагарсан', cat: 'Засвар', force: true });
     assert.strictEqual(
       (await lift.post('/api/requests/' + r.j.id + '/status', { status: 4 })).status,
       400,
     );
   });
   await test('SLA хэтэрвэл админд нэг удаа мэдэгдэнэ', async () => {
-    const r = await resident.post('/api/requests', { title: 'Хаалга түгжигдэхгүй', cat: 'Засвар' });
+    const r = await resident.post('/api/requests', { title: 'Хаалга түгжигдэхгүй', cat: 'Засвар', force: true });
     await db.query("update requests set created_at = now('-2 hours') where id = $1", [r.j.id]);
     await admin.get('/api/boot');
     await admin.get('/api/boot');
@@ -503,21 +504,33 @@ server.listen(0, async () => {
   });
   await test('оршин суугч ажил явагдаж буй хүсэлтийг хаахгүй, шинэ хүсэлтээ цуцална', async () => {
     const r = (
-      await resident.post('/api/requests', { title: 'Хонх дуугарахгүй', cat: 'Цахилгаан' })
+      await resident.post('/api/requests', { title: 'Хонх дуугарахгүй', cat: 'Цахилгаан', force: true })
     ).j;
     const d = (await resident.post('/api/requests/' + r.id + '/close', {})).j;
     assert.strictEqual(d.close_kind, 'cancelled');
     assert.ok(!(await boot(admin)).reqs.some((x) => x.rid === r.id)); // цуцалсан нь идэвхтэй жагсаалтад орохгүй
     const r2 = (
-      await resident.post('/api/requests', { title: 'Шүршүүр гоожиж байна', cat: 'Засвар' })
+      await resident.post('/api/requests', { title: 'Шүршүүр гоожиж байна', cat: 'Засвар', force: true })
     ).j;
     ok(await lift.post('/api/requests/' + r2.id + '/take'));
     assert.strictEqual((await resident.post('/api/requests/' + r2.id + '/close', {})).status, 400);
   });
   await test('админ шийдэгдээгүйг «дууссан» гэж хаана (тайланд бүртгэгдэнэ), дахин нээнэ', async () => {
-    const r = (await resident.post('/api/requests', { title: 'Коридорын хаалга', cat: 'Засвар' }))
-      .j;
+    // «Шүршүүр» (Засвар) нээлттэй хэвээр → давхардлын анхааруулгыг force-оор алгасна
+    const r = (
+      await resident.post('/api/requests', {
+        title: 'Коридорын хаалга',
+        cat: 'Засвар',
+        force: true,
+      })
+    ).j;
     assert.strictEqual((await resident.post('/api/requests/' + r.id + '/reopen', {})).status, 403);
+    // дараах зураггүй «дууссан» гэж хаахгүй; цуцалж болно
+    assert.strictEqual(
+      (await admin.post('/api/requests/' + r.id + '/close', { kind: 'completed' })).status,
+      400,
+    );
+    ok(await admin.post('/api/requests/' + r.id + '/photos?kind=after', PNG));
     const d = (
       await admin.post('/api/requests/' + r.id + '/close', { kind: 'completed', note: 'Шалгав' })
     ).j;
@@ -535,6 +548,45 @@ server.listen(0, async () => {
       'request.reopen',
     ]);
     assert.ok(row);
+  });
+  await test('оршин суугч ижил ангиллаар нээлттэй хүсэлттэй бол 409; force-оор илгээнэ', async () => {
+    const a = await resident.post('/api/requests', { title: 'Хогийн сав дүүрсэн', cat: 'Тохижилт' });
+    ok(a);
+    const b = await resident.post('/api/requests', { title: 'Хогийн сав дүүрсэн', cat: 'Тохижилт' });
+    assert.strictEqual(b.status, 409);
+    assert.ok(b.j.error.includes(a.j.code));
+    ok(
+      await resident.post('/api/requests', {
+        title: 'Хогийн сав дүүрсэн',
+        cat: 'Тохижилт',
+        force: true,
+      }),
+    );
+  });
+  await test('админ нэг айлын давхардсан хүсэлтүүдийг нэг дор хаана', async () => {
+    const mine = (await boot(admin)).reqs.filter(
+      (x) => x.title === 'Хогийн сав дүүрсэн' && !x.closed,
+    );
+    assert.strictEqual(mine.length, 2);
+    const keep = mine.sort((a, b) => a.createdAt - b.createdAt)[0];
+    const d = (await admin.get('/api/requests/' + keep.rid)).j;
+    assert.strictEqual(d.dups.length, 1);
+    assert.strictEqual((await resident.get('/api/requests/' + keep.rid)).j.dups.length, 0); // зөвхөн админд
+    assert.strictEqual(
+      (await resident.post('/api/requests/' + keep.rid + '/close-dups', {})).status,
+      403,
+    );
+    const out = (await admin.post('/api/requests/' + keep.rid + '/close-dups', {})).j;
+    assert.strictEqual(out.closedDups, 1);
+    assert.strictEqual(out.dups.length, 0);
+    assert.strictEqual(out.closed_at, null); // үндсэн хүсэлт нээлттэй үлдэнэ
+    const gone = (await admin.get('/api/requests/' + d.dups[0].id)).j;
+    assert.strictEqual(gone.close_kind, 'cancelled');
+    assert.ok(gone.close_note.startsWith('Давхардсан'));
+    assert.strictEqual(
+      (await admin.post('/api/requests/' + keep.rid + '/close-dups', {})).status,
+      400,
+    );
   });
 
   console.log('6в. Камер');

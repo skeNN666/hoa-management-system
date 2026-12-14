@@ -848,8 +848,18 @@
     });
   }
 
-  const req = { cat: 'Лифт', title: '', p: 'MED', desc: '', photo: false };
+  const req = { cat: 'Лифт', title: '', p: 'MED', desc: '', photo: false, dupMsg: '' };
+  /** Энэ айлд ижил ангиллаар нээлттэй (шийдэгдээгүй) хүсэлт байгаа эсэх */
+  const openDup = (cat) =>
+    st().reqs.find(
+      (q) => q.b === ME.b && q.u === ME.n && q.cat === cat && q.st < 4 && !q.closed,
+    );
   function reqSheet() {
+    const dup = openDup(req.cat);
+    const warn = dup
+      ? html`Танд энэ асуудлаар нээлттэй хүсэлт байна:
+          <b>#${dup.id} · ${dup.title}</b> (${REQ_STATUS[dup.st]})`
+      : req.dupMsg;
     return html`<div class="flex jb ic">
         <h2 class="t20 b">Хүсэлт илгээх</h2>
         <button data-act="__close" aria-label="Хаах">${ic('x', 22)}</button>
@@ -891,12 +901,24 @@
           ? 'Зураг хавсаргасан'
           : 'Зураг хавсаргах'}
       </button>
-      <button class="btn p lg" data-act="reqSend">Илгээх</button>`;
+      ${warn
+        ? html`<div class="rq-warn" role="alert">
+            ${ic('alert', 16)}<span
+              >${warn}. Шинэ хүсэлт илгээхийн оронд өмнөхөө хүлээнэ үү.</span
+            >
+          </div>
+          ${dup
+            ? html`<button class="btn" data-act="reqDupOpen" data-arg="${dup.id}">
+                ${ic('eye', 16)}Өмнөх хүсэлтээ харах
+              </button>`
+            : ''}
+          <button class="btn lg" data-act="reqSend" data-arg="force">Тэгсэн ч шинээр илгээх</button>`
+        : html`<button class="btn p lg" data-act="reqSend">Илгээх</button>`}`;
   }
   /** Гарчиг бичээгүй бол ангиллаас нь гарчиг гаргана */
   const reqTitleOf = (cat) => (CATS.find((c) => c[0] === cat) || [cat, cat + ' асуудал'])[1];
   function openReq(cat = 'Лифт', title = '') {
-    Object.assign(req, { cat, title, p: 'MED', desc: '', photo: false });
+    Object.assign(req, { cat, title, p: 'MED', desc: '', photo: false, dupMsg: '' });
     Nar.modal.open(reqSheet);
   }
 
@@ -1135,7 +1157,12 @@
       },
       reqCat: (c) => {
         req.cat = c;
+        req.dupMsg = '';
         Nar.modal.refresh();
+      },
+      reqDupOpen: (id) => {
+        Nar.modal.close(true);
+        ReqUI.open(id);
       },
       reqP: (p) => {
         req.p = p;
@@ -1151,7 +1178,7 @@
           Nar.modal.refresh();
         });
       },
-      reqSend: () => {
+      reqSend: (arg) => {
         const title = req.title.trim() || reqTitleOf(req.cat);
         Promise.resolve(
           S.newRequest({
@@ -1159,9 +1186,15 @@
             cat: req.cat,
             p: req.p,
             desc: req.desc || title,
+            force: arg === 'force',
           }),
         ).then((id) => {
           if (!id) return;
+          // server давхардал илрүүлсэн (локал жагсаалт хоцорсон үед) → анхааруулгыг харуулна
+          if (id.dup) {
+            req.dupMsg = id.dup;
+            return Nar.modal.refresh();
+          }
           S.toast('Хүсэлт илгээгдлээ', 'Ажилтан хүлээн авмагц танд мэдэгдэнэ', 'acc');
           Nar.modal.close(true);
         });

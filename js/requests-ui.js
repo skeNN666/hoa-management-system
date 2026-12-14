@@ -230,7 +230,40 @@
           </p>`
         : ''}
       ${cur.opt.extra && !closed ? html`<div class="rq-extra">${cur.opt.extra(d)}</div>` : ''}
-      ${compare(d)} ${timeline(d)} ${actions(d)}`;
+      ${dupsSec(d)} ${compare(d)} ${timeline(d)} ${actions(d)}`;
+  }
+
+  /* ---------- давхардал (админ) ---------- */
+  function dupsSec(d) {
+    const list = d.dups || [];
+    if (!list.length) return '';
+    const codes = list.slice(0, 5).map((x) => x.code).join(', ') + (list.length > 5 ? '…' : '');
+    return html`<section class="rq-sec rq-dups" aria-label="Давхардсан хүсэлт">
+      <p class="rq-warn">
+        ${ic('alert', 14)}<span
+          >Энэ айлаас ижил <b>${list.length}</b> хүсэлт нээлттэй байна: ${codes}</span
+        >
+      </p>
+      <button class="btn" data-rq="dups" ${cur.busy ? Nar.raw('disabled') : ''}>
+        ${cur.busy === 'dups' ? ic('refresh', 15, 'spin') : ic('ban', 15)}Давхардсан
+        ${list.length} хүсэлтийг хаах
+      </button>
+      <span class="faint t12"
+        >Бусдыг нь «цуцалсан · давхардсан» гэж архивт шилжүүлээд энэ хүсэлтийг үлдээнэ.</span
+      >
+    </section>`;
+  }
+  async function doDups() {
+    if (cur.busy || !S.closeDups) return;
+    cur.busy = 'dups';
+    refresh();
+    const r = await S.closeDups(cur.key);
+    cur.busy = '';
+    if (r && r.ok) {
+      cache.set(cur.key, { data: r, at: Date.now() });
+      Arc.invalidate();
+    }
+    refresh();
   }
 
   /* ---------- өмнө ↔ дараах зураг ---------- */
@@ -354,6 +387,13 @@ ${cur.note}</textarea
     const kinds = d.can.closeKinds;
     const k = cur.close || kinds[0];
     const resident = S.role === 'resident';
+    // админ шийдэгдээгүйг «дууссан» гэж хаахад дараах зураг заавал (демо горимд зураг хадгалахгүй тул шаардахгүй)
+    const needAfter =
+      !resident &&
+      !d.demo &&
+      k === 'completed' &&
+      d.status !== 4 &&
+      !d.photos.some((p) => p.kind === 'after');
     const label =
       k === 'cancelled'
         ? resident
@@ -391,11 +431,16 @@ ${cur.note}</textarea
             )}
           </div>`
         : ''}
-      ${k === 'completed' && d.status !== 4
+      ${needAfter
         ? html`<p class="rq-warn">
-            ${ic('alert', 14)}Шийдэгдээгүй хүсэлт «Шийдэгдсэн» болж, тайланд бүртгэгдэнэ.
+            ${ic('camera', 14)}Засварын дараах зургийг дээрх «Дараа» хэсэгт оруулсны дараа «дууссан»
+            гэж хаана.
           </p>`
-        : ''}
+        : k === 'completed' && d.status !== 4
+          ? html`<p class="rq-warn">
+              ${ic('alert', 14)}Шийдэгдээгүй хүсэлт «Шийдэгдсэн» болж, тайланд бүртгэгдэнэ.
+            </p>`
+          : ''}
       <label class="field"
         >Тэмдэглэл (заавал биш)
         <textarea
@@ -413,7 +458,7 @@ ${cur.note}</textarea
         <button
           class="${cx('btn grow', k === 'cancelled' ? 'warnb' : 'p')}"
           data-rq="closeGo"
-          ${cur.busy ? Nar.raw('disabled') : ''}
+          ${cur.busy || needAfter ? Nar.raw('disabled') : ''}
         >
           ${cur.busy === 'close' ? ic('refresh', 15, 'spin') : ic('lock', 15)}Хаах
         </button>
@@ -791,6 +836,8 @@ ${cur.note}</textarea
         return refresh();
       case 'closeGo':
         return doClose();
+      case 'dups':
+        return doDups();
       case 'reopen':
         cur.reopen = true;
         cur.note = '';

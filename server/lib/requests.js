@@ -8,6 +8,8 @@
  *   • оршин суугч — зөвхөн өөрийн айлын: шийдэгдсэн (4) бол баталгаажуулж хаана, шинэ (0) бол цуцална
  *   • ажилтан — хаах эрхгүй
  *   • дахин нээх — зөвхөн админ
+ *   • админ шийдэгдээгүйг «дууссан» гэж хаахад мөн «дараах» зураг заавал
+ *   • давхардал (нэг айл, ижил гарчиг) — админ нэг дор «цуцалсан · давхардсан» болгоно
  */
 const C = require('./core');
 const { notify } = require('./notify');
@@ -282,6 +284,11 @@ async function close(q, req, by, kind, note) {
   let r = req;
   // админ шийдэгдээгүй хүсэлтийг «дууссан» гэж хаавал шийдэгдсэн болгож, үр дагаврыг (тайлан, гэрэл…) хийнэ
   if (k === 'completed' && req.status !== 4) {
+    const ph = await q(
+      "select count(*) as n from request_photos where request_id = $1 and kind = 'after'",
+      [req.id],
+    );
+    if (!ph.rows[0].n) throw bad('Засварын дараах зургийг оруулсны дараа «дууссан» гэж хаана');
     const { rows } = await q(
       `update requests set status = 4, status_at = now(), resolved_at = now()
        where id = $1 and status = $2 and closed_at is null returning *`,
@@ -351,6 +358,69 @@ async function close(q, req, by, kind, note) {
   return r;
 }
 
+/**
+ * Давхардал: нэг айлаас ижил гарчигтай, нээлттэй (шийдэгдээгүй, хаагдаагүй) бусад хүсэлт.
+ * Гэрэл / ус алдалттай холбоотой (ref-тэй) хүсэлтийг оруулахгүй — тэдгээрийг өөрсдийн урсгалаар хаана.
+ */
+async function dupsOf(q, r) {
+  const p = [r.cx_id, r.id, r.title];
+  const where = r.unit_id
+    ? 'unit_id = $' + p.push(r.unit_id)
+    : r.b && r.n
+      ? 'unit_id is null and b = $' + p.push(r.b) + ' and n = $' + p.push(r.n)
+      : null;
+  if (!where) return [];
+  const { rows } = await q(
+    `select * from requests where cx_id = $1 and id <> $2 and title = $3 and ${where}
+       and closed_at is null and status < 4 and coalesce(ref, '') = '' order by created_at`,
+    p,
+  );
+  return rows;
+}
+
+/** Давхардлыг нэг дор хаах (зөвхөн админ): бүгдийг «цуцалсан · давхардсан» болгоно → хаасан тоо */
+async function closeDups(q, req, by) {
+  if (by.role !== 'admin') throw forbid('Зөвхөн админ давхардлыг хаана');
+  if (req.closed_at) throw bad('Хаагдсан хүсэлт');
+  const dups = await dupsOf(q, req);
+  if (!dups.length) throw bad('Давхардсан хүсэлт алга');
+  const note = 'Давхардсан · ' + req.code;
+  let n = 0;
+  for (const d of dups) {
+    const { rows } = await q(
+      `update requests set closed_at = now(), closed_by_id = $2, closed_by_name = $3, close_note = $4,
+         close_kind = 'cancelled' where id = $1 and closed_at is null returning id`,
+      [d.id, by.id, by.name, note],
+    );
+    if (!rows[0]) continue;
+    n++;
+    await event(q, d.id, d.status, by, 'Хаав · ' + note);
+    if (d.assignee_id && d.assignee_id !== by.id)
+      await notify(
+        q,
+        d.cx_id,
+        { account: d.assignee_id },
+        { kind: 'acc', title: 'Давхардсан хүсэлт хаагдлаа', body: d.code + ' → ' + req.code },
+      );
+  }
+  if (n) {
+    await event(q, req.id, req.status, by, n + ' давхардсан хүсэлтийг энэ хүсэлтэд нэгтгэв');
+    if (req.unit_id)
+      await notify(
+        q,
+        req.cx_id,
+        { unit: req.unit_id },
+        {
+          kind: 'acc',
+          title: 'Давхардсан хүсэлтүүд нэгтгэгдлээ',
+          body: n + ' ижил хүсэлтийг ' + req.code + '-д нэгтгэв · ' + req.title,
+        },
+      );
+    await C.touch(q, req.cx_id);
+  }
+  return n;
+}
+
 /** Хаагдсан хүсэлтийг дахин нээх (зөвхөн админ). Шийдэгдсэн байсан бол засвар руу буцаана. */
 async function reopen(q, req, by, note) {
   if (by.role !== 'admin') throw forbid('Зөвхөн админ дахин нээнэ');
@@ -402,7 +472,7 @@ function photoBlock(me, r, kind) {
 
 /** Дэлгэрэнгүй: хүсэлт + үйл явдал + зураг + энэ хэрэглэгчийн эрх */
 async function detail(q, me, r) {
-  const [ev, ph] = await Promise.all([
+  const [ev, ph, dups] = await Promise.all([
     q('select status, note, by_name, at from request_events where request_id = $1 order by id', [
       r.id,
     ]),
@@ -411,6 +481,7 @@ async function detail(q, me, r) {
        from request_photos p left join accounts a on a.id = p.by_id where p.request_id = $1 order by p.id`,
       [r.id],
     ),
+    me.role === 'admin' && !r.closed_at ? dupsOf(q, r) : [],
   ]);
   const ck = closeKindFor(me, r);
   return {
@@ -447,6 +518,7 @@ async function detail(q, me, r) {
       at: p.at,
       by: p.by_name || '',
     })),
+    dups: dups.map((x) => ({ id: x.id, code: x.code, status: x.status })),
     can: {
       close: !!ck,
       closeKinds: ck === 'any' ? ['completed', 'cancelled'] : ck ? [ck] : [],
@@ -466,6 +538,8 @@ module.exports = {
   checkSla,
   event,
   close,
+  closeDups,
+  dupsOf,
   reopen,
   detail,
   photoBlock,

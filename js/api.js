@@ -72,7 +72,12 @@
       const j = await r.json().catch(() => ({}));
       return r.ok
         ? { ok: true, ...j }
-        : { ok: false, msg: j.error || 'Серверийн алдаа ' + r.status, status: j.status };
+        : {
+            ok: false,
+            msg: j.error || 'Серверийн алдаа ' + r.status,
+            status: j.status,
+            http: r.status,
+          };
     } catch (e) {
       return { ok: false, msg: 'Сервертэй холбогдож чадсангүй' };
     }

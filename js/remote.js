@@ -306,9 +306,16 @@
     },
 
     /* ---------- хүсэлт ---------- */
-    /** → Promise<код> */
-    async newRequest({ title, cat, p, desc }) {
-      const r = await Api.call('POST', '/requests', { title, cat, priority: p, descr: desc });
+    /** → Promise<код | { dup: мессеж } | null>. force — давхардлын анхааруулгыг үл тоох */
+    async newRequest({ title, cat, p, desc, force }) {
+      const r = await Api.call('POST', '/requests', {
+        title,
+        cat,
+        priority: p,
+        descr: desc,
+        force: !!force,
+      });
+      if (!r.ok && r.http === 409) return { dup: r.msg };
       if (!r.ok) {
         toast(r.msg || 'Хүсэлт илгээгдсэнгүй', '', 'bad');
         return null;
@@ -369,6 +376,16 @@
           r.code + ' · архивт шилжлээ',
           'ok',
         );
+        await refresh();
+      }
+      return r;
+    },
+    /** Давхардсан хүсэлтүүдийг нэг дор хаах (админ) → Promise<{ ok, ...detail, closedDups }> */
+    async closeDups(rid) {
+      const r = await Api.call('POST', '/requests/' + rid + '/close-dups', {});
+      if (!r.ok) toast(r.msg || 'Давхардлыг хааж чадсангүй', '', 'bad');
+      else {
+        toast('Давхардал хаагдлаа', r.closedDups + ' хүсэлт ' + r.code + '-д нэгтгэгдлээ', 'ok');
         await refresh();
       }
       return r;

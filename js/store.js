@@ -192,6 +192,19 @@
 
   const findReq = (key) =>
     st.reqs.concat(st.reqArc || []).find((x) => x.id === key || (x.rid && x.rid === key));
+  /** Нэг айлын ижил гарчигтай, нээлттэй бусад хүсэлт (server-ийн R.dupsOf-той адил) */
+  const dupsOf = (q) =>
+    st.reqs.filter(
+      (x) =>
+        x !== q &&
+        !x.closed &&
+        x.st < 4 &&
+        !x.ref &&
+        x.title === q.title &&
+        x.b === q.b &&
+        x.u === q.u &&
+        x.u != null,
+    );
   const S = {
     get state() {
       return store.state;
@@ -409,6 +422,10 @@
         close_kind: q.closeKind || null,
         events,
         photos: [],
+        dups:
+          role === 'admin' && !q.closed
+            ? dupsOf(q).map((x) => ({ id: x.id, code: x.id, status: x.st }))
+            : [],
         can: {
           close: kinds.length > 0,
           closeKinds: kinds,
@@ -446,6 +463,21 @@
         'ok',
       );
       return S.reqDetail(q.id);
+    },
+    /** Давхардсан хүсэлтүүдийг «цуцалсан · давхардсан» болгож архивт шилжүүлнэ (админ) */
+    closeDups(key) {
+      const q = findReq(key);
+      if (!q || q.closed) return Promise.resolve({ ok: false, msg: 'Хүсэлт олдсонгүй' });
+      const dups = dupsOf(q);
+      const note = 'Давхардсан · ' + q.id;
+      dups.forEach((x) => {
+        Object.assign(x, { closed: Date.now(), closeKind: 'cancelled', closeNote: note, closedBy: 'Админ' });
+        st.reqs.splice(st.reqs.indexOf(x), 1);
+        (st.reqArc = st.reqArc || []).unshift(x);
+      });
+      emit(['reqs']);
+      S.toast('Давхардал хаагдлаа', dups.length + ' хүсэлт ' + q.id + '-д нэгтгэгдлээ', 'ok');
+      return S.reqDetail(q.id).then((d) => ({ ...d, closedDups: dups.length }));
     },
     reopenRequest(key) {
       const q = findReq(key);
