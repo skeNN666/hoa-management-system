@@ -10,6 +10,7 @@
   const ui = {
     sim: { loaded: false, on: false, until: null, last: '', busy: false }, // туршилтын горим
     leakB: null, // ус алдалт: шүүсэн байр (null = бүгд)
+    urgAll: false, // хянах самбар: «Яаралтай» жагсаалтыг бүтнээр нь харуулах эсэх
     mode: 'light',
     night: false,
     selB: null,
@@ -273,6 +274,7 @@
     const sOff = s.slots.filter((x) => x.sens === 'off');
     const sLow = s.slots.filter((x) => x.sens === 'low');
 
+    const URG_MAX = 4; // үүнээс олон бол хураагдана
     // 1. Яг одоо: ус алдаж байгаа, хугацаа хэтэрсэн хүсэлт, холбогдохгүй мэдрэгч
     // Мөр бүр 2 мөр текст: юу болсон + хаана/хэр удсан. Дүрс нь төрлийг нь хэлнэ.
     const urgent = [
@@ -285,19 +287,34 @@
         act: 'closeLeak',
         arg: x.id,
       })),
-      ...late.map((q) => ({
-        key: q.id,
-        icon: 'wrench',
-        title: q.title,
-        sub:
-          (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр') +
-          ' · ' +
-          ago(now - q.stAt) +
-          ' хүлээж байна',
-        cta: 'Нээх',
-        act: 'openReq',
-        arg: q.id,
-      })),
+      // нэг айлаас ижил гарчигтай хүсэлтүүдийг нэг мөрөнд нэгтгэнэ (хамгийн удаан хүлээсэн нь эхэнд)
+      ...Object.values(
+        late.reduce((g, q) => {
+          const k = q.title + '|' + q.b + '|' + (q.u || '');
+          (g[k] = g[k] || []).push(q);
+          return g;
+        }, {}),
+      ).map((grp) => {
+        grp.sort((a, b) => a.stAt - b.stAt);
+        const q = grp[0];
+        const photos = grp.reduce((a, x) => a + (x.photos || 0), 0);
+        return {
+          key: q.id,
+          icon: 'wrench',
+          title: q.title,
+          n: grp.length,
+          photos,
+          sub:
+            (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр') +
+            ' · ' +
+            (grp.length > 1 ? grp.length + ' хүсэлт · хамгийн удаан нь ' : '') +
+            ago(now - q.stAt) +
+            ' хүлээж байна',
+          cta: 'Нээх',
+          act: 'openReq',
+          arg: q.id,
+        };
+      }),
       // холбогдохгүй мэдрэгчүүдийг нэг мөрөнд нэгтгэнэ
       ...(sOff.length
         ? [
@@ -427,12 +444,20 @@
       <div class="d-grid">
         ${urgent.length
           ? html`<section class="d-card d-full" aria-label="Яаралтай">
-              ${urgent.map(
+              ${(ui.urgAll ? urgent : urgent.slice(0, URG_MAX)).map(
                 (u, i) =>
                   html`<div class="d-urow" data-key="${u.key}">
                     <span class="d-ic bad">${ic(u.icon, 20)}</span>
                     <div class="d-utext">
-                      <span class="d-title">${u.title}</span>
+                      <span class="d-title"
+                        >${u.title}${u.n > 1
+                          ? html` <span class="d-cnt">×${u.n}</span>`
+                          : ''}${u.photos
+                          ? html` <span class="r-ph" title="Зурагтай — нээж харна уу"
+                              >${ic('image', 12)}${u.photos}</span
+                            >`
+                          : ''}</span
+                      >
                       <span class="d-sub">${u.sub}</span>
                     </div>
                     ${i === 0
@@ -444,6 +469,16 @@
                         </button>`}
                   </div>`,
               )}
+              ${urgent.length > URG_MAX
+                ? html`<button
+                    class="d-more"
+                    data-act="urgAll"
+                    aria-expanded="${ui.urgAll}"
+                  >
+                    ${ui.urgAll ? 'Хураах' : 'Бүгдийг харах · +' + (urgent.length - URG_MAX)}
+                    ${ic('chevron-down', 16)}
+                  </button>`
+                : ''}
             </section>`
           : ''}
         ${cards.map(
@@ -3540,6 +3575,7 @@ ${y.text}</textarea
       breakLight: (id) => S.breakLight(id),
       task: (t) => S.toast('Даалгавар үүслээ', t),
       leakB: (n) => set({ leakB: n ? Number(n) : null }),
+      urgAll: () => set({ urgAll: !ui.urgAll }),
       demoLeak: () => {
         const bn = ui.leakB || BN[0];
         const B = BUILDINGS[bn - 1];
