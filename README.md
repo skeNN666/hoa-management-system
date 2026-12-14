@@ -253,6 +253,12 @@ Secrets and variables → Actions-д `CLOUDFLARE_API_TOKEN` («Edit Cloudflare W
 
 Локалаар Worker-ээр турших: `npm run d1:migrate:local && npm run cf:dev`.
 
+**Production-той яг ижил орчинд турших:** `npm run dev:prod` → http://127.0.0.1:8787.
+Production D1-ийн өгөгдлийг (зөвхөн уншиж) локал D1 руу хуулж, ижил Worker код, runtime, тохиргоогоор асаана.
+Локал дээр хийсэн өөрчлөлт production-д нөлөөлөхгүй. `--no-pull` — хуучин хуулбараар, `--pull-only` — зөвхөн татах.
+Зураг (R2), QPay/SMS нууц түлхүүр хуулагдахгүй (`.dev.vars`-д тохируулж болно).
+`wrangler dev --remote`-ийг туршилтад **бүү** ашигла — production өгөгдөл рүү шууд бичнэ.
+
 **Үндсэн системд Cloudflare-ийн үйлчилгээ** (`server/lib/edge.js`; локал Node дээр binding байхгүй тул хуучнаараа):
 
 |                | Юу хийдэг                                                                                                                                                                                                                     | Хаана                                                             |

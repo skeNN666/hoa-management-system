@@ -12,6 +12,7 @@
     "format": "npx prettier@3.3.3 --write \"css/**/*.css\" \"js/**/*.js\" \"*.html\" \"server/**/*.js\" \"scripts/*.js\" \"worker/*.js\" \"tests/*.js\"",
     "build:cf": "node scripts/build-worker.js",
     "cf:dev": "wrangler dev",
+    "dev:prod": "node scripts/prod-local.js",
     "cf:deploy": "wrangler deploy",
     "d1:migrate:local": "wrangler d1 migrations apply DB --local",
     "d1:migrate": "wrangler d1 migrations apply DB --remote",
