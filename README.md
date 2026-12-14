@@ -85,7 +85,8 @@ js/
                    <sokh-avatar>, <sokh-ring>, <sokh-fund-jar>, <sokh-skyline>
   report.js      ← ил тод тайлан component: <sokh-fund-stats>, <sokh-cat-bars>, <sokh-ledger>,
                    <sokh-work-timeline>, <sokh-bld-rates>, <sokh-bill-share> (admin + resident)
-  scenes.js      ← 3D: хотхоны map, зогсоол
+  scene3d.js     ← <sokh-scene3d> + Scenes: Three.js-ийг анх 3D хэрэгтэй үед л ачаална (lazy)
+  scenes.js      ← 3D: хотхоны map, зогсоол (scene3d.js ачаална — HTML-д шууд бүү оруул)
   requests-ui.js ← хүсэлтийн дэлгэрэнгүй, өмнө/дараах зураг, lightbox, хаах, архив (3 эрхэд)
   cameras-admin.js ← Удирдлага → Камер (нэмэх, засах, устгах, холболт шалгах)
   shell.js       ← <sokh-shell mobile="drawer|bottom" banner>: цэс, header, доод цэс, мэдэгдэл
@@ -157,7 +158,7 @@ UI нь Custom Element-ээр бүтсэн (гадны сан байхгүй, `N
 | Төрөл          | Хаана                                           | Яагаад                                                                                                                             |
 | -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | **Light DOM**  | `js/components.js`, `report.js`, `shell.js`     | nar.css / app.css-ийн class-ыг шууд ашиглана; host нь `display: contents` тул flex/grid өөрчлөгдөхгүй                              |
-| **Shadow DOM** | `js/widgets.js`, `<sokh-scene3d>` (`scenes.js`) | SVG / 3D widget бүр өөрийн CSS-тэй (`css/components/*.css`), бусад хуудсанд нөлөөлөхгүй. Өнгө нь `--token`-оор light/dark-д дагана |
+| **Shadow DOM** | `js/widgets.js`, `<sokh-scene3d>` (`scene3d.js`) | SVG / 3D widget бүр өөрийн CSS-тэй (`css/components/*.css`), бусад хуудсанд нөлөөлөхгүй. Өнгө нь `--token`-оор light/dark-д дагана |
 
 ```js
 Nar.define('sokh-flower', {

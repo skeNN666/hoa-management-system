@@ -16,6 +16,15 @@
   overflow: hidden;
   touch-action: none;
 }
+/* Three.js ачаалагдах хүртэл (js/scene3d.js) */
+.s3-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
 .stage3d-canvas {
   position: absolute;
   inset: 0;

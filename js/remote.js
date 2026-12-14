@@ -548,7 +548,9 @@
     /** Секунд тутам: захиалгын тоолуур (симуляц байхгүй) */
     tick() {
       st.sec = (st.sec || 0) + 1;
-      const T = ['tick'];
+      // «12 мин хүлээж байна» гэх мэт бичиг минутын нарийвчлалтай → 'tick'-ээр хуудсыг 10 сек тутам
+      // л дахин зурна, нуугдсан табд огт зурахгүй. Захиалгын тоолуур ('park') секунд тутам хэвээр.
+      const T = st.sec % 10 === 0 && !document.hidden ? ['tick'] : [];
       const p = st.park;
       if (p && p.until) {
         const h = Math.max(0, Math.round((p.until - Date.now()) / 1000));
@@ -561,9 +563,13 @@
           refresh();
         }
       }
-      store.emit(T, false);
+      if (T.length) store.emit(T, false);
     },
   };
+  // таб руу буцаж ирэхэд хугацааны бичгийг шууд шинэчилнэ
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) store.emit(['tick'], false);
+  });
   // өөр таб (ижил хэрэглэгч) өөрчилбөл
   store.onExternal = (n, old) => {
     n.theme = n.theme || old.theme;

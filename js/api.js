@@ -141,10 +141,12 @@
       if (online) return call('PATCH', '/accounts/' + encodeURIComponent(id), { status, note });
       return local((l) => Accounts.decide(l, s.cx, id, status, note, s.id), true);
     },
-    /** шинэ хүсэлт ирэхэд cb() — offline: өөр таб (storage event), online: 8 сек тутам */
+    /** шинэ хүсэлт ирэхэд cb() — offline: өөр таб (storage event), online: 8 сек тутам (таб нуугдсан үед биш) */
     watch(cb) {
       addEventListener('storage', (e) => e.key === ACCS && cb());
-      if (online) setInterval(cb, 8000);
+      if (!online) return;
+      setInterval(() => !document.hidden && cb(), 8000);
+      document.addEventListener('visibilitychange', () => !document.hidden && cb());
     },
   };
 
