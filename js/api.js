@@ -88,6 +88,7 @@
   domReady.then(() => {
     const gated = [...document.querySelectorAll('script[type="text/x-sokh"]')];
     for (const g of gated) {
+      if (document.querySelector('link[rel="preload"][href="' + g.getAttribute('src') + '"]')) continue; // build нэмсэн
       const l = document.createElement('link');
       l.rel = 'preload';
       l.as = 'script';

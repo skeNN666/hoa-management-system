@@ -90,10 +90,18 @@ const REF = /(<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=)(["'])((?:js|css)\/[^"'?#
 for (const f of fs.readdirSync(OUT)) {
   if (!f.endsWith('.html')) continue;
   const file = path.join(OUT, f);
-  const src = fs.readFileSync(file, 'utf8');
+  let src = fs.readFileSync(file, 'utf8');
+  // api.js-ийн дараах (type="text/x-sokh") script-уудыг HTML-тэй зэрэг татуулна (preload) —
+  // эс бөгөөс defer script-ууд → api.js → тэдгээр гэсэн 2 шатлалт хүлээлт болдог (утсан дээр ~1 сек)
+  const gated = [...src.matchAll(/<script type="text\/x-sokh" src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  if (gated.length)
+    src = src.replace(
+      '</head>',
+      gated.map((g) => '  <link rel="preload" as="script" href="' + g + '" />\n').join('') + '</head>',
+    );
   const out = src.replace(REF, (m, tag, q, p) => {
     // компонентын CSS-ийн preload: shadow DOM нэрээр нь (hash-гүй) ачаалдаг тул нэрийг нь солихгүй
-    if (/\brel=["']preload["']/.test(tag)) return m;
+    if (/\brel=["']preload["']/.test(tag) && p.startsWith('css/components/')) return m;
     const np = hashOf(p);
     return np ? tag + q + np + q : m;
   });
@@ -125,9 +133,9 @@ for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith('.html'))) {
 const CSP = [
   "default-src 'self'",
   "script-src 'self' " + [...inlineHashes].sort().join(' '),
-  // Nar загварууд style="" атрибут ашигладаг; Google Fonts
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
+  // Nar загварууд style="" атрибут ашигладаг. Фонт өөрийн сайтаас (media/fonts)
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   // камерын snapshot / урсгал (админ оруулсан гадны хаяг), хүсэлтийн зураг (blob, data)
   "img-src 'self' data: blob: https: http:",
   "media-src 'self' blob: https: http:",
@@ -158,6 +166,8 @@ for (const np of [...hashed.values()].sort())
   lines.push('/' + np, '  Cache-Control: public, max-age=31536000, immutable');
 // service worker-ийг browser үргэлж шинээр шалгана; manifest 1 өдөр
 lines.push('/sw.js', '  Cache-Control: no-cache', '/manifest.webmanifest', '  Cache-Control: public, max-age=86400');
+// фонт: файлын нэр өөрчлөгдөхгүй тул шинэчлэх бол нэрийг нь солино (inter-latin-v2.woff2 г.м.)
+lines.push('/media/fonts/*', '  Cache-Control: public, max-age=31536000, immutable');
 fs.writeFileSync(path.join(OUT, '_headers'), lines.join('\n') + '\n');
 
 console.log('hash: ' + hashed.size + ' файл · _headers бэлэн');

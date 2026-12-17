@@ -7,12 +7,11 @@
     <meta name="theme-color" content="#0A72B8" />
     <meta name="robots" content="noindex" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preload" href="media/fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="media/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!-- эхний өгөгдлийг HTML-тэй зэрэг татна (js/api.js ашиглана) -->
     <link rel="preload" href="api/layouts" as="fetch" crossorigin />
     <link rel="preload" href="api/boot" as="fetch" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400&amp;display=optional" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230A72B8%22/%3E%3Cpath d=%22M9 25V9h9v16M18 14h5v11M7 25h18%22 stroke=%22white%22 stroke-width=%222.4%22 fill=%22none%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
@@ -26,11 +25,6 @@
         )
           document.documentElement.classList.add('dark');
       } catch (e) {}
-      // Inter фонт: render-ийг хориглохгүй (CSP-д inline onload хориотой тул энд)
-      var fl = document.createElement('link');
-      fl.rel = 'stylesheet';
-      fl.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@200;400&display=optional';
-      document.head.appendChild(fl);
     </script>
     <link rel="stylesheet" href="css/nar.css" />
     <link rel="stylesheet" href="css/app.css" />
