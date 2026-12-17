@@ -192,7 +192,8 @@ migrations/*.sql         ← D1 схем (бүх хүснэгт cx_id-аар т�
                            requests, parking, notify (мэдэгдэл + SMS outbox), layout (js/layout.js-ийг уншина)
   routes/                ← auth, complexes, billing, requests, iot, parking, finance, notify
   seed.js                ← демо өгөгдөл (локал, тест)
-scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ руу (server/ нийтэд харагдахгүй)
+scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ руу (server/ нийтэд харагдахгүй);
+                           JS/CSS minify (esbuild), HTML-ийн JS/CSS-д hash нэр + dist/_headers (1 жилийн cache)
 wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00 УБ)
 ```
 

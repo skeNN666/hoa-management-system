@@ -1250,6 +1250,9 @@
           ${pub
             ? html`<span class="chip c-ok">${ic('ok', 13)}Нийтлэгдсэн · ${pub}</span>`
             : html`<span class="chip c-warn">Тайлан нийтлээгүй</span>`}
+          <button class="btn s" data-act="repPdf" title="Хэвлэх цонхонд «PDF болгон хадгалах»-ыг сонгоно">
+            ${ic('file', 15)}PDF татах
+          </button>
           <button class="btn s p" data-act="pubReport">
             ${ic('megaphone', 15)}${Report.mLabel(m)}ын тайланг нийтлэх
           </button>
@@ -3580,6 +3583,7 @@ ${y.text}</textarea
       task: (t) => S.toast('Даалгавар үүслээ', t),
       leakB: (n) => set({ leakB: n ? Number(n) : null }),
       urgAll: () => set({ urgAll: !ui.urgAll }),
+      repPdf: () => ReportPDF.open(ui.repM),
       demoLeak: () => {
         const bn = ui.leakB || BN[0];
         const B = BUILDINGS[bn - 1];

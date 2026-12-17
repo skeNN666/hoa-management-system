@@ -989,6 +989,19 @@ server.listen(0, async () => {
     assert.ok(b.reportPub[mon]);
     assert.ok(b.months.length >= 1);
   });
+  await test('сарын тайлангийн өгөгдөл (PDF): сан, зарлага, ажил, байр, хүсэлт; ажилтанд биш', async () => {
+    const mon = new Date().toISOString().slice(0, 7);
+    const r = (await resident.get('/api/reports/' + mon)).j;
+    assert.strictEqual(r.month, mon);
+    assert.ok(r.complex);
+    assert.ok(r.published_at);
+    assert.ok(typeof r.fund.balance === 'number');
+    assert.ok(r.works.length >= 1);
+    assert.ok(Array.isArray(r.ledger) && Array.isArray(r.buildings));
+    assert.ok(r.requests.created >= 1);
+    assert.strictEqual((await lift.get('/api/reports/' + mon)).status, 403);
+    assert.strictEqual((await admin.get('/api/reports/2026-13')).status, 400);
+  });
 
   console.log('11. Мэдэгдэл, sync, cron, audit');
   await test('мэдэгдэл хэрэглэгч бүрт тусдаа; бүгдийг уншсан болгох', async () => {

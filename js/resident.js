@@ -511,7 +511,12 @@
             <span class="num t24">${Wk.length}</span>
           </div>
         </div>
-        ${seg(D.MONTHS, m, 'repM')}
+        <div class="flex wrap ic g2">
+          ${seg(D.MONTHS, m, 'repM')}
+          <button class="btn s" data-act="repPdf" title="Хэвлэх цонхонд «PDF болгон хадгалах»-ыг сонгоно">
+            ${ic('file', 15)}PDF
+          </button>
+        </div>
       </section>
       <section class="card pad col g3">
         <div class="flex wrap jb ic g2">
@@ -1120,6 +1125,7 @@
       rqTab: (k) => set({ rqTab: k === 'arc' ? 'arc' : 'open' }),
       go: (h) => Nar.router.go(h),
       repM: (m) => set({ repM: m }),
+      repPdf: () => ReportPDF.open(ui.repM),
       ut: (k) => set({ ut: k }),
       mtrSend: async () => {
         const v = {};

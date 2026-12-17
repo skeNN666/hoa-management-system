@@ -5,6 +5,7 @@
  *   POST /api/finance/obligations/:id/pay   (админ) сангийн үлдэгдэл хүрэлцвэл
  *   POST /api/works                      хийсэн ажил (админ) { cat, title, location }
  *   POST /api/reports/:month/publish     (админ) сарын тайлан нийтлэх
+ *   GET  /api/reports/:month             (админ, оршин суугч) сарын тайлангийн бүрэн өгөгдөл — PDF-д
  */
 const db = require('../db');
 const C = require('../lib/core');
@@ -151,6 +152,75 @@ module.exports = (on) => {
     });
   });
 
+  /* Сарын тайлангийн бүрэн өгөгдөл (PDF-д) — сан, зарлага, ажил, байр бүрийн төлөлт, хүсэлт, ус алдалт.
+     Хувь хүний мэдээлэл (айл бүрийн өр, нэр) орохгүй тул оршин суугч ч татна. */
+  on('GET', '/api/reports/:month', async (c) => {
+    const me = await c.need('admin', 'resident');
+    const mon = c.params.month;
+    if (!isMonth(mon)) throw bad('Сар буруу');
+    const q = db.query;
+    const cx = me.cx_id;
+    const cxRow = await C.getComplex(q, cx, true);
+    const [f, lg, wk, bld, rq, rqCat, lk, pub] = await Promise.all([
+      fund(q, cxRow, mon),
+      q('select * from ledger where cx_id = $1 and month = $2 order by date, id', [cx, mon]),
+      q('select * from works where cx_id = $1 and month = $2 order by date, id', [cx, mon]),
+      q(
+        `select u.b, count(*) as units, sum(case when i.status = 'paid' then 1 else 0 end) as paid,
+           coalesce(sum(i.amount), 0) as billed, coalesce(sum(i.paid), 0) as collected
+         from invoices i join units u on u.id = i.unit_id
+         where i.cx_id = $1 and i.month = $2 and i.status <> 'void' group by u.b order by u.b`,
+        [cx, mon],
+      ),
+      q(
+        `select
+           (select count(*) from requests where cx_id = $1 and substr(created_at, 1, 7) = $2) as created,
+           (select count(*) from requests where cx_id = $1 and substr(resolved_at, 1, 7) = $2) as resolved,
+           (select avg((julianday(resolved_at) - julianday(created_at)) * 24) from requests
+              where cx_id = $1 and substr(resolved_at, 1, 7) = $2) as avg_h,
+           (select count(*) from requests where cx_id = $1 and closed_at is null and status < 4
+              and substr(created_at, 1, 7) <= $2) as open`,
+        [cx, mon],
+      ),
+      q(
+        `select cat, count(*) as n from requests where cx_id = $1 and substr(created_at, 1, 7) = $2
+         group by cat order by n desc limit 6`,
+        [cx, mon],
+      ),
+      q(
+        `select count(*) as n, sum(case when status = 'fixed' then 1 else 0 end) as fixed
+         from leaks where cx_id = $1 and substr(detected_at, 1, 7) = $2`,
+        [cx, mon],
+      ),
+      q('select published_at, published_by from reports where cx_id = $1 and month = $2', [cx, mon]),
+    ]);
+    const r = rq.rows[0];
+    return {
+      month: mon,
+      label: monthLabel(mon),
+      complex: cxRow.name,
+      published_at: pub.rows[0] ? pub.rows[0].published_at : null,
+      fund: f,
+      ledger: lg.rows.map((x) => ({ date: x.date, cat: x.cat, t: x.title, amt: x.amount, vendor: x.vendor })),
+      works: wk.rows.map((x) => ({ date: x.date, cat: x.cat, t: x.title, where: x.location, by: x.by_name })),
+      buildings: bld.rows.map((x) => ({
+        b: x.b,
+        units: x.units,
+        paid: x.paid,
+        billed: x.billed,
+        collected: x.collected,
+        rate: x.units ? x.paid / x.units : 0,
+      })),
+      requests: {
+        created: r.created,
+        resolved: r.resolved,
+        open: r.open,
+        avg_h: r.avg_h == null ? null : Math.round(r.avg_h * 10) / 10,
+        cats: rqCat.rows.map((x) => [x.cat, x.n]),
+      },
+      leaks: { n: lk.rows[0].n || 0, fixed: lk.rows[0].fixed || 0 },
+    };
+  });
 };
 
 module.exports.fund = fund;

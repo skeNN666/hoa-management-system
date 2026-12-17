@@ -1,9 +1,20 @@
 /*
- * Build: зөвхөн browser-т хэрэгтэй файлуудыг dist/ руу хуулна.
+ * Build: зөвхөн browser-т хэрэгтэй файлуудыг dist/ руу хуулна (Cloudflare Workers Static Assets).
  * (server/, tests/, node_modules/ г.м. нийтэд харагдахгүй.)  node scripts/build.js
+ *
+ * Хурд:
+ *   1. Minify — dist/ доторх JS, CSS-ийг esbuild-ээр багасгана (эх код өөрчлөгдөхгүй).
+ *      esbuild (wrangler-тэй хамт суудаг) олдохгүй бол minify-г алгасаад үргэлжилнэ.
+ *   2. Hash нэр — HTML-ээс шууд ачаалагддаг JS/CSS-ийг агуулгын hash-тай нэрээр хуулж
+ *      (js/admin.js → js/admin.3f9a2c1d.js), HTML-ийн холбоосыг солино. Агуулга өөрчлөгдвөл нэр
+ *      өөрчлөгдөх тул dist/_headers-т 1 жилийн «immutable» cache тавина → дахин зочлоход дахин татахгүй.
+ *      Кодоор ачаалагддаг файлууд (vendor/three.min.js, js/scenes.js, css/components/*) нэрээ
+ *      хадгална — тэдгээрийг browser ETag-аар шалгана (хуучин хувилбар гацахгүй).
+ *   HTML өөрөө «no-cache» — шинэ deploy-ийн холбоосыг шууд авна.
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'dist');
@@ -13,4 +24,82 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT);
 for (const f of fs.readdirSync(ROOT)) if (f.endsWith('.html')) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 for (const d of DIRS) if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(OUT, d), { recursive: true });
+
+const walk = (dir) =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    return e.isDirectory() ? walk(p) : [p];
+  });
+const rel = (p) => path.relative(OUT, p).split(path.sep).join('/');
+
+/* ---------- 1. minify ---------- */
+let esbuild = null;
+try {
+  esbuild = require('esbuild');
+} catch (e) {
+  console.warn('⚠ esbuild олдсонгүй — minify алгаслаа (npm i -D esbuild)');
+}
+let before = 0,
+  after = 0;
+if (esbuild) {
+  for (const file of walk(OUT)) {
+    const ext = path.extname(file);
+    if (!['.js', '.css'].includes(ext) || /\.min\.(js|css)$/.test(file)) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    try {
+      // format-гүй transform: classic <script>-ийн дээд түвшний нэрсийг (window-оор хуваалцдаг) солихгүй
+      const out = esbuild.transformSync(src, {
+        loader: ext.slice(1),
+        minify: true,
+        legalComments: 'none',
+        charset: 'utf8',
+        target: ext === '.js' ? 'es2020' : undefined,
+      }).code;
+      fs.writeFileSync(file, out);
+      before += Buffer.byteLength(src);
+      after += Buffer.byteLength(out);
+    } catch (e) {
+      // нэг файл амжилтгүй бол эх хувилбараар нь үлдээнэ
+      console.warn('⚠ minify алгаслаа: ' + rel(file) + ' — ' + e.message.split('\n')[0]);
+    }
+  }
+  const kb = (n) => Math.round(n / 1024) + ' KB';
+  console.log('minify: ' + kb(before) + ' → ' + kb(after) + ' (−' + Math.round((1 - after / before) * 100) + '%)');
+}
+
+/* ---------- 2. hash нэр + HTML холбоос ---------- */
+const hashed = new Map(); // 'js/admin.js' → 'js/admin.3f9a2c1d.js'
+const hashOf = (p) => {
+  if (hashed.has(p)) return hashed.get(p);
+  const abs = path.join(OUT, p);
+  if (!fs.existsSync(abs)) return null;
+  const h = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex').slice(0, 8);
+  const ext = path.extname(p);
+  const np = p.slice(0, -ext.length) + '.' + h + ext;
+  fs.copyFileSync(abs, path.join(OUT, np)); // эх нэр нь ч үлдэнэ (кодоор нэрээр нь ачаалж болно)
+  hashed.set(p, np);
+  return np;
+};
+const REF = /(<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=)(["'])((?:js|css)\/[^"'?#]+\.(?:js|css))\2/g;
+for (const f of fs.readdirSync(OUT)) {
+  if (!f.endsWith('.html')) continue;
+  const file = path.join(OUT, f);
+  const src = fs.readFileSync(file, 'utf8');
+  const out = src.replace(REF, (m, tag, q, p) => {
+    const np = hashOf(p);
+    return np ? tag + q + np + q : m;
+  });
+  fs.writeFileSync(file, out);
+}
+
+/* ---------- 3. _headers (Cloudflare Static Assets) ---------- */
+// HTML: /admin.html болон /admin (Cloudflare .html-гүй хаяг руу чиглүүлдэг) хоёуланд нь
+const lines = ['# build: scripts/build.js — гараар бүү засна', '/', '  Cache-Control: no-cache'];
+for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith('.html')).sort())
+  for (const p of ['/' + f, '/' + f.slice(0, -5)]) lines.push(p, '  Cache-Control: no-cache');
+for (const np of [...hashed.values()].sort())
+  lines.push('/' + np, '  Cache-Control: public, max-age=31536000, immutable');
+fs.writeFileSync(path.join(OUT, '_headers'), lines.join('\n') + '\n');
+
+console.log('hash: ' + hashed.size + ' файл · _headers бэлэн');
 console.log('dist/ бэлэн:', fs.readdirSync(OUT).join(', '));
