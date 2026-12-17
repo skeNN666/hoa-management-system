@@ -3824,6 +3824,14 @@ html {
     animation: none !important;
   }
 }
+/* Утас, таблет: ландшафт хөдөлгөөнгүй. SVG-ийн анимац GPU дээр биш — кадр бүрт бүтэн зургийг
+   дахин зурж, дээрх шил картын blur(22px)-ийг дахин тооцдог (сул CPU дээр TBT, LCP-г муутгана). */
+@media (max-width: 1023.98px) {
+  .lg-scene *,
+  .lg-scenic .lg-card:not(.shake) {
+    animation: none !important;
+  }
+}
 /* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө */
 .lg-scenic .cx-logo {
   background: var(--accent) !important;
