@@ -34,6 +34,13 @@
     return loading;
   }
 
+  // Утас (эсвэл «Data saver»): ~600 KB Three.js-ийг өөрөө татахгүй — хэрэглэгч товч дарвал л.
+  // Сул CPU дээр parse/compile нь хэдэн секунд хуудсыг гацаадаг. Нэг удаа нээвэл энэ сесст бүгд шууд.
+  const SMALL = matchMedia('(max-width: 1023.98px)');
+  let optIn = false;
+  const askFirst = () =>
+    !optIn && !loading && (SMALL.matches || !!(navigator.connection && navigator.connection.saveData));
+
   function lazy(kind) {
     return (host, o) => {
       if (window.ScenesImpl) return window.ScenesImpl[kind](host, o);
@@ -42,19 +49,32 @@
         dead = false;
       const note = document.createElement('div');
       note.className = 's3-wait';
-      note.textContent = '3D ачаалж байна…';
       host.appendChild(note);
-      load().then(
-        (I) => {
-          note.remove();
-          if (dead) return;
-          real = I[kind](host, o);
-          if (last) real.update(...last);
-        },
-        () => {
-          note.textContent = '3D ачаалж чадсангүй — хуудсаа дахин ачаална уу';
-        },
-      );
+      const start = () => {
+        note.textContent = '3D ачаалж байна…';
+        load().then(
+          (I) => {
+            note.remove();
+            if (dead) return;
+            real = I[kind](host, o);
+            if (last) real.update(...last);
+          },
+          () => {
+            note.textContent = '3D ачаалж чадсангүй — хуудсаа дахин ачаална уу';
+          },
+        );
+      };
+      if (askFirst()) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 's3-go';
+        b.innerHTML = '<b>3D зураг нээх</b><small>Чирж эргүүлэх, сонгох боломжтой</small>';
+        b.onclick = () => {
+          optIn = true;
+          start();
+        };
+        note.appendChild(b);
+      } else start();
       return {
         update(...a) {
           if (real) return real.update(...a);

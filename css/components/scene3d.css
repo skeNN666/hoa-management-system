@@ -25,6 +25,31 @@
   color: var(--muted);
   font-size: 13px;
 }
+/* утсан дээр 3D-г хэрэглэгч өөрөө нээнэ (js/scene3d.js) */
+.s3-go {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 14px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  min-height: 48px;
+}
+.s3-go b {
+  font-size: 15px;
+  font-weight: 400;
+}
+.s3-go small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.s3-go:active {
+  transform: scale(0.97);
+}
 .stage3d-canvas {
   position: absolute;
   inset: 0;
