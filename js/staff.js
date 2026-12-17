@@ -4,6 +4,7 @@
   const { html, cx } = Nar;
   const { ic, seg, prio } = Shell;
   const { REQ_STATUS, ME_STAFF, ago } = D;
+  const guard = () => (ME_STAFF.cats || []).includes('Харуул');
   const ui = { filter: 'all', open: null, cele: false };
   const set = (p) => {
     Object.assign(ui, p);
@@ -322,6 +323,8 @@
           badge: s.reqs.filter((q) => q.st === 0).length,
         },
         { h: 'history', label: 'Түүх', icon: 'archive' },
+        // харуул: хаалган дээр машины дугаар шалгах
+        ...(guard() ? [{ h: 'gate', label: 'Хаалга', icon: 'shield' }] : []),
         // Мэдэгдэл: дээд мөрний хонхоор нээгдэнэ
       ];
     },
@@ -341,8 +344,12 @@
             })}
           </div>`,
       },
+      gate: { title: 'Хаалга · машин шалгах', topics: [], view: VehPage.guard },
     },
+    onRoute: VehPage.onRoute,
+    inputs: { ...VehPage.inputs },
     actions: {
+      ...VehPage.actions,
       open: (id) => {
         set({ open: id || null });
         if (id && Nar.router.path !== 'tasks') Nar.router.go('tasks');

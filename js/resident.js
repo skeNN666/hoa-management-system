@@ -743,11 +743,14 @@
         ${[
           ['Утас', ME.phone || '9911 2233'],
           ['Оршин суугч', (ME.fam || 4) + ' хүн'],
-          ['Автомашин', ME.plate || '—'],
         ].map(
           ([k, v]) =>
             html`<div class="flex jb t13 bt pt2"><span class="muted">${k}</span><b>${v}</b></div>`,
         )}
+        <button class="flex jb ic t13 bt pt2 w100" data-act="go" data-arg="cars">
+          <span class="muted">Автомашин</span>
+          <b class="flex ic g1">${ME.plate || 'Бүртгүүлэх'}${ic('chevron-right', 14)}</b>
+        </button>
         <div class="flex ic g3 bt pt3">
           <div class="grow">
             <span class="th">Харагдац</span
@@ -1103,10 +1106,13 @@
       parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage, after: parkAfter },
       profile: { title: 'Профайл', topics: ['reqs', 'theme'], view: profile },
       requests: { title: 'Миний хүсэлт', topics: ['reqs'], view: reqPage },
+      cars: { title: 'Миний машин', topics: [], view: VehPage.resident },
     },
+    onRoute: VehPage.onRoute,
     extra: guide,
     extraTopics: ['ui', 'pay'],
     actions: {
+      ...VehPage.actions,
       pay: openPay,
       req: () => openReq(),
       rqOpen: (id) => ReqUI.open(id),
@@ -1202,6 +1208,7 @@
       guide: guideAct,
     },
     inputs: {
+      ...VehPage.inputs,
       mtrIn: (v, el) => (mf[el.dataset.k] = v),
       reqTitle: (v) => {
         req.title = v;

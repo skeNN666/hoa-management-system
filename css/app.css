@@ -5672,3 +5672,147 @@ sokh-due {
     animation: none;
   }
 }
+
+/* ---------- Машин бүртгэл (js/vehicles.js) ---------- */
+.veh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .veh-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.veh-plate {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.veh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.veh-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 10px 0;
+}
+.veh-list li + li {
+  border-top: 1px solid var(--line);
+}
+.veh-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.veh-form > .field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.veh-form > .btn,
+.veh-form > .veh-hours {
+  flex: 0 0 auto;
+}
+.veh-search {
+  max-width: 240px;
+}
+.veh-plate-in {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.veh-plate-in.lg {
+  height: 56px;
+  font-size: 22px;
+}
+.veh-res {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface2);
+}
+.veh-res-ic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--muted);
+}
+.veh-res.ok .veh-res-ic {
+  background: var(--ok-solid);
+}
+.veh-res.acc .veh-res-ic {
+  background: var(--accent);
+}
+.veh-res.warn .veh-res-ic {
+  background: var(--warn-solid);
+}
+.veh-res.bad .veh-res-ic {
+  background: var(--bad-solid);
+}
+.veh-gate .veh-res {
+  padding: 18px;
+}
+.veh-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.veh-log li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.veh-log li + li {
+  border-top: 1px solid var(--line);
+}
+.veh-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.veh-dot.ok {
+  background: var(--ok-solid);
+}
+.veh-dot.acc {
+  background: var(--accent);
+}
+.veh-dot.warn {
+  background: var(--warn-solid);
+}
+.veh-dot.bad {
+  background: var(--bad-solid);
+}
+.veh-hours .seg {
+  width: max-content;
+  max-width: 100%;
+}
+.veh-hours .seg button {
+  white-space: nowrap;
+}

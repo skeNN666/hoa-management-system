@@ -3498,6 +3498,7 @@ ${y.text}</textarea
             { h: 'map', label: 'Газрын зураг' },
             { h: 'residents', label: 'Орон сууц' },
             { h: 'parking', label: 'Зогсоол' },
+            { h: 'vehicles', label: 'Машин' },
             { h: 'cameras', label: 'Камер' },
             { h: 'layout', label: 'Бүтэц засах' },
           ],
@@ -3538,15 +3539,20 @@ ${y.text}</textarea
       residents: { title: 'Байр ба оршин суугч', topics: ['pay'], view: residents },
       parking: { title: 'Зогсоол', topics: ['slots'], view: parking, after: parkAfter },
       cameras: { title: 'Камер', topics: [], view: CamPage.view },
+      vehicles: { title: 'Машин бүртгэл', topics: [], view: VehPage.admin },
       layout: { title: 'Хотхоны бүтэц', view: layoutView, after: lyAfter },
       requests: { title: 'Хүсэлт', topics: ['reqs', 'tick'], view: requests },
       staff: { title: 'Ажилтан', topics: ['reqs'], view: staffView },
       accounts: { title: 'Бүртгэл', view: accountsView },
     },
-    onRoute: CamPage.onRoute,
+    onRoute: (p) => {
+      CamPage.onRoute(p);
+      VehPage.onRoute(p);
+    },
     actions: {
       ...lyActions,
       ...CamPage.actions,
+      ...VehPage.actions,
       simOn: () => simSwitch(true),
       simOff: () => simSwitch(false),
       // табын хооронд маягт, шинэ бүртгэлийн мэдээлэл холилдохгүй
@@ -3667,6 +3673,7 @@ ${y.text}</textarea
     inputs: {
       ...lyInputs,
       ...CamPage.inputs,
+      ...VehPage.inputs,
       accF: (v, el) => (ui.acc.f[el.dataset.k] = v),
       mtrIn: (v, el) => (ui.mf[el.dataset.k] = v),
       impText: (v) => {
