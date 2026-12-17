@@ -15,7 +15,7 @@
   --line: #e2e2e2;
   --ink: #1a1a1a;
   --muted: #575757;
-  --faint: #6b6b6b;
+  --faint: #616161; /* --surface2 дээр ч ≥ 4.5:1 */
   /* ★ ГОЛ ӨНГӨ — зөвхөн энэ мөрийг солиход бүх апп (товч, цэс, анхааруулга, 3D) солигдоно ★ */
   --brand: #c8cefe;
   /* доорх бүгд --brand-аас автоматаар гарна, гараар бүү өөрчил */
@@ -40,9 +40,12 @@
   /* анхааруулга (өр, алдалт, хугацаа хэтэрсэн) — гол өнгөөр.
      Тусдаа улаан хэрэгтэй бол --alert: #d93a2f; гэж солиход хангалттай */
   --alert: var(--brand);
-  --bad: color-mix(in srgb, var(--alert), #000 18%);
+  /* текст: цагаан дээр ≥ 4.5:1 (цайвар --brand дээр 18% хангалтгүй байсан) */
+  --bad: color-mix(in srgb, var(--alert), #000 52%);
   --bad-soft: color-mix(in srgb, var(--alert) 13%, #fff);
   --bad-solid: var(--alert);
+  /* --bad-solid дэвсгэр дээрх бичиг (цайвар лаванда дээр цагаан уншигдахгүй) */
+  --on-bad: #1a1a1a;
   --bad-tint: color-mix(in srgb, var(--alert) 35%, #fff);
   --bad-mid: color-mix(in srgb, var(--alert) 65%, #fff);
   --side: #ffffff;
@@ -630,7 +633,7 @@ i {
 .btn.danger {
   background: var(--bad-solid);
   border-color: var(--bad-solid);
-  color: #fff;
+  color: var(--on-bad);
 }
 .btn.s {
   height: 36px;
@@ -735,7 +738,7 @@ i {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--bad-solid);
-  color: #fff;
+  color: var(--on-bad);
   font-size: 11px;
   font-weight: 400;
   display: inline-flex;

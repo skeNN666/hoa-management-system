@@ -8,7 +8,7 @@
 }
 .badbg {
   background: var(--bad-solid) !important;
-  color: #fff;
+  color: var(--on-bad);
 }
 .warnbg {
   background: var(--warn-solid) !important;
@@ -910,7 +910,7 @@
   display: inline-grid;
   place-items: center;
   background: var(--bad-solid);
-  color: #fff;
+  color: var(--on-bad);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -3061,7 +3061,7 @@ html {
 .r-n.hot,
 .d-pill.on .r-n.hot {
   background: var(--bad-solid);
-  color: #fff;
+  color: var(--on-bad);
 }
 .r-empty {
   flex-direction: row;
@@ -3344,7 +3344,7 @@ html {
 .fa-ic {
   background: var(--bad-solid);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-bad);
 }
 .d-ic.ok {
   background: var(--ok-solid);
@@ -4188,6 +4188,8 @@ sokh-due {
 }
 .due {
   --c: var(--ok-solid);
+  /* бичгийн өнгө: --c-ийн бараан туяа (цагаан дэвсгэр дээр уншигдахуйц); бараан горимд --c өөрөө */
+  --c-ink: color-mix(in srgb, var(--c), #000 50%);
   --spd: 4s;
   position: relative;
   overflow: hidden;
@@ -4213,7 +4215,8 @@ sokh-due {
 .due-late::before {
   content: '';
   position: absolute;
-  inset: 0;
+  /* зүүн тийш 40px илүү урт: transform-оор гүйлгэнэ (GPU, кадр бүрт дахин зурахгүй) */
+  inset: 0 0 0 -40px;
   background: repeating-linear-gradient(
     -45deg,
     transparent 0 14px,
@@ -4279,10 +4282,13 @@ sokh-due {
   align-items: center;
   line-height: 1;
 }
+.dark .due {
+  --c-ink: var(--c);
+}
 .due-n {
   font-size: 40px;
   letter-spacing: -0.03em;
-  color: var(--c);
+  color: var(--c-ink);
 }
 .due-today .due-n {
   font-size: 24px;
@@ -4323,7 +4329,7 @@ sokh-due {
 }
 .due-msg {
   font-size: 14px;
-  color: var(--c);
+  color: var(--c-ink);
 }
 .due-week {
   display: flex;
@@ -4427,7 +4433,15 @@ sokh-due {
 }
 @keyframes dueStripe {
   to {
-    background-position: 40px 0;
+    transform: translateX(40px);
+  }
+}
+/* утсан дээр: SVG filter-ийн анимац GPU дээр биш (кадр бүрт дахин зурна) → унтраана, halo хангалттай */
+@media (max-width: 1023.98px) {
+  .due-hot .due-fg,
+  .due-today .due-fg,
+  .due-late .due-fg {
+    animation: dueDraw 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
 @media (max-width: 479px) {

@@ -92,6 +92,8 @@ for (const f of fs.readdirSync(OUT)) {
   const file = path.join(OUT, f);
   const src = fs.readFileSync(file, 'utf8');
   const out = src.replace(REF, (m, tag, q, p) => {
+    // компонентын CSS-ийн preload: shadow DOM нэрээр нь (hash-гүй) ачаалдаг тул нэрийг нь солихгүй
+    if (/\brel=["']preload["']/.test(tag)) return m;
     const np = hashOf(p);
     return np ? tag + q + np + q : m;
   });
