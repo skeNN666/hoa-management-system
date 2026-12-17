@@ -11,6 +11,7 @@
  *      Кодоор ачаалагддаг файлууд (vendor/three.min.js, js/scenes.js, css/components/*) нэрээ
  *      хадгална — тэдгээрийг browser ETag-аар шалгана (хуучин хувилбар гацахгүй).
  *   HTML өөрөө «no-cache» — шинэ deploy-ийн холбоосыг шууд авна.
+ *   3. sw.js (service worker) — BUILD-ийг энэ build-ийн hash-аар солино → deploy бүрт хуучин cache цэвэрлэгдэнэ.
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,10 +20,12 @@ const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'dist');
 const DIRS = ['css', 'js', 'vendor', 'media'];
+const FILES = ['sw.js', 'manifest.webmanifest', 'robots.txt']; // үндсэн хавтасны нэмэлт файлууд
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT);
 for (const f of fs.readdirSync(ROOT)) if (f.endsWith('.html')) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+for (const f of FILES) if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 for (const d of DIRS) if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(OUT, d), { recursive: true });
 
 const walk = (dir) =>
@@ -45,6 +48,7 @@ if (esbuild) {
   for (const file of walk(OUT)) {
     const ext = path.extname(file);
     if (!['.js', '.css'].includes(ext) || /\.min\.(js|css)$/.test(file)) continue;
+    if (rel(file) === 'sw.js') continue; // жижиг; BUILD-ийг доор солино (minify тогтмолыг нийлүүлчихдэг)
     const src = fs.readFileSync(file, 'utf8');
     try {
       // format-гүй transform: classic <script>-ийн дээд түвшний нэрсийг (window-оор хуваалцдаг) солихгүй
@@ -92,13 +96,26 @@ for (const f of fs.readdirSync(OUT)) {
   fs.writeFileSync(file, out);
 }
 
-/* ---------- 3. _headers (Cloudflare Static Assets) ---------- */
+/* ---------- 3. service worker-ийн хувилбар ---------- */
+const swFile = path.join(OUT, 'sw.js');
+if (fs.existsSync(swFile)) {
+  const build = crypto.createHash('sha256').update([...hashed.values()].sort().join('|')).digest('hex').slice(0, 10);
+  const sw = fs.readFileSync(swFile, 'utf8');
+  const out = sw.replace(/const BUILD\s*=\s*(['"])dev\1/, "const BUILD='" + build + "'");
+  if (out === sw) throw new Error('sw.js: BUILD мөр олдсонгүй');
+  fs.writeFileSync(swFile, out);
+  console.log('sw.js: BUILD=' + build);
+}
+
+/* ---------- 4. _headers (Cloudflare Static Assets) ---------- */
 // HTML: /admin.html болон /admin (Cloudflare .html-гүй хаяг руу чиглүүлдэг) хоёуланд нь
 const lines = ['# build: scripts/build.js — гараар бүү засна', '/', '  Cache-Control: no-cache'];
 for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith('.html')).sort())
   for (const p of ['/' + f, '/' + f.slice(0, -5)]) lines.push(p, '  Cache-Control: no-cache');
 for (const np of [...hashed.values()].sort())
   lines.push('/' + np, '  Cache-Control: public, max-age=31536000, immutable');
+// service worker-ийг browser үргэлж шинээр шалгана; manifest 1 өдөр
+lines.push('/sw.js', '  Cache-Control: no-cache', '/manifest.webmanifest', '  Cache-Control: public, max-age=86400');
 fs.writeFileSync(path.join(OUT, '_headers'), lines.join('\n') + '\n');
 
 console.log('hash: ' + hashed.size + ' файл · _headers бэлэн');

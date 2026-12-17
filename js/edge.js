@@ -233,21 +233,41 @@
     $('#preview').hidden = $('#image-clear').hidden = true;
     $('#image-info').textContent = 'Заавал биш · ≤5MB · R2-д хадгалагдана';
   }
-  /** Том зургийг browser дээр 1600px болгож багасгана (GIF-ийг хэвээр) */
+  /**
+   * Зургийг browser дээр багасгана: урт тал ≤ 1600px, WebP 0.8 (дэмжихгүй бол JPEG 0.82),
+   * EXIF эргэлтийг тооцно. GIF (хөдөлгөөнтэй) болон аль хэдийн жижиг зургийг хэвээр.
+   */
   async function shrink(f) {
     if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) throw new Error('Зөвхөн JPG, PNG, WEBP, GIF');
-    if (f.type === 'image/gif' || f.size < 1.5 * 1024 * 1024) {
+    const big = () => {
       if (f.size > 5 * 1024 * 1024) throw new Error('Зураг 5MB-аас их байна');
       return f;
+    };
+    if (f.type === 'image/gif') return big();
+    let img;
+    try {
+      img = await createImageBitmap(f, { imageOrientation: 'from-image' });
+    } catch (e) {
+      return big();
     }
-    const img = await createImageBitmap(f);
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const long = Math.max(img.width, img.height);
+    if (f.size <= 300 * 1024 && long <= 1600) return f;
+    const k = Math.min(1, 1600 / long);
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * k);
     c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
-    if (!blob || blob.size > 5 * 1024 * 1024) throw new Error('Зураг 5MB-аас их байна');
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const enc = (type, q) => new Promise((r) => c.toBlob(r, type, q));
+    let blob = await enc('image/webp', 0.8);
+    if (!blob || blob.type !== 'image/webp') {
+      g.globalCompositeOperation = 'destination-over';
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      blob = await enc('image/jpeg', 0.82);
+    }
+    if (!blob || blob.size >= f.size) return big();
+    if (blob.size > 5 * 1024 * 1024) throw new Error('Зураг 5MB-аас их байна');
     return blob;
   }
   form.onsubmit = async (e) => {

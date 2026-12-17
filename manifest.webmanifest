@@ -1,0 +1,15 @@
+{
+  "name": "СӨХ Platform",
+  "short_name": "СӨХ",
+  "description": "Сууц өмчлөгчдийн холбооны удирдлага: төлбөр, хүсэлт, зогсоол, ил тод тайлан.",
+  "lang": "mn",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ebebeb",
+  "theme_color": "#0A72B8",
+  "icons": [
+    { "src": "media/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "media/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

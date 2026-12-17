@@ -167,23 +167,36 @@
     });
   }
   /**
-   * Том зургийг (утасны 8–12MB зураг) browser дотор жижигрүүлнэ: урт тал ≤ 2000px, JPEG 0.85.
-   * Жижиг эсвэл уншиж чадаагүй бол анхныхаар нь буцаана (server ≤ 4MB шалгана).
+   * Зургийг илгээхээс өмнө browser дотор багасгана: урт тал ≤ 1600px, WebP 0.8
+   * (WebP дэмжихгүй browser → JPEG 0.82). Утасны 4–12MB зураг ~200–400KB болно.
+   * EXIF эргэлтийг тооцно. Аль хэдийн жижиг (≤ 300KB, ≤ 1600px) эсвэл үр дүн томорвол анхныхаар нь.
    */
+  const MAX_PX = 1600;
   async function shrink(file) {
-    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1.5 * 1024 * 1024)
-      return file;
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
     try {
-      const bmp = await createImageBitmap(file);
-      const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const long = Math.max(bmp.width, bmp.height);
+      if (file.size <= 300 * 1024 && long <= MAX_PX) return file;
+      const k = Math.min(1, MAX_PX / long);
       const c = document.createElement('canvas');
       c.width = Math.round(bmp.width * k);
       c.height = Math.round(bmp.height * k);
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
-      return blob && blob.size < file.size
-        ? new File([blob], 'photo.jpg', { type: 'image/jpeg' })
-        : file;
+      const g = c.getContext('2d');
+      const enc = (type, qty) => new Promise((ok) => c.toBlob(ok, type, qty));
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      let blob = await enc('image/webp', 0.8);
+      if (!blob || blob.type !== 'image/webp') {
+        // WebP-гүй browser (хуучин Safari): тунгалаг хэсгийг цагаан болгоод JPEG
+        g.globalCompositeOperation = 'destination-over';
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        blob = await enc('image/jpeg', 0.82);
+      }
+      if (!blob || blob.size >= file.size) return file;
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+      return new File([blob], 'photo.' + ext, { type: blob.type });
     } catch (e) {
       return file;
     }

@@ -4,7 +4,7 @@
    Breakpoint: sm 640 · md 768 · lg 1024 · xl 1280
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;400&display=swap');
+/* Inter фонт: HTML-ийн <head>-д (preconnect + render-ийг хориглохгүй ачаалалт). @import нь CSS-ийн гинжин хүлээлт үүсгэдэг тул энд биш. */
 
 /* 1. Tokens ---------------------------------------------------------------- */
 :root {
