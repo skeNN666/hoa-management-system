@@ -51,8 +51,9 @@
   const pageName = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') + '.html';
   const pre = {}; // Api.pre('boot') → { status, data }
   let cxIds = null; // server дээрх хотхонуудын id (нэвтрэх хуудас)
+  // HTML-ийн <link rel="preload" as="fetch"> хүсэлттэй таарч, давхар татахгүйн тулд нэмэлт толгойгүй
   const getJSON = (url) =>
-    fetch(url, { headers: { Accept: 'application/json' } }).then(async (r) => ({
+    fetch(url).then(async (r) => ({
       status: r.status,
       data: /json/.test(r.headers.get('Content-Type') || '') ? await r.json().catch(() => null) : null,
     }));

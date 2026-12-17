@@ -3528,9 +3528,12 @@ html {
   animation: sbGrow 1.1s cubic-bezier(0.32, 0.72, 0, 1) both;
   animation-delay: calc(var(--i) * 80ms);
 }
-.hero-sky .sb-w.tw {
-  animation: heroTw 7s ease-in-out infinite;
-  animation-delay: var(--d);
+/* цонхны гэрэл анивчих: SVG fill-ийн анимац кадр бүрт style/paint хийдэг → утсан дээр унтраана */
+@media (min-width: 1024px) {
+  .hero-sky .sb-w.tw {
+    animation: heroTw 7s ease-in-out infinite;
+    animation-delay: var(--d);
+  }
 }
 @keyframes heroTw {
   0%,
