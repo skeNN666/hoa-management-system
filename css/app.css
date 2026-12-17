@@ -16,7 +16,7 @@
 }
 .accbg {
   background: var(--accent) !important;
-  color: #fff;
+  color: var(--on-accent);
 }
 .faintbg {
   background: var(--faint) !important;
@@ -109,7 +109,7 @@
   height: 40px;
   border-radius: 12px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -166,7 +166,7 @@
 }
 .nav-a.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .nav-kids {
   margin-left: 22px;
@@ -190,7 +190,7 @@
 }
 .nav-kid.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 400;
 }
 .theme-btn {
@@ -342,7 +342,7 @@
 }
 .bn-a.on {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .bn-badge {
   position: absolute;
@@ -819,7 +819,7 @@
   display: grid;
   place-items: center;
   background: var(--accent-bright);
-  color: #fff;
+  color: var(--on-accent);
 }
 .d-go.acc {
   background: var(--accent);
@@ -827,7 +827,7 @@
 }
 .d-go.acc > i {
   background: var(--surface);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .d-utext .r-ph {
   margin: 0 0 0 6px;
@@ -1062,7 +1062,7 @@
   text-align: left;
 }
 .lk-addr:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .lk-prog {
   display: grid;
@@ -1169,7 +1169,7 @@
 }
 .cal span {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 10.5px;
   font-weight: 400;
   padding: 2px 0;
@@ -1182,7 +1182,7 @@
 }
 .inv-head {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   padding: 20px;
 }
 .inv-sum {
@@ -1781,7 +1781,7 @@
   height: 48px;
   border-radius: 16px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   display: grid;
   place-items: center;
 }
@@ -1843,7 +1843,7 @@
 .pill.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .pill.ghost {
   border-color: transparent;
@@ -1967,7 +1967,7 @@
 }
 .ls-n.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .ls-n.ok {
   background: var(--ok-solid);
@@ -2063,7 +2063,7 @@
 }
 .role.on .role-ic {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .pw-eye {
   position: absolute;
@@ -2553,7 +2553,7 @@
   border-radius: 10px;
   border: 1px dashed var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   font-weight: 400;
   cursor: grab;
@@ -2713,7 +2713,7 @@
   color: var(--muted);
 }
 .lg-home:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .lg-home .flip {
   transform: scaleX(-1);
@@ -2982,7 +2982,7 @@ html {
   border-top: 1px solid var(--line);
 }
 .r-row:hover .r-title {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .r-dot {
   width: 8px;
@@ -3810,6 +3810,11 @@ html {
 .lg-scenic .lg-card .demo-box {
   background: rgba(255, 255, 255, 0.6);
 }
+/* бараан горимд цайвар дэвсгэр дээр цайвар бичиг уншигдахгүй байсан */
+.dark.lg-scenic .lg-card :is(.cx-item, .soft-box, .demo-box),
+.dark .lg-scenic .lg-card :is(.cx-item, .soft-box, .demo-box) {
+  background: rgba(255, 255, 255, 0.07);
+}
 @media (prefers-reduced-motion: reduce) {
   .lg-scene *,
   .lg-welcome * {
@@ -3819,7 +3824,7 @@ html {
 /* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө */
 .lg-scenic .cx-logo {
   background: var(--accent) !important;
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* ---------- HERO: нэвтрэх хуудасны ландшафт (js/landscape.js) ---------- */
@@ -4494,13 +4499,13 @@ sokh-due {
   gap: 2px;
 }
 .link-th:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .rq-link {
   text-align: left;
 }
 .rq-link:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -4849,7 +4854,7 @@ sokh-due {
   background: currentColor;
 }
 .rq-tl-dot.c-acc {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent);
 }
 .rq-tl-dot.c-ok {
@@ -5480,7 +5485,7 @@ sokh-due {
 }
 .d-btn.on {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .cam-thumb .cam-ph {
   font-size: 0;
@@ -5627,13 +5632,13 @@ sokh-due {
 .open > button .rq-chev,
 .open > .rq-row .rq-chev {
   transform: rotate(180deg);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .rq-acc > .rq-row .rq-chev {
   margin-left: 4px;
 }
 .r-acc.open > .r-row .r-title {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .rq-drop {
   display: flex;

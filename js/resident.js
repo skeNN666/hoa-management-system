@@ -669,7 +669,7 @@
           class="p4 col g2 rq-card"
           data-act="rqToggle"
           data-arg="${q.id}"
-          aria-expanded="${ReqUI.expanded(q.id)}"
+          aria-expanded="${String(!!(ReqUI.expanded(q.id)))}"
         >
           <div class="flex jb ic g2">
             <span class="faint t12">#${q.id} · ${q.cat}</span>
@@ -699,7 +699,7 @@
             ([k, l, n]) =>
               html`<button
                 role="tab"
-                aria-selected="${ui.rqTab === k}"
+                aria-selected="${String(ui.rqTab === k)}"
                 class="${cx(ui.rqTab === k && 'on')}"
                 data-act="rqTab"
                 data-arg="${k}"

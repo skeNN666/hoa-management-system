@@ -424,7 +424,7 @@ ${cur.note}</textarea
                 html`<button
                   class="${cx(x === k && 'on')}"
                   data-rq="${'closeKind:' + x}"
-                  aria-pressed="${x === k}"
+                  aria-pressed="${String(x === k)}"
                 >
                   ${KIND_NAME[x]}
                 </button>`,
@@ -703,7 +703,7 @@ ${cur.note}</textarea
     const items = (d && d.items) || [];
     const row = (r) =>
       html`<div class="${cx('rq-acc', isInline(r.id) && 'open')}" data-key="${'a' + r.id}">
-        <button class="rq-row" data-rq="${'openArc:' + r.id}" aria-expanded="${isInline(r.id)}">
+        <button class="rq-row" data-rq="${'openArc:' + r.id}" aria-expanded="${String(!!(isInline(r.id)))}">
           <span class="${cx('rq-row-ic', r.close_kind === 'cancelled' ? 'mute' : 'ok')}"
             >${ic(r.close_kind === 'cancelled' ? 'ban' : r.closed_at ? 'lock' : 'check', 16)}</span
           >
@@ -790,7 +790,7 @@ ${cur.note}</textarea
               html`<button
                 class="${cx(a.kind === k && 'on')}"
                 data-rq="${'arcKind:' + k}"
-                aria-pressed="${a.kind === k}"
+                aria-pressed="${String(a.kind === k)}"
               >
                 ${l}
               </button>`,

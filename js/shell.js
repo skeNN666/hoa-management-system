@@ -302,7 +302,7 @@
         })}
       </div>
       <div class="flex g2">
-        ${themeBtn()}<a href="index.html" data-follow="1" class="logout" onclick="Api.logout()"
+        ${themeBtn()}<a href="index.html" data-follow="1" class="logout"
           >${ic('logout', 16)}Гарах</a
         >
       </div>
@@ -347,6 +347,10 @@
   function boot(c) {
     cfg = c;
     S.role = cfg.role;
+    // «Гарах»: холбоос index.html руу явна, session-ийг зэрэг хаана (CSP-д inline onclick хориотой)
+    document.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('a.logout')) Api.logout();
+    });
     cfg.routes.notifications = cfg.routes.notifications || {
       title: 'Мэдэгдэл',
       topics: ['notifs'],

@@ -177,7 +177,7 @@
             html`<button
               type="button"
               role="radio"
-              aria-checked="${s.role === k}"
+              aria-checked="${String(s.role === k)}"
               class="${s.role === k ? 'on' : ''}"
               data-act="role"
               data-arg="${k}"

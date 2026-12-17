@@ -479,7 +479,7 @@
           ? html`<button
               class="${cx('d-btn', demo && 'on')}"
               data-act="camDemo"
-              aria-pressed="${demo}"
+              aria-pressed="${String(!!demo)}"
               title="Бодит камергүй үед хотхоны дүрсийг демогоор харуулна"
             >
               ${ic('video', 15)}${demo ? 'Демогоос гарах' : 'Демо камер'}
@@ -580,7 +580,7 @@
                       class="${cx(ui.loc === k && 'on')}"
                       data-act="camLoc"
                       data-arg="${k}"
-                      aria-pressed="${ui.loc === k}"
+                      aria-pressed="${String(ui.loc === k)}"
                     >
                       ${lbl}
                     </button>`,
@@ -592,7 +592,7 @@
                 data-act="camView"
                 data-arg="grid"
                 aria-label="Урьдчилж харах (grid)"
-                aria-pressed="${ui.view === 'grid'}"
+                aria-pressed="${String(ui.view === 'grid')}"
               >
                 ${ic('grid', 15)}
               </button>
@@ -601,7 +601,7 @@
                 data-act="camView"
                 data-arg="list"
                 aria-label="Жагсаалт"
-                aria-pressed="${ui.view === 'list'}"
+                aria-pressed="${String(ui.view === 'list')}"
               >
                 ${ic('rows', 15)}
               </button>

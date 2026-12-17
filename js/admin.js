@@ -471,7 +471,7 @@
                 ? html`<button
                     class="d-more"
                     data-act="urgAll"
-                    aria-expanded="${ui.urgAll}"
+                    aria-expanded="${String(!!ui.urgAll)}"
                   >
                     ${ui.urgAll ? 'Хураах' : 'Бүгдийг харах · +' + (urgent.length - URG_MAX)}
                     ${ic('chevron-down', 16)}
@@ -596,7 +596,7 @@
       <div class="d-pills" role="tablist" aria-label="Байраар шүүх">
         <button
           role="tab"
-          aria-selected="${!fb}"
+          aria-selected="${String(!fb)}"
           class="${cx('d-pill', !fb && 'on')}"
           data-act="leakB"
           data-arg=""
@@ -607,7 +607,7 @@
           (n) =>
             html`<button
               role="tab"
-              aria-selected="${fb === n}"
+              aria-selected="${String(fb === n)}"
               class="${cx('d-pill', fb === n && 'on')}"
               data-act="leakB"
               data-arg="${n}"
@@ -2134,7 +2134,7 @@ ${I.text}</textarea
           class="${cx('r-row', hot && 'late')}"
           data-act="reqToggle"
           data-arg="${q.id}"
-          aria-expanded="${on}"
+          aria-expanded="${String(!!on)}"
         >
           <span class="${cx('r-dot', q.p === 'high' && 'hi')}" aria-hidden="true"></span>
           <span class="r-main">
@@ -2185,7 +2185,7 @@ ${I.text}</textarea
           const on = t === tab;
           return html`<button
             role="tab"
-            aria-selected="${on}"
+            aria-selected="${String(!!on)}"
             class="${cx('d-pill', on && 'on')}"
             data-act="reqTab"
             data-arg="${t[0]}"

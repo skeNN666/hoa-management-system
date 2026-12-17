@@ -33,7 +33,7 @@
       const on = el.bool('on');
       return html`<button
         role="switch"
-        aria-checked="${on}"
+        aria-checked="${String(!!on)}"
         aria-label="${el.str('label')}"
         data-act="${el.str('act')}"
         data-arg="${el.str('arg')}"

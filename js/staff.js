@@ -240,7 +240,7 @@
                 class="p4 col g1 rq-card"
                 data-act="tg"
                 data-arg="${q.id}"
-                aria-expanded="${ui.open === q.id}"
+                aria-expanded="${String(ui.open === q.id)}"
               >
                 <div class="flex jb"><span class="num faint t12 b">#${q.id}</span>${prio(q.p)}</div>
                 <b class="t14">${q.title}</b>

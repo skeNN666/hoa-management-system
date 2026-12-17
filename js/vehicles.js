@@ -263,7 +263,7 @@
                     class="${cx(ui.g.hours === h && 'on')}"
                     data-act="vehHours"
                     data-arg="${h}"
-                    aria-pressed="${ui.g.hours === h}"
+                    aria-pressed="${String(ui.g.hours === h)}"
                   >
                     ${h < 24 ? h + ' цаг' : h / 24 + ' өдөр'}
                   </button>`,
@@ -308,7 +308,7 @@
                       class="${cx(ui.status === k && 'on')}"
                       data-act="vehTab"
                       data-arg="${k}"
-                      aria-pressed="${ui.status === k}"
+                      aria-pressed="${String(ui.status === k)}"
                     >
                       ${l}
                     </button>`,

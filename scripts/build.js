@@ -11,7 +11,9 @@
  *      Кодоор ачаалагддаг файлууд (vendor/three.min.js, js/scenes.js, css/components/*) нэрээ
  *      хадгална — тэдгээрийг browser ETag-аар шалгана (хуучин хувилбар гацахгүй).
  *   HTML өөрөө «no-cache» — шинэ deploy-ийн холбоосыг шууд авна.
- *   3. sw.js (service worker) — BUILD-ийг энэ build-ийн hash-аар солино → deploy бүрт хуучин cache цэвэрлэгдэнэ.
+ *   3. Аюулгүй байдлын толгой (CSP, HSTS, COOP, X-Frame-Options) — _headers-ийн «/*» дүрэмд.
+ *      CSP: script зөвхөн өөрийн domain + HTML доторх inline <script>-ийн sha256 hash.
+ *   4. sw.js (service worker) — BUILD-ийг энэ build-ийн hash-аар солино → deploy бүрт хуучин cache цэвэрлэгдэнэ.
  */
 const fs = require('fs');
 const path = require('path');
@@ -109,7 +111,45 @@ if (fs.existsSync(swFile)) {
 
 /* ---------- 4. _headers (Cloudflare Static Assets) ---------- */
 // HTML: /admin.html болон /admin (Cloudflare .html-гүй хаяг руу чиглүүлдэг) хоёуланд нь
-const lines = ['# build: scripts/build.js — гараар бүү засна', '/', '  Cache-Control: no-cache'];
+// inline <script> (theme, фонт, service worker бүртгэл) → CSP hash. Inline onclick/onload ашиглахгүй!
+const inlineHashes = new Set();
+for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith('.html'))) {
+  const src = fs.readFileSync(path.join(OUT, f), 'utf8');
+  for (const m of src.matchAll(/<script>([\s\S]*?)<\/script>/g))
+    inlineHashes.add("'sha256-" + crypto.createHash('sha256').update(m[1]).digest('base64') + "'");
+  if (/\son[a-z]+=["']/i.test(src.replace(/<script[\s\S]*?<\/script>/g, '')))
+    console.warn('⚠ ' + f + ': inline event handler (onclick=…) CSP-д хориглогдоно');
+}
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' " + [...inlineHashes].sort().join(' '),
+  // Nar загварууд style="" атрибут ашигладаг; Google Fonts
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  // камерын snapshot / урсгал (админ оруулсан гадны хаяг), хүсэлтийн зураг (blob, data)
+  "img-src 'self' data: blob: https: http:",
+  "media-src 'self' blob: https: http:",
+  "frame-src 'self' https:",
+  "connect-src 'self'", // fetch + WebSocket (ижил domain)
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+const lines = [
+  '# build: scripts/build.js — гараар бүү засна',
+  '/*',
+  '  Content-Security-Policy: ' + CSP,
+  '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+  '  Cross-Origin-Opener-Policy: same-origin',
+  '  X-Frame-Options: SAMEORIGIN',
+  '  X-Content-Type-Options: nosniff',
+  '  Referrer-Policy: strict-origin-when-cross-origin',
+  '  Permissions-Policy: geolocation=(), microphone=(), payment=()',
+  '/',
+  '  Cache-Control: no-cache',
+];
 for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith('.html')).sort())
   for (const p of ['/' + f, '/' + f.slice(0, -5)]) lines.push(p, '  Cache-Control: no-cache');
 for (const np of [...hashed.values()].sort())

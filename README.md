@@ -193,7 +193,9 @@ migrations/*.sql         ← D1 схем (бүх хүснэгт cx_id-аар т�
   routes/                ← auth, complexes, billing, requests, iot, parking, finance, notify
   seed.js                ← демо өгөгдөл (локал, тест)
 scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ руу (server/ нийтэд харагдахгүй);
-                           JS/CSS minify (esbuild), HTML-ийн JS/CSS-д hash нэр + dist/_headers (1 жилийн cache)
+                           JS/CSS minify (esbuild), HTML-ийн JS/CSS-д hash нэр + dist/_headers (1 жилийн cache),
+                           CSP/HSTS/COOP толгой (inline <script>-ийн hash-ыг автоматаар) — onclick="…" бүү бич!
+sw.js                    ← service worker: hash-тай файл cache-first, бусад network-first (offline-д сүүлийн хуудас)
 wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00 УБ)
 ```
 

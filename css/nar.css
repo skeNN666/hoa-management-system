@@ -20,8 +20,11 @@
   --brand: #c8cefe;
   /* доорх бүгд --brand-аас автоматаар гарна, гараар бүү өөрчил */
   --accent: color-mix(in srgb, var(--brand), #000 18%);
+  /* текст/холбоосын өнгө: цагаан дэвсгэр дээр ≥ 4.5:1 уншигдахуйц (WCAG AA) */
+  --accent-ink: color-mix(in srgb, var(--brand), #000 52%);
   --accent-bright: var(--brand);
-  --on-accent: #ffffff;
+  /* цайвар --brand дээр цагаан бичиг уншигдахгүй (≈2.3:1) → бараан бичиг */
+  --on-accent: #1a1a1a;
   --accent-soft: color-mix(in srgb, var(--brand) 13%, #fff);
   --accent-ring: color-mix(in srgb, var(--brand) 28%, transparent);
   /* gradient-ийн хамтрагч өнгө — бас --brand-аас автоматаар (доорх @supports) */
@@ -64,6 +67,7 @@
   --muted: #a6a6a6;
   --faint: #969696;
   --accent: color-mix(in srgb, var(--brand), #fff 35%);
+  --accent-ink: var(--accent);
   --accent-bright: color-mix(in srgb, var(--brand), #fff 35%);
   --on-accent: #1a1a1a;
   --accent-soft: color-mix(in srgb, var(--brand) 18%, #1a1a1a);
@@ -357,7 +361,7 @@ i {
   color: var(--warn);
 }
 .accc {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .bt {
   border-top: 1px solid var(--line);
@@ -575,7 +579,7 @@ i {
   color: var(--muted);
 }
 .link {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 400;
   font-size: 13px;
 }
@@ -659,7 +663,7 @@ i {
   color: var(--faint);
 }
 .txt-btn:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .chip {
@@ -714,7 +718,7 @@ i {
 }
 .c-acc {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .c-mute {
   background: var(--surface2);
@@ -764,7 +768,7 @@ i {
   height: 40px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 400;
   display: grid;
   place-items: center;
@@ -773,7 +777,7 @@ i {
 }
 .avatar.soft {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   width: 32px;
   height: 32px;
   font-size: 12px;
