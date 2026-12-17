@@ -16,18 +16,14 @@
   const page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') + '.html';
   if (!Object.values(PAGES).includes(page)) return;
 
-  /* ---------- эхний өгөгдөл (синхрон: хуудсууд D.ME-г шууд уншдаг) ---------- */
+  /* ---------- эхний өгөгдөл: api.js урьдчилж татсан /api/boot (энэ script түүний дараа ажиллана) ---------- */
   let B = null;
-  try {
-    const x = new XMLHttpRequest();
-    x.open('GET', 'api/boot', false);
-    x.send();
-    if (x.status === 401) {
-      Api.logout(); // session дууссан → guard() login руу шилжүүлнэ
-      return;
-    }
-    if (x.status === 200) B = JSON.parse(x.responseText);
-  } catch (e) {}
+  const boot = Api.pre('boot');
+  if (boot && boot.status === 401) {
+    Api.logout(); // session дууссан → guard() login руу шилжүүлнэ
+    return;
+  }
+  if (boot && boot.status === 200) B = boot.data;
   if (!B) return; // server алдаа → демо store
 
   // localStorage-ийн session серверийнхээс зөрвөл серверийнхийг үнэн гэж үзнэ
