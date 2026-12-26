@@ -613,6 +613,44 @@ server.listen(0, async () => {
     assert.strictEqual((await admin.get('/api/cameras')).j.length, 1);
     assert.ok(await one("select id from audit_log where action = 'camera.delete'"));
   });
+  await test('утасны камер: QR түлхүүрээр холбогдоно; offer → answer signaling; дахин холбоход хуучин түлхүүр хүчингүй', async () => {
+    const SDP = 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\n';
+    const phone = new Client();
+    const cam = (await admin.post('/api/cameras', { name: 'Утас', kind: 'phone' })).j;
+    assert.strictEqual(cam.kind, 'phone');
+    assert.ok(cam.pair.length >= 20);
+    assert.strictEqual(cam.status, 'unknown');
+    // утас холбогдоогүй → session үүсэхгүй
+    assert.strictEqual((await admin.post('/api/cameras/' + cam.id + '/rtc', { sdp: SDP })).j.offline, true);
+    assert.strictEqual((await phone.post('/api/phonecam/poll', { t: 'x'.repeat(32) })).status, 404);
+    const p1 = (await phone.post('/api/phonecam/poll', { t: cam.pair })).j;
+    assert.strictEqual(p1.cam.name, 'Утас');
+    assert.ok(p1.ice.length);
+    assert.strictEqual((await admin.get('/api/cameras')).j.find((x) => x.id === cam.id).status, 'online');
+    assert.strictEqual((await resident.post('/api/cameras/' + cam.id + '/rtc', { sdp: SDP })).status, 403);
+    assert.strictEqual((await admin.post('/api/cameras/' + cam.id + '/rtc', { sdp: 'hi' })).status, 400);
+    const { sid } = (await admin.post('/api/cameras/' + cam.id + '/rtc', { sdp: SDP })).j;
+    assert.ok(sid);
+    assert.strictEqual((await admin.get('/api/cameras/' + cam.id + '/rtc/' + sid)).j.answer, null);
+    const p2 = (await phone.post('/api/phonecam/poll', { t: cam.pair, have: ['old'] })).j;
+    assert.deepStrictEqual(p2.offers.map((o) => o.sid), [sid]);
+    assert.deepStrictEqual(p2.gone, ['old']);
+    ok(await phone.post('/api/phonecam/answer', { t: cam.pair, sid, sdp: SDP + 'a=x\r\n' }));
+    assert.strictEqual((await phone.post('/api/phonecam/answer', { t: cam.pair, sid, sdp: SDP })).status, 404);
+    assert.ok((await admin.get('/api/cameras/' + cam.id + '/rtc/' + sid)).j.answer.includes('a=x'));
+    // өөр хотхоны админ үзэж чадахгүй
+    const other = await as('admin', 'altan');
+    assert.strictEqual((await other.post('/api/cameras/' + cam.id + '/rtc', { sdp: SDP })).status, 404);
+    ok(await admin.req('DELETE', '/api/cameras/' + cam.id + '/rtc/' + sid));
+    assert.deepStrictEqual((await phone.post('/api/phonecam/poll', { t: cam.pair, have: [sid] })).j.gone, [sid]);
+    // дахин холбох → хуучин холбоос ажиллахгүй
+    const re = (await admin.post('/api/cameras/' + cam.id + '/pair', {})).j;
+    assert.notStrictEqual(re.pair, cam.pair);
+    assert.strictEqual((await phone.post('/api/phonecam/poll', { t: cam.pair })).status, 404);
+    ok(await phone.post('/api/phonecam/bye', { t: re.pair }));
+    assert.strictEqual((await admin.get('/api/cameras')).j.find((x) => x.id === cam.id).status, 'offline');
+    ok(await admin.req('DELETE', '/api/cameras/' + cam.id));
+  });
   await test('камер: дотоод сүлжээний хаягийг танина (SSRF хамгаалалт)', async () => {
     const Cam = require(path.join(__dirname, '..', 'server', 'lib', 'cameras.js'));
     for (const h of [

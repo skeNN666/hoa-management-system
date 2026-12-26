@@ -3645,21 +3645,8 @@ html {
   height: 100%;
   display: block;
 }
-.lgs-halo {
-  fill: #fff;
-  opacity: 0.06;
-}
-.lgs-sun,
-.lgs-moon {
-  fill: #fff;
-  opacity: 0.95;
-}
-.lgs-moon {
-  filter: drop-shadow(0 0 30px rgba(255, 255, 255, 0.5));
-}
-.lgs-orb {
-  transform-box: fill-box;
-  transform-origin: center;
+/* js/landscape.js — цагаас хамаарсан хотын зураг (өглөө / өдөр / орой / шөнө) */
+.lgx-orb {
   animation: lgOrb 1.6s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes lgOrb {
@@ -3668,7 +3655,7 @@ html {
     opacity: 0;
   }
 }
-.lgs-star {
+.lgx-star {
   fill: #fff;
   animation: lgStar 5s ease-in-out infinite;
   animation-delay: var(--d);
@@ -3678,79 +3665,116 @@ html {
     opacity: 0.25;
   }
 }
-.lgs-far {
-  fill: color-mix(in srgb, var(--brand) 45%, var(--deep));
-  opacity: 0.55;
-}
-.lgs-mid {
-  fill: color-mix(in srgb, var(--brand) 40%, var(--deep));
-  opacity: 0.8;
-}
-.lgs-near {
-  fill: color-mix(in srgb, var(--brand) 22%, var(--deep));
-}
-.lgs-city rect:not(.lgs-w) {
-  fill: color-mix(in srgb, var(--brand) 12%, var(--deep));
-}
-.lgs-w {
-  fill: #ffd25a;
-}
-.lgs-w.tw {
-  animation: lgStar 6s ease-in-out infinite;
+.lgx-w.tw,
+.lgx-fw.tw {
+  animation: lgWin 9s ease-in-out infinite;
   animation-delay: var(--d);
 }
-.lgs-b {
+@keyframes lgWin {
+  45%,
+  70% {
+    opacity: 0;
+  }
+}
+.lgx-fw {
+  fill: #ffd27a;
+  opacity: 0.75;
+}
+.lgx-day .lgx-fw,
+.lgx-morning .lgx-fw {
+  opacity: 0.55;
+}
+.lgx-b {
   transform-box: fill-box;
   transform-origin: bottom;
   animation: sbGrow 1.2s cubic-bezier(0.32, 0.72, 0, 1) both;
   animation-delay: calc(var(--i) * 90ms);
 }
-.lgs-tree {
-  fill: var(--deep);
+.lgx-beacon {
+  animation: lgBeacon 2.4s steps(1) infinite;
 }
-.lgs-refl {
-  opacity: 0.22;
-}
-.lgs-refl .lgs-b {
-  animation: none;
-}
-.lgs-ripple rect {
-  fill: #fff;
-  opacity: 0.12;
-  animation: lgRip 9s ease-in-out infinite alternate;
-}
-@keyframes lgRip {
-  to {
-    transform: translateX(60px);
+@keyframes lgBeacon {
+  50% {
+    opacity: 0.15;
   }
 }
-/* «Тавтай морил» — зүүн талд, том */
+.lgx-cloud {
+  animation: lgCloud 120s linear infinite;
+  animation-delay: var(--d);
+}
+@keyframes lgCloud {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(120px);
+  }
+}
+/* «Тавтай морил» — зүүн талд, том. Cormorant Garamond (кирилл үсэгтэй, гоёмсог serif) */
+.lg-scenic {
+  --lg-acc: #ffd98a;
+}
+.lg-scenic[data-phase='morning'] {
+  --lg-acc: #ffc8a2;
+}
+.lg-scenic[data-phase='day'] {
+  --lg-acc: #a9d4ff;
+}
+.lg-scenic[data-phase='evening'] {
+  --lg-acc: #ffb48c;
+}
 .lg-welcome {
   position: fixed;
   z-index: 1;
   left: 7vw;
-  top: 9vh;
+  top: 10vh;
   display: none;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
   color: #fff;
   pointer-events: none;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35);
 }
 .lg-mark {
-  font-size: 13px;
-  letter-spacing: 0.4em;
-  opacity: 0.85;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  letter-spacing: 0.42em;
+  opacity: 0.9;
+}
+.lg-mark::before {
+  content: '';
+  width: 36px;
+  height: 1px;
+  background: var(--lg-acc);
 }
 .lg-hi {
-  font-size: clamp(56px, 7vw, 104px);
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  font-weight: 200;
+  font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  font-size: clamp(68px, 8.4vw, 132px);
+  line-height: 0.86;
+  letter-spacing: -0.015em;
+  font-weight: 300;
   animation: heroIn 0.9s cubic-bezier(0.32, 0.72, 0, 1) 0.2s both;
 }
+.lg-hi i {
+  display: inline-block;
+  font-style: italic;
+  font-weight: 500;
+  padding-left: 0.5em;
+  padding-right: 0.08em;
+  background: linear-gradient(100deg, #fff 10%, var(--lg-acc) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 24px rgba(0, 0, 0, 0.3));
+}
 .lg-sub {
+  max-width: 340px;
   font-size: 16px;
-  opacity: 0.8;
+  line-height: 1.5;
+  opacity: 0.85;
   animation: heroIn 0.9s cubic-bezier(0.32, 0.72, 0, 1) 0.35s both;
 }
 @media (min-width: 1024px) {
@@ -3762,36 +3786,91 @@ html {
     padding-right: 8vw;
   }
 }
-/* шил карт */
-.lg-scenic .lg-card {
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  backdrop-filter: blur(22px) saturate(1.5);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+/* шил карт: арын хот ямар ч цагт харанхуй-дунд өнгөтэй тул үргэлж бараан шил.
+   Картын дотор өнгөний токенуудыг дахин тодорхойлж бүх элемент (оролт, товч, seg) нэг зохицолтой болно.
+   Гол өнгө (--lg-acc) нь цагаар солигдоно: өглөө тоорын, өдөр цэнхэр, орой улбар, шөнө алтлаг. */
+:root body.lg-scenic .lg-card {
+  --ink: #f4f6fc;
+  --muted: rgba(232, 237, 250, 0.68);
+  --faint: rgba(232, 237, 250, 0.5);
+  --surface: rgba(255, 255, 255, 0.07);
+  --surface2: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.14);
+  --accent: var(--lg-acc);
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --accent-ring: color-mix(in srgb, var(--lg-acc) 35%, transparent);
+  --on-accent: #1a140f;
+  color-scheme: dark;
+  color: var(--ink);
+  background: linear-gradient(160deg, rgba(22, 28, 52, 0.6), rgba(8, 11, 24, 0.74));
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  backdrop-filter: blur(26px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 28px;
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 40px 90px -30px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   animation: heroIn 0.8s cubic-bezier(0.32, 0.72, 0, 1) 0.1s both;
 }
-.dark.lg-scenic .lg-card,
-.dark .lg-scenic .lg-card {
-  background: rgba(26, 26, 26, 0.72);
-  border-color: rgba(255, 255, 255, 0.1);
+.lg-scenic .lg-card .inp {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
 }
-.lg-scenic .lg-card .cx-item,
-.lg-scenic .lg-card .soft-box,
+.lg-scenic .lg-card .inp::placeholder {
+  color: var(--faint);
+}
+.lg-scenic .lg-card .inp:focus {
+  background: rgba(255, 255, 255, 0.09);
+}
+.lg-scenic .lg-card .seg {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lg-scenic .lg-card .seg > button:hover {
+  color: var(--ink);
+}
+.lg-scenic .lg-card .seg > button.on {
+  background: #fff;
+  color: #12151f;
+}
+.lg-scenic .lg-card .btn {
+  color: var(--ink);
+}
+.lg-scenic .lg-card .btn.p {
+  color: var(--on-accent);
+  background: linear-gradient(135deg, #fff -40%, var(--lg-acc) 60%);
+  border-color: transparent;
+  box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--lg-acc) 70%, transparent);
+}
+.lg-scenic .lg-card .soft-box {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.lg-scenic .lg-card .cx-item {
+  background: rgba(255, 255, 255, 0.05);
+}
+.lg-scenic .lg-card .cx-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
 .lg-scenic .lg-card .demo-box {
-  background: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--muted);
+}
+.lg-scenic .lg-card .link {
+  color: var(--lg-acc);
 }
 @media (prefers-reduced-motion: reduce) {
   .lg-scene *,
-  .lg-welcome * {
+  .lg-welcome *,
+  .hero-land * {
     animation: none !important;
   }
 }
-/* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө */
+/* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө (цагаар солигдоно) */
 .lg-scenic .cx-logo {
-  background: var(--accent) !important;
-  color: #fff;
+  background: linear-gradient(135deg, #fff -30%, var(--lg-acc)) !important;
+  color: #1a140f;
 }
 
 /* ---------- HERO: нэвтрэх хуудасны ландшафт (js/landscape.js) ---------- */
@@ -5642,5 +5721,215 @@ sokh-due {
 @media (prefers-reduced-motion: reduce) {
   .rq-drop {
     animation: none;
+  }
+}
+
+/* ---------- sidebar хотхоны карт: компьютерийн цагаар өнгө солигдоно (nav-motion.js) ----------
+   Дээд хэсэг нь тэнгэр, газрын шугамаас доош (≈68px) бараан «газар» — текст үргэлж уншигдана. */
+.sb[data-phase] {
+  --sb-g: #070c1d;
+  background: linear-gradient(180deg, var(--sb-s1) 0, var(--sb-s2) 40px, var(--sb-s3) 68px, var(--sb-g) 68px);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.sb[data-phase='morning'] {
+  --sb-s1: #4a66a6;
+  --sb-s2: #c48ea8;
+  --sb-s3: #ffd0a0;
+  --sb-g: #2a2f4f;
+  --sb-b: #39426e;
+  --sb-w: #59628f;
+  --sb-lit: #ffe0a0;
+  --sb-sun: #fff2d2;
+  --sb-halo: rgba(255, 214, 160, 0.45);
+}
+.sb[data-phase='day'] {
+  --sb-s1: #2a74c9;
+  --sb-s2: #6fb0e6;
+  --sb-s3: #cfe8f7;
+  --sb-g: #24384f;
+  --sb-b: #e9f1f8;
+  --sb-w: #7fa8cf;
+  --sb-lit: #b9d9f2;
+  --sb-sun: #ffffff;
+  --sb-halo: rgba(255, 255, 255, 0.22);
+}
+.sb[data-phase='evening'] {
+  --sb-s1: #1d2558;
+  --sb-s2: #7a3f7e;
+  --sb-s3: #f0905c;
+  --sb-g: #1a1634;
+  --sb-b: #221f47;
+  --sb-w: #35325f;
+  --sb-lit: #ffc861;
+  --sb-sun: #ffb866;
+  --sb-halo: rgba(255, 154, 90, 0.5);
+}
+.sb[data-phase='night'] {
+  --sb-s1: #040817;
+  --sb-s2: #0b1838;
+  --sb-s3: #1d3770;
+  --sb-g: #060a18;
+  --sb-b: #0d1530;
+  --sb-w: #1b2850;
+  --sb-lit: #ffd27a;
+  --sb-sun: #f4f6ff;
+}
+.sb[data-phase] .sb-b {
+  fill: var(--sb-b);
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 0.6;
+}
+.sb[data-phase] .sb-w {
+  fill: var(--sb-w);
+}
+.sb[data-phase] .sb-w.lit {
+  fill: var(--sb-lit);
+}
+.sb[data-phase] .sb-w.tw {
+  animation-name: sbTwP;
+}
+@keyframes sbTwP {
+  0%,
+  100% {
+    fill: var(--sb-w);
+  }
+  45%,
+  70% {
+    fill: var(--sb-lit);
+  }
+}
+.sb[data-phase] .sb-sun {
+  fill: var(--sb-sun);
+}
+.sb[data-phase] .sb-halo {
+  fill: var(--sb-halo);
+}
+.sb[data-phase] .sb-moon {
+  fill: var(--sb-sun);
+  filter: drop-shadow(0 0 4px rgba(200, 215, 255, 0.8));
+}
+.sb[data-phase] .sb-cut {
+  fill: var(--sb-s1);
+}
+.sb[data-phase] .sb-star {
+  fill: #fff;
+  animation: lgStar 4s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+.sb[data-phase] .sb-ground {
+  stroke: rgba(255, 255, 255, 0.25);
+}
+.sb[data-phase] .sb-name {
+  color: #fff;
+}
+.sb[data-phase] .sb-meta {
+  color: rgba(255, 255, 255, 0.72);
+}
+.sb[data-phase] .sb-mark {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  letter-spacing: 0.1em;
+}
+
+/* ---------- sidebar карт: нэвтрэх хуудастай ижил зурсан хот (js/landscape.js), тухайн хотхоны байрнуудаар ----------
+   Жижиг skyline нь зөвхөн өндрийг барина (нуугдсан). Доод хэсэг бараан → текст уншигдана. */
+.sb[data-phase] .sb-sky {
+  visibility: hidden;
+}
+.sb-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.sb-scene svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sb-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, rgba(4, 7, 18, 0.78) 100%);
+}
+.sb[data-phase] > :not(.sb-scene) {
+  position: relative;
+  z-index: 1;
+}
+.sb[data-phase] .side-x {
+  position: absolute;
+}
+.sb[data-phase] .sb-name,
+.sb[data-phase] .sb-meta {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+.sb[data-phase] .sb-mark {
+  background: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* ---------- утасны камер (WebRTC, QR) ---------- */
+.cam-ph.over {
+  background: #0f1216;
+}
+.cam-img-f.hide {
+  display: none;
+}
+.cam-pair-body {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.cam-qr {
+  flex: none;
+  width: 196px;
+  height: 196px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: var(--r-s);
+  background: #fff;
+  color: #0f1216;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.cam-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cam-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+}
+.cam-pair code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text, #000) 8%, transparent);
+  word-break: break-all;
+}
+.cam-pair-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.cam-pair-note > :first-child {
+  flex: none;
+  margin-top: 2px;
+}
+@media (max-width: 560px) {
+  .cam-pair-body {
+    flex-direction: column;
+  }
+  .cam-qr {
+    width: 220px;
+    height: 220px;
   }
 }

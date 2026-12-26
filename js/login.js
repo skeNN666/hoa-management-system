@@ -310,13 +310,16 @@
     </div>`;
   }
 
-  /* ---------- Арын зураг: js/landscape.js (SokhScene) ---------- */
-  const sceneSvg = (L) => (window.SokhScene ? window.SokhScene(L) : '');
+  /* ---------- Арын зураг: js/landscape.js (SokhScene) — компьютерийн цагаар өглөө/өдөр/орой/шөнө ---------- */
+  // хот нь «Тавтай морил» ба нэвтрэх картын хооронд харагдана
+  const sceneSvg = (L) => (window.SokhScene ? window.SokhScene(L, { cityX: innerWidth >= 1024 ? 640 : 800 }) : '');
   let sceneFor = undefined;
   function paintScene() {
+    const ph = window.SokhPhase ? window.SokhPhase() : '';
     const id = s.cx || '';
-    if (sceneFor === id) return;
-    sceneFor = id;
+    if (sceneFor === id + '|' + ph) return;
+    sceneFor = id + '|' + ph;
+    document.body.dataset.phase = ph;
     let el = document.getElementById('lg-scene');
     if (!el) {
       el = document.createElement('div');
@@ -335,7 +338,7 @@
     el.innerHTML = sceneSvg(L);
     const c = C();
     document.querySelector('.lg-welcome').innerHTML =
-      '<span class="lg-mark">СӨХ PLATFORM</span><span class="lg-hi">Тавтай<br>морил</span><span class="lg-sub">' +
+      '<span class="lg-mark">СӨХ PLATFORM</span><span class="lg-hi">Тавтай<br><i>морил</i></span><span class="lg-sub">' +
       (c ? String(c.n).replace(/[<>&]/g, '') : 'Хотхоныхоо амьдралыг нэг дороос') +
       '</span>';
   }
@@ -378,6 +381,12 @@
   } catch (e) {
     console.error(e);
   }
+  // компьютерийн цаг өөрчлөгдөхөд (өглөө → өдөр → орой → шөнө) арын зургийг солино
+  setInterval(() => {
+    try {
+      paintScene();
+    } catch (e) {}
+  }, 60000);
   app = Nar.app({
     regions: [
       {

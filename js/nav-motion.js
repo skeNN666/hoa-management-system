@@ -18,6 +18,13 @@
     const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
+  // компьютерийн цагаар: өглөө 05–10, өдөр 10–17, орой 17–21, шөнө 21–05
+  const phaseOf = () => {
+    if (window.SokhPhase) return window.SokhPhase();
+    const h = new Date().getHours();
+    return h >= 5 && h < 10 ? 'morning' : h < 17 && h >= 10 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night';
+  };
+  const LIT = { morning: 0.16, day: 0.04, evening: 0.4, night: 0.5 };
   // skyline(L, {w, h, sky, id}) → SVG мөр. Sidebar-ын лого болон хянах самбарын hero хоёуланд ашиглана.
   function skyline(L, o) {
     o = o || {};
@@ -35,8 +42,8 @@
     const bw = Math.min(30 * k, (W - 40 * k - gap * (order.length - 1)) / order.length);
     const total = bw * order.length + gap * (order.length - 1);
     let x = (W - total) / 2 - (o.sky === false ? 0 : 12 * k);
-    const hour = new Date().getHours();
-    const night = hour < 7 || hour >= 19;
+    const ph = phaseOf();
+    const night = ph === 'night';
     const ws = 3 * k,
       step = 6 * k,
       rstep = 7 * k;
@@ -63,7 +70,7 @@
       for (let r = 0; r < rows; r++)
         for (let c = 0; c < cols; c++) {
           const v = rnd(b.n * 7 + r, c);
-          const lit = v < (night ? 0.42 : 0.1);
+          const lit = v < LIT[ph];
           const tw = !lit && v > 0.93;
           out +=
             '<rect class="sb-w' +
@@ -89,8 +96,25 @@
       x += bw + gap;
     });
     const cx = W - 16 * k,
-      cy = 11 * k,
-      r = 7 * k;
+      cy = (ph === 'morning' ? 30 : ph === 'evening' ? 36 : 12) * k,
+      r = (ph === 'evening' ? 8 : 7) * k;
+    let stars = '';
+    if (night && o.sky !== false)
+      for (let i = 0; i < 14; i++)
+        stars +=
+          '<circle class="sb-star" style="--d:' +
+          (rnd(i, 5) * 4).toFixed(1) +
+          's" cx="' +
+          (rnd(i, 6) * W).toFixed(1) +
+          '" cy="' +
+          (rnd(i, 7) * 26 * k).toFixed(1) +
+          '" r="' +
+          ((0.4 + rnd(i, 8) * 0.6) * k).toFixed(2) +
+          '"/>';
+    const halo =
+      o.sky === false || night
+        ? ''
+        : '<circle class="sb-halo" cx="' + cx + '" cy="' + cy + '" r="' + r * 2.6 + '"/>';
     const sky =
       o.sky === false
         ? ''
@@ -125,6 +149,8 @@
       '" height="' +
       (G + 40) +
       '"/></clipPath></defs>' +
+      stars +
+      halo +
       sky +
       '<g clip-path="url(#' +
       id +
@@ -149,10 +175,17 @@
     const units = L.buildings.reduce((a, b) => a + (b.units || 0), 0);
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
     el.classList.add('sb');
+    el.dataset.phase = phaseOf();
     if (!introDone) el.classList.add('intro');
     introDone = true;
     el.setAttribute('aria-label', L.n + ', СӨХ Platform');
+    const scene = window.SokhScene
+      ? '<div class="sb-scene" aria-hidden="true">' +
+        window.SokhScene(L, { id: 'sbsc', lite: true, vb: '300 230 1000 560' }) +
+        '</div>'
+      : '';
     el.innerHTML =
+      scene +
       skyline(L) +
       '<div class="sb-txt"><div><span class="sb-name">' +
       esc(L.n) +
@@ -322,6 +355,15 @@
       if (!busy) enter();
     });
   }
+
+  // цаг өөрчлөгдөхөд (өглөө → өдөр → орой → шөнө) хотхоны картыг дахин зурна
+  setInterval(() => {
+    const ph = phaseOf();
+    document.querySelectorAll('.side-brand.sb').forEach((el) => {
+      if (el.dataset.phase !== ph) el.classList.remove('sb', 'intro');
+    });
+    update();
+  }, 60000);
 
   function start() {
     const root = document.getElementById('side') || document.body;

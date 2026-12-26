@@ -88,6 +88,9 @@ js/
   scenes.js      ← 3D: хотхоны map, зогсоол
   requests-ui.js ← хүсэлтийн дэлгэрэнгүй, өмнө/дараах зураг, lightbox, хаах, архив (3 эрхэд)
   cameras-admin.js ← Удирдлага → Камер (нэмэх, засах, устгах, холболт шалгах)
+  cam-rtc.js     ← утасны камерын шууд дүрс (WebRTC үзэгч, <video data-rtc>)
+  qr.js          ← QR код үүсгэгч (гадны сангүй) — утас холбох QR
+  phone-cam.js   ← phone-cam.html: утсыг камер болгож дамжуулна (QR-аар нээнэ, нэвтрэхгүй)
   shell.js       ← <sokh-shell mobile="drawer|bottom" banner>: цэс, header, доод цэс, мэдэгдэл
                    (апп доторх toast + Windows/macOS-ийн мэдэгдэл — доорх «Мэдэгдэл» хэсэг)
   accounts.js            ← бүртгэлийн дүрэм (server-гүй демо горим)
@@ -215,7 +218,7 @@ wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00
 | **Санхүү**      | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish`                                                                   |
 | **Тоолуур**     | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV)                                                                  |
 | **Мэдэгдэл**    | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket)                                                                                                                      |
-| **Камер**      | `GET/POST /api/cameras` · `PATCH/DELETE /api/cameras/:id` · `POST /api/cameras/:id/check` · `POST /api/cameras/check` (зөвхөн админ; дотоод сүлжээний хаягийг `CAMERA_ALLOW_PRIVATE=1` үед л шалгана) |
+| **Камер**      | `GET/POST /api/cameras` · `PATCH/DELETE /api/cameras/:id` · `POST /api/cameras/:id/check` · `POST /api/cameras/check` (зөвхөн админ; дотоод сүлжээний хаягийг `CAMERA_ALLOW_PRIVATE=1` үед л шалгана) · утасны камер (WebRTC signaling): `POST /api/cameras/:id/pair` · `GET /api/cameras/ice` · `POST /api/cameras/:id/rtc` · `GET/DELETE /api/cameras/:id/rtc/:sid` · утас (түлхүүрээр, нэвтрэлтгүй): `POST /api/phonecam/poll|answer|bye` |
 | **IoT**         | `GET/POST/DELETE /api/devices` · `POST /api/iot/leak·slot·light·meter·heartbeat` · `GET /api/iot/commands` · `POST /api/iot/commands/:id/ack` (толгой: `X-Device-Id`, `X-Device-Key`)                      |
 | **Cron**        | `GET /api/cron/daily` (`Authorization: Bearer $CRON_SECRET`): нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ                                                                                           |
 
@@ -398,3 +401,21 @@ npm run cf:deploy
 
 Breakpoint: 640 · 768 · 1024 · 1280. ≥1024 зүүн цэс; түүнээс доош удирдлагад гулсдаг цэс,
 ажилтан/оршин суугчид доод tab цэс. 3D камер нарийн дэлгэц дээр автоматаар холдоно.
+
+
+## Утасны камер (QR → шууд дамжуулалт)
+
+Удирдлага → Камер → **Камер нэмэх** → төрөл **«Утасны камер»** → хадгалахад QR гарна.
+Утсаараа QR-ыг уншуулж, нээгдсэн хуудсанд **«Камер асааж дамжуулах»** дарна — дүрс админы
+«Камер» хуудсанд шууд гарна. Утас, камер бүр дээрх 📱 товчоор QR-ыг дахин харна; **«Шинэ QR»**
+хуучин холбоосыг хүчингүй болгоно.
+
+* Дүрс утаснаас админы browser руу **WebRTC-ээр шууд** (P2P) ирнэ. Server зөвхөн offer/answer-ийг
+  (`camera_rtc` хүснэгт) дамжуулна — дүрс server/D1-ээр дамжихгүй, хадгалагдахгүй. Дуу дамжуулахгүй.
+* Утасны browser камерыг зөвхөн **https://** (эсвэл localhost) дээр зөвшөөрнө. Cloudflare-ийн хаяг
+  https тул шууд ажиллана. Локал server-ийг утсаар турших бол:
+  `npx cloudflared tunnel --url http://localhost:8080` → гарсан https хаягаар админаар нэвтэрч QR авна.
+* Утас, компьютер өөр сүлжээнд (жишээ нь утас мобайл дата, компьютер байгууллагын Wi-Fi) байхад
+  STUN хангалтгүй байж болно → TURN server тохируулна (Cloudflare Calls TURN, coturn г.м.):
+  `TURN_URL=turn:host:3478` `TURN_USER=…` `TURN_PASS=…` (`npx wrangler secret put TURN_PASS`).
+* Утасны хуудас нээлттэй, дэлгэц асаалттай байх ёстой (Wake Lock-оор дэлгэцийг унтраахгүй байлгана).

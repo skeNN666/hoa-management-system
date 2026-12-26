@@ -6,6 +6,9 @@
  * Өгөгдөл: S.cams (js/remote.js → /api/cameras). Server-гүй үед, эсвэл «Демо камер» товчоор
  * js/cameras-demo.js-ийн CamDemo.items-ийг харуулна (canvas CCTV дүрс / бэлэн видео, DB-д бичихгүй).
  *
+ * Утасны камер (kind = 'phone'): QR / холбоосоор утсаа холбоно (phone-cam.html), дүрс WebRTC-ээр
+ * утаснаас шууд ирнэ — js/cam-rtc.js (<video data-rtc>), QR — js/qr.js.
+ *
  * Хоёр төрлийн төлөв:
  *   • Холболт (server-ийн шалгалт)  — online · offline · unknown  (status, status_note, checked_at)
  *   • Шууд дамжуулалт (энэ browser) — loading · live · error       (<img>/<video>/<iframe>-ийн event)
@@ -20,6 +23,11 @@
     ['video', 'Видео файл (mp4/webm)', 'Шууд холбоос'],
     ['image', 'Зураг (snapshot)', '10 сек тутам шинэчлэгдэнэ'],
     ['embed', 'Embed хуудас (iframe)', 'YouTube Live, камерын вэб хуудас'],
+    [
+      'phone',
+      'Утасны камер',
+      'Хаяг хэрэггүй — хадгалсны дараа гарах QR-ыг утсаараа уншуулж, утсан дээр «Камер асаах» дарна',
+    ],
   ];
   const KIND_NAME = Object.fromEntries(KINDS.map((k) => [k[0], k[1]]));
   KIND_NAME.demo = 'Демо дүрс';
@@ -50,6 +58,8 @@
     busy: {}, // id → 'check' | 'del'
     checking: false,
     full: null, // бүтэн дэлгэцээр харж буй id
+    pair: null, // QR харуулж буй утасны камерын id
+    copied: false,
     form: null, // засаж буй камер
     formErr: '',
     saving: false,
@@ -125,6 +135,7 @@
           aria-label="${c.name} — демо дүрс"
         ></canvas>`,
       };
+    if (c.kind === 'phone') return phoneMedia(c, k, big);
     // жагсаалт харагдацад урсгал нээхгүй (олон холболт) — зөвхөн зураг
     if (!big && ui.view === 'list')
       return still
@@ -231,6 +242,68 @@
       el: html`<div class="cam-ph">${ic('image-off', 26)}<span>Урсгалын хаяг алга</span></div>`,
     };
   }
+  /** Утасны камер: <video data-rtc> (js/cam-rtc.js холбоно) + дүрс ирэх хүртэл тайлбар */
+  const RTC_LIVE = {
+    connecting: 'loading',
+    waiting: 'loading',
+    live: 'live',
+    offline: 'error',
+    failed: 'error',
+  };
+  function phoneMedia(c, k, big) {
+    if (!big && ui.view === 'list')
+      return { state: 'still', el: html`<div class="cam-ph">${ic('phone', 22)}</div>` };
+    if (!window.CamRTC || !CamRTC.supported())
+      return {
+        state: 'error',
+        el: html`<div class="cam-ph">
+          ${ic('alert', 26)}<span>Энэ browser WebRTC дэмжихгүй байна</span>
+        </div>`,
+      };
+    const st = CamRTC.state(c.id);
+    const s = big ? 36 : 26;
+    const over = {
+      connecting: html`${ic('refresh', s, 'spin')}<span>Утастай холбогдож байна…</span>`,
+      waiting: html`${ic('phone', s)}<span
+          >Утас нээлттэй байна — утсан дээр <b>«Камер асааж дамжуулах»</b> товчийг дарна уу</span
+        >`,
+      offline: html`${ic('phone', s)}<span
+          >${c.last_ok_at
+            ? 'Утасны камерын хуудас хаалттай байна'
+            : 'Утас холбоогүй — QR кодыг утсаараа уншуулна уу'}</span
+        ><button class="btn s" data-act="camPair" data-arg="${c.id}">
+          ${ic('grid', 14)}QR харуулах
+        </button>`,
+      failed: html`${ic('wifi-off', s)}<span
+          >Утастай шууд холбогдож чадсангүй — утас, компьютер өөр сүлжээнд байвал TURN server
+          хэрэгтэй (README)</span
+        ><button class="btn s" data-act="camRtcRetry" data-arg="${c.id}">
+          ${ic('refresh', 14)}Дахин оролдох
+        </button>`,
+    }[st];
+    return {
+      state: RTC_LIVE[st] || 'loading',
+      el: html`<video
+          data-rtc="${c.id}"
+          data-key="${k}"
+          muted
+          autoplay
+          playsinline
+          ${big ? Nar.raw('controls') : ''}
+          aria-label="${c.name} — утасны камерын шууд дүрс"
+        ></video
+        >${over ? html`<div class="cam-ph over" data-key="${k + 'o'}">${over}</div>` : ''}`,
+    };
+  }
+  if (window.CamRTC)
+    CamRTC.onChange = (id, st) => {
+      const c = ui.items.find((x) => x.id === id);
+      if (c && st === 'live') c.status = 'online';
+      if (c && st === 'offline' && c.status === 'online') c.status = 'offline';
+      refresh();
+      if (ui.full === id) modalRefresh();
+    };
+
   // <img>/<video>/<iframe> event → шууд дамжуулалтын төлөв (load/error bubble хийдэггүй тул capture)
   let errT = 0;
   const setLive = (el, v) => {
@@ -320,6 +393,17 @@
         ${c.demo
           ? demoTools(c)
           : html`<div class="cam-tools">
+              ${c.kind === 'phone'
+                ? html`<button
+                    class="btn s sq ghost"
+                    data-act="camPair"
+                    data-arg="${c.id}"
+                    aria-label="Утас холбох (QR)"
+                    title="Утас холбох (QR)"
+                  >
+                    ${ic('phone', 15)}
+                  </button>`
+                : ''}
               <button
                 class="btn s sq ghost"
                 data-act="camCheck"
@@ -369,7 +453,9 @@
       <div class="cam-row-main">
         <b class="trunc">${c.name}</b>
         <span class="faint t12 trunc"
-          >${KIND_NAME[c.kind]} · ${c.stream_url || c.image_url || 'Зураг'}</span
+          >${KIND_NAME[c.kind]} · ${c.kind === 'phone'
+            ? 'QR-аар холбоно'
+            : c.stream_url || c.image_url || 'Зураг'}</span
         >
       </div>
       <div class="cam-row-st">
@@ -378,6 +464,16 @@
       ${c.demo
         ? demoTools(c)
         : html`<div class="cam-tools">
+            ${c.kind === 'phone'
+              ? html`<button
+                  class="btn s sq ghost"
+                  data-act="camPair"
+                  data-arg="${c.id}"
+                  aria-label="Утас холбох (QR)"
+                >
+                  ${ic('phone', 15)}
+                </button>`
+              : ''}
             <button
               class="btn s sq ghost"
               data-act="camCheck"
@@ -538,7 +634,7 @@
       body = state(
         'cctv',
         'Камер нэмээгүй байна',
-        'Хаалга, зогсоол, орц, тоглоомын талбайн камераа нэмж нэг дороос хянана. MJPEG, HLS, видео, зураг, embed холбоос дэмжинэ.',
+        'Хаалга, зогсоол, орц, тоглоомын талбайн камераа нэмж нэг дороос хянана. MJPEG, HLS, видео, зураг, embed холбоос дэмжинэ — эсвэл утсаа QR-аар холбож камер болгоно.',
         html`<button class="btn p" data-act="camNew">${ic('plus', 16)}Эхний камераа нэмэх</button>`,
       );
     if (body) {
@@ -658,6 +754,11 @@
               : ''}
           </div>`
         : html`<div class="flex wrap g2">
+            ${c.kind === 'phone'
+              ? html`<button class="btn s" data-act="camPair" data-arg="${c.id}">
+                  ${ic('phone', 14)}Утас холбох (QR)
+                </button>`
+              : ''}
             ${c.stream_url
               ? html`<a class="btn s" href="${c.stream_url}" target="_blank" rel="noopener"
                   >${ic('external', 14)}Шинэ цонхонд</a
@@ -676,6 +777,84 @@
             </button>
           </div>`}
     </div>`;
+  }
+
+  /* ---------- утас холбох (QR) ---------- */
+  const pairLink = (c) => new URL('phone-cam.html#t=' + c.pair, location.href).href;
+  function pairView() {
+    const c = ui.items.find((x) => x.id === ui.pair);
+    if (!c || !c.pair)
+      return html`<div class="cam-state">
+        <b>Камер олдсонгүй</b><button class="btn s" data-act="__close">Хаах</button>
+      </div>`;
+    const link = pairLink(c);
+    const h = location.hostname;
+    const local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+    const insecure = location.protocol !== 'https:';
+    let qr = '';
+    try {
+      qr = window.QR ? QR.svg(link) : '';
+    } catch (e) {}
+    const live = window.CamRTC && CamRTC.state(c.id) === 'live';
+    return html`<div class="col g3 cam-pair">
+      <div class="flex jb ic">
+        <h2 class="t20">Утас холбох — ${c.name}</h2>
+        <button class="btn s sq ghost" data-act="__close" aria-label="Хаах">${ic('x', 18)}</button>
+      </div>
+      ${local
+        ? html`<p class="rq-warn" role="alert">
+            ${ic('alert', 14)}<span
+              >Та сайтыг <b>localhost</b>-оор нээсэн тул энэ холбоос утсанд нээгдэхгүй. Сайтыг
+              Cloudflare-ийн (https://…) хаягаар нь нээгээд QR-ыг дахин харна уу.</span
+            >
+          </p>`
+        : insecure
+          ? html`<p class="rq-warn" role="alert">
+              ${ic('alert', 14)}<span
+                >Утасны browser камерыг зөвхөн <b>https://</b> хаягаар зөвшөөрнө. Сайтыг
+                Cloudflare-ийн хаягаар эсвэл
+                <code>npx cloudflared tunnel --url http://localhost:8080</code>-ийн https хаягаар
+                нээнэ үү.</span
+              >
+            </p>`
+          : ''}
+      <div class="cam-pair-body">
+        <div class="cam-qr">${qr ? Nar.raw(qr) : ic('grid', 40)}</div>
+        <ol class="cam-steps t13">
+          <li>Утасныхаа камераар энэ QR кодыг уншуулна (эсвэл доорх холбоосыг утсандаа илгээнэ).</li>
+          <li>Нээгдсэн хуудсанд <b>«Камер асааж дамжуулах»</b> дарж, камерын зөвшөөрөл өгнө.</li>
+          <li>Утсаа байрлуулахад дүрс энд, «Камер» хуудсанд шууд гарна. Хуудсыг нээлттэй байлгана.</li>
+        </ol>
+      </div>
+      <div class="flex g2">
+        <input class="inp grow" readonly value="${link}" aria-label="Утсанд нээх холбоос" data-sel />
+        <button class="btn s" data-act="camPairCopy">
+          ${ic(ui.copied ? 'check' : 'clipboard', 14)}${ui.copied ? 'Хуулсан' : 'Хуулах'}
+        </button>
+      </div>
+      <p class="faint t12 cam-pair-note">
+        ${ic('lock', 13)}<span
+          >Холбоос нь зөвхөн энэ камерт дүрс дамжуулах эрхтэй (нэвтрэх эрх өгөхгүй). Хэн нэгэнд
+          алдсан бол «Шинэ QR» дарж хуучин холбоосыг хүчингүй болгоно.</span
+        >
+      </p>
+      <div class="flex jb ic wrap g2">
+        <span class="${cx('cam-live', live ? 'live' : 'mute')}"
+          ><i></i>${live ? 'Утаснаас дүрс ирж байна' : 'Утас хүлээж байна'}</span
+        >
+        <div class="flex g2">
+          <button class="btn s ghost" data-act="camRepair" ${ui.busy[c.id] ? Nar.raw('disabled') : ''}>
+            ${ic('refresh', 14, ui.busy[c.id] === 'pair' ? 'spin' : '')}Шинэ QR
+          </button>
+          <button class="btn s p" data-act="__close">Болсон</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  function openPair(id) {
+    ui.pair = Number(id);
+    ui.copied = false;
+    Nar.modal.open(pairView, { cls: 'cam-modal', onClose: () => (ui.pair = null) });
   }
 
   /* ---------- нэмэх / засах маягт ---------- */
@@ -703,6 +882,7 @@
         );
       if (v && !/^https?:\/\/[^\s]+$/i.test(v)) return l + ' http:// эсвэл https://-ээр эхэлнэ';
     }
+    if (f.kind === 'phone') return '';
     if (!String(f.stream_url).trim() && !String(f.image_url).trim() && !f.image_file_id)
       return 'Урсгалын хаяг, зургийн хаяг эсвэл зургийн аль нэгийг оруулна уу';
     return '';
@@ -760,10 +940,21 @@
         </select>
         <small class="faint">${kind[2]}</small>
       </label>
-      ${fld('Шууд урсгалын хаяг (URL)', 'stream_url', 'https://camera.example.mn/stream.mjpg', {
-        type: 'url',
-      })}
-      <div class="cam-img-f">
+      ${f.kind === 'phone'
+        ? html`<div class="cam-demo-note">
+            ${ic('phone', 16)}<span
+              >Утсаа камер болгоно: хадгалсны дараа QR код гарна — утасныхаа камераар уншуулж,
+              нээгдсэн хуудсанд «Камер асааж дамжуулах» дарна. Дүрс утаснаас энэ хуудас руу шууд
+              (WebRTC) ирнэ.</span
+            >
+          </div>`
+        : ''}
+      ${f.kind === 'phone'
+        ? ''
+        : fld('Шууд урсгалын хаяг (URL)', 'stream_url', 'https://camera.example.mn/stream.mjpg', {
+            type: 'url',
+          })}
+      <div class="${cx('cam-img-f', f.kind === 'phone' && 'hide')}">
         <div class="cam-img-prev">
           ${f.image ? html`<img src="${f.image}" alt="Камерын зураг" />` : ic('image', 26)}
         </div>
@@ -849,6 +1040,38 @@
     modalRefresh();
   }
   const actions = {
+    camPair: (id) => openPair(id),
+    camRtcRetry: (id) => window.CamRTC && CamRTC.retry(id),
+    camPairCopy: async () => {
+      const c = ui.items.find((x) => x.id === ui.pair);
+      if (!c) return;
+      const link = pairLink(c);
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch (e) {
+        const el = document.querySelector('.cam-pair [data-sel]');
+        if (el) el.select();
+        document.execCommand && document.execCommand('copy');
+      }
+      ui.copied = true;
+      modalRefresh();
+    },
+    camRepair: async () => {
+      const id = ui.pair;
+      if (!id || ui.busy[id]) return;
+      ui.busy[id] = 'pair';
+      modalRefresh();
+      const r = await Api.call('POST', '/cameras/' + id + '/pair', {});
+      delete ui.busy[id];
+      if (r.ok) {
+        upsert(r);
+        if (window.CamRTC) CamRTC.drop(id);
+        ui.copied = false;
+        S.toast('Шинэ QR үүслээ', 'Хуучин холбоос хүчингүй боллоо — утсаа дахин холбоно уу', 'ok');
+      } else S.toast(r.msg || 'Шинэ QR үүсгэж чадсангүй', '', 'bad');
+      modalRefresh();
+      refresh();
+    },
     camReload: () => {
       ui.loaded = false;
       ui.err = null;
@@ -996,6 +1219,8 @@
         'ok',
       );
       refresh();
+      // шинэ утасны камер → шууд QR харуулна
+      if (r.kind === 'phone' && (!f.id || f.kind !== 'phone' || !r.last_ok_at)) openPair(r.id);
     },
     camDel: (id) => {
       ui.del = Number(id);
@@ -1010,6 +1235,7 @@
       delete ui.busy[id];
       if (r.ok) {
         const c = byId(id);
+        if (window.CamRTC) CamRTC.drop(id);
         ui.items = ui.items.filter((x) => x.id !== id);
         Nar.modal.close(true);
         S.toast('Камер устгагдлаа', c ? c.name : '', 'ok');

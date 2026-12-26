@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="mn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>СӨХ · Утасны камер</title>
+    <meta name="theme-color" content="#000000" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        color: #fff;
+        font:
+          15px/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #v {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        background: #000;
+      }
+      #v.mirror {
+        transform: scaleX(-1);
+      }
+      .top,
+      .bot {
+        position: fixed;
+        left: 0;
+        right: 0;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 14px 16px;
+        padding-left: max(16px, env(safe-area-inset-left));
+        padding-right: max(16px, env(safe-area-inset-right));
+      }
+      .top {
+        top: 0;
+        padding-top: max(14px, env(safe-area-inset-top));
+        background: linear-gradient(#000c, #0000);
+      }
+      .bot {
+        bottom: 0;
+        justify-content: center;
+        padding-bottom: max(22px, env(safe-area-inset-bottom));
+        background: linear-gradient(#0000, #000c);
+      }
+      .name {
+        flex: 1;
+        min-width: 0;
+      }
+      .name b {
+        display: block;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 16px;
+      }
+      .name span {
+        opacity: 0.7;
+        font-size: 13px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 99px;
+        font-size: 13px;
+        font-weight: 600;
+        background: #fff2;
+        white-space: nowrap;
+      }
+      .pill i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .pill.live {
+        background: #e5484d;
+      }
+      .pill.live i {
+        animation: blink 1.2s infinite;
+      }
+      .pill.warn {
+        background: #b7791f;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      button {
+        font: inherit;
+        color: #fff;
+        border: 0;
+        cursor: pointer;
+      }
+      .round {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: #fff2;
+        display: grid;
+        place-items: center;
+        backdrop-filter: blur(8px);
+      }
+      .round:disabled {
+        opacity: 0.4;
+      }
+      .round svg {
+        width: 24px;
+        height: 24px;
+      }
+      .stop {
+        background: #e5484d;
+      }
+      .panel {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        text-align: center;
+        background: radial-gradient(circle at 50% 30%, #0a2a44, #000 70%);
+      }
+      .panel > div {
+        max-width: 360px;
+      }
+      .panel h1 {
+        font-size: 21px;
+        margin: 14px 0 6px;
+      }
+      .panel p {
+        opacity: 0.78;
+        margin: 0 0 18px;
+      }
+      .ic {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto;
+        border-radius: 20px;
+        display: grid;
+        place-items: center;
+        background: #0a72b8;
+      }
+      .ic.bad {
+        background: #8a1f24;
+      }
+      .ic svg {
+        width: 32px;
+        height: 32px;
+      }
+      .big {
+        display: block;
+        width: 100%;
+        padding: 15px;
+        border-radius: 14px;
+        background: #0a72b8;
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .hint {
+        font-size: 13px;
+        opacity: 0.6;
+        margin-top: 14px;
+      }
+      .msg {
+        position: fixed;
+        left: 16px;
+        right: 16px;
+        bottom: calc(110px + env(safe-area-inset-bottom));
+        text-align: center;
+        font-size: 13px;
+        opacity: 0.85;
+        text-shadow: 0 1px 3px #000;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="v" muted autoplay playsinline hidden></video>
+
+    <div class="top" id="top" hidden>
+      <div class="name"><b id="camName">Камер</b><span id="camLoc"></span></div>
+      <span class="pill" id="state"><i></i><span>Бэлтгэж байна</span></span>
+    </div>
+    <p class="msg" id="msg" hidden></p>
+    <div class="bot" id="bot" hidden>
+      <button class="round" id="flip" aria-label="Камер солих (урд / ард)" title="Камер солих">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 12.5a3 3 0 0 1-5.2 2"/><path d="M14 9.5v2h-2M10 16.5v-2h2"/></svg>
+      </button>
+      <button class="round stop" id="stop" aria-label="Дамжуулалт зогсоох" title="Зогсоох">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+    </div>
+
+    <section class="panel" id="panel">
+      <div>
+        <div class="ic" id="pIc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </div>
+        <h1 id="pTitle">Утасны камер</h1>
+        <p id="pText">Шалгаж байна…</p>
+        <button class="big" id="start" hidden>Камер асааж дамжуулах</button>
+        <p class="hint" id="pHint">
+          Дамжуулж байх хугацаанд энэ хуудсыг нээлттэй, дэлгэцийг асаалттай байлгана уу. Дуу
+          дамжуулахгүй.
+        </p>
+      </div>
+    </section>
+
+    <script src="js/phone-cam.js"></script>
+  </body>
+</html>
