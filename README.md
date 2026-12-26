@@ -85,7 +85,8 @@ js/
                    <sokh-avatar>, <sokh-ring>, <sokh-fund-jar>, <sokh-skyline>
   report.js      ← ил тод тайлан component: <sokh-fund-stats>, <sokh-cat-bars>, <sokh-ledger>,
                    <sokh-work-timeline>, <sokh-bld-rates>, <sokh-bill-share> (admin + resident)
-  scenes.js      ← 3D: хотхоны map, зогсоол
+  scene3d.js     ← <sokh-scene3d> + Scenes: Three.js-ийг анх 3D хэрэгтэй үед л ачаална (lazy)
+  scenes.js      ← 3D: хотхоны map, зогсоол (scene3d.js ачаална — HTML-д шууд бүү оруул)
   requests-ui.js ← хүсэлтийн дэлгэрэнгүй, өмнө/дараах зураг, lightbox, хаах, архив (3 эрхэд)
   cameras-admin.js ← Удирдлага → Камер (нэмэх, засах, устгах, холболт шалгах)
   cam-rtc.js     ← утасны камерын шууд дүрс (WebRTC үзэгч, <video data-rtc>)
@@ -160,7 +161,7 @@ UI нь Custom Element-ээр бүтсэн (гадны сан байхгүй, `N
 | Төрөл          | Хаана                                           | Яагаад                                                                                                                             |
 | -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | **Light DOM**  | `js/components.js`, `report.js`, `shell.js`     | nar.css / app.css-ийн class-ыг шууд ашиглана; host нь `display: contents` тул flex/grid өөрчлөгдөхгүй                              |
-| **Shadow DOM** | `js/widgets.js`, `<sokh-scene3d>` (`scenes.js`) | SVG / 3D widget бүр өөрийн CSS-тэй (`css/components/*.css`), бусад хуудсанд нөлөөлөхгүй. Өнгө нь `--token`-оор light/dark-д дагана |
+| **Shadow DOM** | `js/widgets.js`, `<sokh-scene3d>` (`scene3d.js`) | SVG / 3D widget бүр өөрийн CSS-тэй (`css/components/*.css`), бусад хуудсанд нөлөөлөхгүй. Өнгө нь `--token`-оор light/dark-д дагана |
 
 ```js
 Nar.define('sokh-flower', {
@@ -194,7 +195,13 @@ migrations/*.sql         ← D1 схем (бүх хүснэгт cx_id-аар т�
                            requests, parking, notify (мэдэгдэл + SMS outbox), layout (js/layout.js-ийг уншина)
   routes/                ← auth, complexes, billing, requests, iot, parking, finance, notify
   seed.js                ← демо өгөгдөл (локал, тест)
-scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ руу (server/ нийтэд харагдахгүй)
+scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ руу (server/ нийтэд харагдахгүй);
+                           JS/CSS minify (esbuild), HTML-ийн JS/CSS-д hash нэр + dist/_headers (1 жилийн cache),
+                           CSP/HSTS/COOP толгой (inline <script>-ийн hash-ыг автоматаар) — onclick="…" бүү бич!
+*.html script дараалал   ← api.js хүртэл `defer`; түүний дараах нь `type="text/x-sokh"` — api.js өгөгдлөө
+                           (/api/layouts, /api/boot) async татаад дарааллаар нь ажиллуулна. Шинэ script-ийг ч ингэж нэм.
+media/fonts/             ← Inter (variable woff2, OFL) — өөрийн сайтаас; @font-face нь css/nar.css-д
+sw.js                    ← service worker: hash-тай файл cache-first, бусад network-first (offline-д сүүлийн хуудас)
 wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00 УБ)
 ```
 
@@ -215,6 +222,7 @@ wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00
 | **Ус алдалт**   | `POST /api/leaks` · `POST /api/leaks/:id/close` · `POST /api/leaks/:id/assign`                                                                                                                             |
 | **Гэрэл**       | `POST /api/lights/:id/report` · `POST /api/lights/:id/fix`                                                                                                                                                 |
 | **Зогсоол**     | `POST /api/parking/reserve·cancel·arrive·leave` · `POST/DELETE /api/parking/queue` · `POST/DELETE /api/slots/:id/rental`                                                                                   |
+| **Машин**       | `GET/POST /api/vehicles` · `PATCH/DELETE /api/vehicles/:id` (батлах/татгалзах — админ) · `POST/DELETE /api/guest-passes` (зочны түр эрх) · `GET /api/gate/check?plate=` · `GET /api/gate/log` (админ, «Харуул» ажилтан) |
 | **Санхүү**      | `POST /api/finance/ledger` · `POST /api/finance/obligations` · `POST …/:id/pay` · `POST /api/works` · `POST /api/reports/:month/publish`                                                                   |
 | **Тоолуур**     | `GET /api/meters/summary` · `GET /api/meters/building/:b` · `GET /api/meters/unit` · `POST /api/meters` · `POST /api/meters/import` (CSV)                                                                  |
 | **Мэдэгдэл**    | `POST /api/notifications/read` · `GET /api/sync?since=` · `GET /api/live` (WebSocket)                                                                                                                      |
@@ -255,6 +263,12 @@ Secrets and variables → Actions-д `CLOUDFLARE_API_TOKEN` («Edit Cloudflare W
 `CLOUDFLARE_ACCOUNT_ID` нэмнэ.
 
 Локалаар Worker-ээр турших: `npm run d1:migrate:local && npm run cf:dev`.
+
+**Production-той яг ижил орчинд турших:** `npm run dev:prod` → http://127.0.0.1:8787.
+Production D1-ийн өгөгдлийг (зөвхөн уншиж) локал D1 руу хуулж, ижил Worker код, runtime, тохиргоогоор асаана.
+Локал дээр хийсэн өөрчлөлт production-д нөлөөлөхгүй. `--no-pull` — хуучин хуулбараар, `--pull-only` — зөвхөн татах.
+Зураг (R2), QPay/SMS нууц түлхүүр хуулагдахгүй (`.dev.vars`-д тохируулж болно).
+`wrangler dev --remote`-ийг туршилтад **бүү** ашигла — production өгөгдөл рүү шууд бичнэ.
 
 **Үндсэн системд Cloudflare-ийн үйлчилгээ** (`server/lib/edge.js`; локал Node дээр binding байхгүй тул хуучнаараа):
 

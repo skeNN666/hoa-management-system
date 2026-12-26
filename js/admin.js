@@ -10,6 +10,7 @@
   const ui = {
     sim: { loaded: false, on: false, until: null, last: '', busy: false }, // туршилтын горим
     leakB: null, // ус алдалт: шүүсэн байр (null = бүгд)
+    urgAll: false, // хянах самбар: «Яаралтай» жагсаалтыг бүтнээр нь харуулах эсэх
     mode: 'light',
     night: false,
     selB: null,
@@ -273,6 +274,7 @@
     const sOff = s.slots.filter((x) => x.sens === 'off');
     const sLow = s.slots.filter((x) => x.sens === 'low');
 
+    const URG_MAX = 4; // үүнээс олон бол хураагдана
     // 1. Яг одоо: ус алдаж байгаа, хугацаа хэтэрсэн хүсэлт, холбогдохгүй мэдрэгч
     // Мөр бүр 2 мөр текст: юу болсон + хаана/хэр удсан. Дүрс нь төрлийг нь хэлнэ.
     const urgent = [
@@ -285,19 +287,34 @@
         act: 'closeLeak',
         arg: x.id,
       })),
-      ...late.map((q) => ({
-        key: q.id,
-        icon: 'wrench',
-        title: q.title,
-        sub:
-          (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр') +
-          ' · ' +
-          ago(now - q.stAt) +
-          ' хүлээж байна',
-        cta: 'Нээх',
-        act: 'openReq',
-        arg: q.id,
-      })),
+      // нэг айлаас ижил гарчигтай хүсэлтүүдийг нэг мөрөнд нэгтгэнэ (хамгийн удаан хүлээсэн нь эхэнд)
+      ...Object.values(
+        late.reduce((g, q) => {
+          const k = q.title + '|' + q.b + '|' + (q.u || '');
+          (g[k] = g[k] || []).push(q);
+          return g;
+        }, {}),
+      ).map((grp) => {
+        grp.sort((a, b) => a.stAt - b.stAt);
+        const q = grp[0];
+        const photos = grp.reduce((a, x) => a + (x.photos || 0), 0);
+        return {
+          key: q.id,
+          icon: 'wrench',
+          title: q.title,
+          n: grp.length,
+          photos,
+          sub:
+            (q.u ? q.b + '-р байр, ' + q.u + ' тоот' : q.b + '-р байр') +
+            ' · ' +
+            (grp.length > 1 ? grp.length + ' ижил хүсэлт · хамгийн удаан нь ' : '') +
+            ago(now - q.stAt) +
+            ' хүлээж байна',
+          cta: 'Нээх',
+          act: 'openReq',
+          arg: q.id,
+        };
+      }),
       // холбогдохгүй мэдрэгчүүдийг нэг мөрөнд нэгтгэнэ
       ...(sOff.length
         ? [
@@ -427,12 +444,18 @@
       <div class="d-grid">
         ${urgent.length
           ? html`<section class="d-card d-full" aria-label="Яаралтай">
-              ${urgent.map(
+              ${(ui.urgAll ? urgent : urgent.slice(0, URG_MAX)).map(
                 (u, i) =>
                   html`<div class="d-urow" data-key="${u.key}">
                     <span class="d-ic bad">${ic(u.icon, 20)}</span>
                     <div class="d-utext">
-                      <span class="d-title">${u.title}</span>
+                      <span class="d-title"
+                        >${u.title}${u.photos
+                          ? html` <span class="r-ph" title="Зурагтай — нээж харна уу"
+                              >${ic('image', 12)}${u.photos}</span
+                            >`
+                          : ''}</span
+                      >
                       <span class="d-sub">${u.sub}</span>
                     </div>
                     ${i === 0
@@ -444,6 +467,16 @@
                         </button>`}
                   </div>`,
               )}
+              ${urgent.length > URG_MAX
+                ? html`<button
+                    class="d-more"
+                    data-act="urgAll"
+                    aria-expanded="${String(!!ui.urgAll)}"
+                  >
+                    ${ui.urgAll ? 'Хураах' : 'Бүгдийг харах · +' + (urgent.length - URG_MAX)}
+                    ${ic('chevron-down', 16)}
+                  </button>`
+                : ''}
             </section>`
           : ''}
         ${cards.map(
@@ -563,7 +596,7 @@
       <div class="d-pills" role="tablist" aria-label="Байраар шүүх">
         <button
           role="tab"
-          aria-selected="${!fb}"
+          aria-selected="${String(!fb)}"
           class="${cx('d-pill', !fb && 'on')}"
           data-act="leakB"
           data-arg=""
@@ -574,7 +607,7 @@
           (n) =>
             html`<button
               role="tab"
-              aria-selected="${fb === n}"
+              aria-selected="${String(fb === n)}"
               class="${cx('d-pill', fb === n && 'on')}"
               data-act="leakB"
               data-arg="${n}"
@@ -1217,6 +1250,9 @@
           ${pub
             ? html`<span class="chip c-ok">${ic('ok', 13)}Нийтлэгдсэн · ${pub}</span>`
             : html`<span class="chip c-warn">Тайлан нийтлээгүй</span>`}
+          <button class="btn s" data-act="repPdf" title="Хэвлэх цонхонд «PDF болгон хадгалах»-ыг сонгоно">
+            ${ic('file', 15)}PDF татах
+          </button>
           <button class="btn s p" data-act="pubReport">
             ${ic('megaphone', 15)}${Report.mLabel(m)}ын тайланг нийтлэх
           </button>
@@ -2098,7 +2134,7 @@ ${I.text}</textarea
           class="${cx('r-row', hot && 'late')}"
           data-act="reqToggle"
           data-arg="${q.id}"
-          aria-expanded="${on}"
+          aria-expanded="${String(!!on)}"
         >
           <span class="${cx('r-dot', q.p === 'high' && 'hi')}" aria-hidden="true"></span>
           <span class="r-main">
@@ -2149,7 +2185,7 @@ ${I.text}</textarea
           const on = t === tab;
           return html`<button
             role="tab"
-            aria-selected="${on}"
+            aria-selected="${String(!!on)}"
             class="${cx('d-pill', on && 'on')}"
             data-act="reqTab"
             data-arg="${t[0]}"
@@ -3465,6 +3501,7 @@ ${y.text}</textarea
             { h: 'map', label: 'Газрын зураг' },
             { h: 'residents', label: 'Орон сууц' },
             { h: 'parking', label: 'Зогсоол' },
+            { h: 'vehicles', label: 'Машин' },
             { h: 'cameras', label: 'Камер' },
             { h: 'layout', label: 'Бүтэц засах' },
           ],
@@ -3505,15 +3542,20 @@ ${y.text}</textarea
       residents: { title: 'Байр ба оршин суугч', topics: ['pay'], view: residents },
       parking: { title: 'Зогсоол', topics: ['slots'], view: parking, after: parkAfter },
       cameras: { title: 'Камер', topics: [], view: CamPage.view },
+      vehicles: { title: 'Машин бүртгэл', topics: [], view: VehPage.admin },
       layout: { title: 'Хотхоны бүтэц', view: layoutView, after: lyAfter },
       requests: { title: 'Хүсэлт', topics: ['reqs', 'tick'], view: requests },
       staff: { title: 'Ажилтан', topics: ['reqs'], view: staffView },
       accounts: { title: 'Бүртгэл', view: accountsView },
     },
-    onRoute: CamPage.onRoute,
+    onRoute: (p) => {
+      CamPage.onRoute(p);
+      VehPage.onRoute(p);
+    },
     actions: {
       ...lyActions,
       ...CamPage.actions,
+      ...VehPage.actions,
       simOn: () => simSwitch(true),
       simOff: () => simSwitch(false),
       // табын хооронд маягт, шинэ бүртгэлийн мэдээлэл холилдохгүй
@@ -3540,6 +3582,8 @@ ${y.text}</textarea
       breakLight: (id) => S.breakLight(id),
       task: (t) => S.toast('Даалгавар үүслээ', t),
       leakB: (n) => set({ leakB: n ? Number(n) : null }),
+      urgAll: () => set({ urgAll: !ui.urgAll }),
+      repPdf: () => ReportPDF.open(ui.repM),
       demoLeak: () => {
         const bn = ui.leakB || BN[0];
         const B = BUILDINGS[bn - 1];
@@ -3633,6 +3677,7 @@ ${y.text}</textarea
     inputs: {
       ...lyInputs,
       ...CamPage.inputs,
+      ...VehPage.inputs,
       accF: (v, el) => (ui.acc.f[el.dataset.k] = v),
       mtrIn: (v, el) => (ui.mf[el.dataset.k] = v),
       impText: (v) => {

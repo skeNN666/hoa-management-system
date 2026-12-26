@@ -384,6 +384,7 @@ server.listen(0, async () => {
       cat: 'Лифт',
       priority: 'HIGH',
       descr: '7 давхар',
+      force: true,
     });
     ok(r);
     req = r.j;
@@ -425,14 +426,14 @@ server.listen(0, async () => {
     );
   });
   await test('буруу шилжилт (0 → 4) болон бусдын хүсэлтийг өөрчлөхгүй', async () => {
-    const r = await resident.post('/api/requests', { title: 'Цонх хагарсан', cat: 'Засвар' });
+    const r = await resident.post('/api/requests', { title: 'Цонх хагарсан', cat: 'Засвар', force: true });
     assert.strictEqual(
       (await lift.post('/api/requests/' + r.j.id + '/status', { status: 4 })).status,
       400,
     );
   });
   await test('SLA хэтэрвэл админд нэг удаа мэдэгдэнэ', async () => {
-    const r = await resident.post('/api/requests', { title: 'Хаалга түгжигдэхгүй', cat: 'Засвар' });
+    const r = await resident.post('/api/requests', { title: 'Хаалга түгжигдэхгүй', cat: 'Засвар', force: true });
     await db.query("update requests set created_at = now('-2 hours') where id = $1", [r.j.id]);
     await admin.get('/api/boot');
     await admin.get('/api/boot');
@@ -503,21 +504,33 @@ server.listen(0, async () => {
   });
   await test('оршин суугч ажил явагдаж буй хүсэлтийг хаахгүй, шинэ хүсэлтээ цуцална', async () => {
     const r = (
-      await resident.post('/api/requests', { title: 'Хонх дуугарахгүй', cat: 'Цахилгаан' })
+      await resident.post('/api/requests', { title: 'Хонх дуугарахгүй', cat: 'Цахилгаан', force: true })
     ).j;
     const d = (await resident.post('/api/requests/' + r.id + '/close', {})).j;
     assert.strictEqual(d.close_kind, 'cancelled');
     assert.ok(!(await boot(admin)).reqs.some((x) => x.rid === r.id)); // цуцалсан нь идэвхтэй жагсаалтад орохгүй
     const r2 = (
-      await resident.post('/api/requests', { title: 'Шүршүүр гоожиж байна', cat: 'Засвар' })
+      await resident.post('/api/requests', { title: 'Шүршүүр гоожиж байна', cat: 'Засвар', force: true })
     ).j;
     ok(await lift.post('/api/requests/' + r2.id + '/take'));
     assert.strictEqual((await resident.post('/api/requests/' + r2.id + '/close', {})).status, 400);
   });
   await test('админ шийдэгдээгүйг «дууссан» гэж хаана (тайланд бүртгэгдэнэ), дахин нээнэ', async () => {
-    const r = (await resident.post('/api/requests', { title: 'Коридорын хаалга', cat: 'Засвар' }))
-      .j;
+    // «Шүршүүр» (Засвар) нээлттэй хэвээр → давхардлын анхааруулгыг force-оор алгасна
+    const r = (
+      await resident.post('/api/requests', {
+        title: 'Коридорын хаалга',
+        cat: 'Засвар',
+        force: true,
+      })
+    ).j;
     assert.strictEqual((await resident.post('/api/requests/' + r.id + '/reopen', {})).status, 403);
+    // дараах зураггүй «дууссан» гэж хаахгүй; цуцалж болно
+    assert.strictEqual(
+      (await admin.post('/api/requests/' + r.id + '/close', { kind: 'completed' })).status,
+      400,
+    );
+    ok(await admin.post('/api/requests/' + r.id + '/photos?kind=after', PNG));
     const d = (
       await admin.post('/api/requests/' + r.id + '/close', { kind: 'completed', note: 'Шалгав' })
     ).j;
@@ -535,6 +548,98 @@ server.listen(0, async () => {
       'request.reopen',
     ]);
     assert.ok(row);
+  });
+  await test('оршин суугч ижил ангиллаар нээлттэй хүсэлттэй бол 409; force-оор илгээнэ', async () => {
+    const a = await resident.post('/api/requests', { title: 'Хогийн сав дүүрсэн', cat: 'Тохижилт' });
+    ok(a);
+    const b = await resident.post('/api/requests', { title: 'Хогийн сав дүүрсэн', cat: 'Тохижилт' });
+    assert.strictEqual(b.status, 409);
+    assert.ok(b.j.error.includes(a.j.code));
+    ok(
+      await resident.post('/api/requests', {
+        title: 'Хогийн сав дүүрсэн',
+        cat: 'Тохижилт',
+        force: true,
+      }),
+    );
+  });
+  await test('админ нэг айлын давхардсан хүсэлтүүдийг нэг дор хаана', async () => {
+    const mine = (await boot(admin)).reqs.filter(
+      (x) => x.title === 'Хогийн сав дүүрсэн' && !x.closed,
+    );
+    assert.strictEqual(mine.length, 2);
+    const keep = mine.sort((a, b) => a.createdAt - b.createdAt)[0];
+    const d = (await admin.get('/api/requests/' + keep.rid)).j;
+    assert.strictEqual(d.dups.length, 1);
+    assert.strictEqual((await resident.get('/api/requests/' + keep.rid)).j.dups.length, 0); // зөвхөн админд
+    assert.strictEqual(
+      (await resident.post('/api/requests/' + keep.rid + '/close-dups', {})).status,
+      403,
+    );
+    const out = (await admin.post('/api/requests/' + keep.rid + '/close-dups', {})).j;
+    assert.strictEqual(out.closedDups, 1);
+    assert.strictEqual(out.dups.length, 0);
+    assert.strictEqual(out.closed_at, null); // үндсэн хүсэлт нээлттэй үлдэнэ
+    const gone = (await admin.get('/api/requests/' + d.dups[0].id)).j;
+    assert.strictEqual(gone.close_kind, 'cancelled');
+    assert.ok(gone.close_note.startsWith('Давхардсан'));
+    assert.strictEqual(
+      (await admin.post('/api/requests/' + keep.rid + '/close-dups', {})).status,
+      400,
+    );
+  });
+
+  console.log('6г. Машин бүртгэл, зочин, харуул');
+  // хоёр харуулын нууц үгийг дээрх тестүүд сольсон: EMP-007 (OTP → reset123), EMP-012 (→ newpass1)
+  const guard = await new Client().login('staff', 'narny', 'EMP-012', 'newpass1'); // П. Хишигээ · Харуул
+  let car;
+  await test('оршин суугч машинаа бүртгүүлнэ (хүлээгдэнэ); дугаарыг хэвийн болгоно; давхардуулахгүй', async () => {
+    const r = await resident.post('/api/vehicles', { plate: '9876 уба', make: 'Prius', color: 'Цагаан' });
+    ok(r);
+    car = r.j;
+    assert.strictEqual(car.plate, '9876 УБА');
+    assert.strictEqual(car.status, 'pending');
+    assert.strictEqual((await resident.post('/api/vehicles', { plate: '9876-УБА' })).status, 409);
+    assert.strictEqual((await resident.post('/api/vehicles', { plate: '!!' })).status, 400);
+    assert.ok((await notifs(admin)).some((n) => n.t === 'Машин бүртгүүлэх хүсэлт'));
+    const mine = (await resident.get('/api/vehicles')).j;
+    assert.ok(mine.items.some((x) => x.id === car.id));
+  });
+  await test('харуул: хүлээгдэж буй → батлагдсаны дараа оршин суугч; бүртгэлгүй; эрхгүй ажилтан шалгахгүй', async () => {
+    assert.strictEqual((await guard.get('/api/gate/check?plate=9876УБА')).j.result, 'pending');
+    assert.strictEqual((await lift.get('/api/gate/check?plate=9876УБА')).status, 403);
+    assert.strictEqual((await resident.req('PATCH', '/api/vehicles/' + car.id, { status: 'active' })).status, 403);
+    const a = (await admin.req('PATCH', '/api/vehicles/' + car.id, { status: 'active' })).j;
+    assert.strictEqual(a.status, 'active');
+    const g = (await guard.get('/api/gate/check?plate=' + encodeURIComponent('9876 уба'))).j;
+    assert.strictEqual(g.result, 'resident');
+    assert.ok(g.unit);
+    assert.strictEqual((await guard.get('/api/gate/check?plate=0000ААА')).j.result, 'unknown');
+    const log = (await admin.get('/api/gate/log')).j.items;
+    assert.ok(log.length >= 3 && log[0].by);
+    // units.plate (Орон сууц хуудас) батлагдсан машинтай таарна
+    assert.strictEqual((await boot(resident)).me.plate, '9876 УБА');
+  });
+  await test('зочны түр эрх: харуул «зочин» гэж харна; цуцалбал бүртгэлгүй болно', async () => {
+    const p = (await resident.post('/api/guest-passes', { plate: '5678 УНА', guest: 'Болд', hours: 3 })).j;
+    assert.strictEqual(p.plate, '5678 УНА');
+    const g = (await guard.get('/api/gate/check?plate=5678УНА')).j;
+    assert.strictEqual(g.result, 'guest');
+    assert.strictEqual(g.guest, 'Болд');
+    ok(await resident.req('DELETE', '/api/guest-passes/' + p.id));
+    assert.strictEqual((await guard.get('/api/gate/check?plate=5678УНА')).j.result, 'unknown');
+  });
+  await test('админ тоотоор шууд бүртгэнэ; өөр айлын дугаарыг давхардуулахгүй; айлд 3 хүртэл', async () => {
+    const a = (await admin.post('/api/vehicles', { unit: '1-1', plate: '1111 УБА' })).j;
+    assert.strictEqual(a.status, 'active');
+    assert.strictEqual((await resident.post('/api/vehicles', { plate: '1111 УБА' })).status, 409);
+    ok(await resident.post('/api/vehicles', { plate: '2222 УБА' }));
+    ok(await resident.post('/api/vehicles', { plate: '3333 УБА' }));
+    assert.strictEqual((await resident.post('/api/vehicles', { plate: '4444 УБА' })).status, 400);
+    const other = await as('admin', 'altan');
+    assert.ok(!(await other.get('/api/vehicles')).j.items.some((x) => x.plate === '9876 УБА'));
+    ok(await resident.req('DELETE', '/api/vehicles/' + car.id));
+    assert.strictEqual((await boot(resident)).me.plate, '');
   });
 
   console.log('6в. Камер');
@@ -921,6 +1026,19 @@ server.listen(0, async () => {
     const b = await boot(resident);
     assert.ok(b.reportPub[mon]);
     assert.ok(b.months.length >= 1);
+  });
+  await test('сарын тайлангийн өгөгдөл (PDF): сан, зарлага, ажил, байр, хүсэлт; ажилтанд биш', async () => {
+    const mon = new Date().toISOString().slice(0, 7);
+    const r = (await resident.get('/api/reports/' + mon)).j;
+    assert.strictEqual(r.month, mon);
+    assert.ok(r.complex);
+    assert.ok(r.published_at);
+    assert.ok(typeof r.fund.balance === 'number');
+    assert.ok(r.works.length >= 1);
+    assert.ok(Array.isArray(r.ledger) && Array.isArray(r.buildings));
+    assert.ok(r.requests.created >= 1);
+    assert.strictEqual((await lift.get('/api/reports/' + mon)).status, 403);
+    assert.strictEqual((await admin.get('/api/reports/2026-13')).status, 400);
   });
 
   console.log('11. Мэдэгдэл, sync, cron, audit');

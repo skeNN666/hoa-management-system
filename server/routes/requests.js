@@ -9,12 +9,14 @@
  *   GET  /api/requests/:id             дэлгэрэнгүй: үйл явдал, өмнө/дараах зураг, эрх (can)
  *   POST /api/requests/:id/close       { kind?: 'completed'|'cancelled', note } (админ, өөрийн айлын оршин суугч)
  *   POST /api/requests/:id/reopen      { note } (админ)
+ *   POST /api/requests/:id/close-dups  (админ) нэг айлын ижил гарчигтай нээлттэй хүсэлтүүдийг «давхардсан» гэж хаана
+ *   POST /api/requests  оршин суугч ижил ангиллаар нээлттэй хүсэлттэй бол 409 (force: true — тэгсэн ч илгээх)
  */
 const db = require('../db');
 const C = require('../lib/core');
 const R = require('../lib/requests');
 const { notify } = require('../lib/notify');
-const { bad, notFound, forbid, clean, int } = require('../lib/util');
+const { bad, notFound, forbid, conflict, clean, int } = require('../lib/util');
 
 const CATS = [
   'Лифт',
@@ -61,6 +63,18 @@ module.exports = (on) => {
       if (me.role === 'resident') {
         if (!me.unit_id) throw bad('Таны бүртгэл айлтай холбогдоогүй байна');
         unit = (await q('select * from units where id = $1', [me.unit_id])).rows[0];
+        // давхардлаас сэргийлэх: ижил ангиллаар нээлттэй хүсэлт байвал анхааруулна (force — тэгсэн ч илгээх)
+        if (!x.force) {
+          const { rows } = await q(
+            `select code, title from requests where unit_id = $1 and cat = $2
+               and closed_at is null and status < 4 order by created_at desc limit 1`,
+            [me.unit_id, cat],
+          );
+          if (rows[0])
+            throw conflict(
+              'Танд энэ асуудлаар нээлттэй хүсэлт байна: ' + rows[0].code + ' · ' + rows[0].title,
+            );
+        }
       } else if (x.b && x.n) {
         unit = await C.unitByBN(q, me.cx_id, int(x.b, 1), int(x.n, 1));
         if (!unit) throw bad('Ийм айл алга');
@@ -230,6 +244,16 @@ module.exports = (on) => {
         status: out.status,
       });
       return R.detail(q, me, out);
+    });
+  });
+
+  on('POST', '/api/requests/:id/close-dups', async (c) => {
+    const me = await c.need('admin');
+    return db.tx(async (q) => {
+      const r = await load(q, me, c.params.id, true);
+      const n = await R.closeDups(q, r, me);
+      await C.audit(q, c, 'request.close_dups', 'request', r.id, { n });
+      return { ...(await R.detail(q, me, r)), closedDups: n };
     });
   });
 

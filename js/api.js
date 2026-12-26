@@ -41,17 +41,69 @@
   };
   const session = () => read(SESSION);
 
-  // Server-ээс map-уудыг синхрон татна (layout.js шууд ашиглахын тулд). file://-д алгасна.
-  if (/^https?:$/.test(location.protocol))
-    try {
-      const x = new XMLHttpRequest();
-      x.open('GET', BASE + '/layouts', false);
-      x.send();
-      if (x.status === 200 && /json/.test(x.getResponseHeader('Content-Type') || '')) {
-        localStorage.setItem(LAYOUTS, JSON.stringify(JSON.parse(x.responseText)));
-        online = true;
+  /*
+   * Эхний өгөгдөл — asynchronous (synchronous XHR нь хуудсыг гацааж, browser-т deprecated).
+   * HTML-д api.js-ийн дараах script-ууд type="text/x-sokh" — browser тэдгээрийг шууд ажиллуулахгүй.
+   * Энд: (1) тэдгээрийг preload-оор зэрэг татаж эхэлнэ, (2) /api/layouts (+ login-д /api/complexes,
+   * апп хуудсанд /api/boot)-ыг зэрэг асууна, (3) хариу ирмэгц script-уудыг дарааллаар нь ажиллуулна.
+   * Ингэснээр layout.js, remote.js, admin.js … өмнөх шигээ өгөгдөл бэлэн үед ажиллана.
+   */
+  const pageName = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') + '.html';
+  const pre = {}; // Api.pre('boot') → { status, data }
+  let cxIds = null; // server дээрх хотхонуудын id (нэвтрэх хуудас)
+  // HTML-ийн <link rel="preload" as="fetch"> хүсэлттэй таарч, давхар татахгүйн тулд нэмэлт толгойгүй
+  const getJSON = (url) =>
+    fetch(url).then(async (r) => ({
+      status: r.status,
+      data: /json/.test(r.headers.get('Content-Type') || '') ? await r.json().catch(() => null) : null,
+    }));
+  const jobs = [];
+  if (/^https?:$/.test(location.protocol)) {
+    jobs.push(
+      getJSON(BASE + '/layouts').then(
+        (r) => {
+          if (r.status === 200 && r.data) {
+            localStorage.setItem(LAYOUTS, JSON.stringify(r.data));
+            online = true;
+          }
+        },
+        () => {},
+      ),
+    );
+    if (pageName === 'index.html')
+      jobs.push(
+        getJSON(BASE + '/complexes').then(
+          (r) => {
+            if (r.status === 200 && Array.isArray(r.data)) cxIds = r.data.map((c) => c.id);
+          },
+          () => {},
+        ),
+      );
+    if (Object.values(PAGES).includes(pageName) && session())
+      jobs.push(getJSON(BASE + '/boot').then((r) => (pre.boot = r), () => {}));
+  }
+  const domReady = new Promise((ok) =>
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', ok) : ok(),
+  );
+  domReady.then(() => {
+    const gated = [...document.querySelectorAll('script[type="text/x-sokh"]')];
+    for (const g of gated) {
+      if (document.querySelector('link[rel="preload"][href="' + g.getAttribute('src') + '"]')) continue; // build нэмсэн
+      const l = document.createElement('link');
+      l.rel = 'preload';
+      l.as = 'script';
+      l.href = g.src;
+      document.head.appendChild(l);
+    }
+    Promise.all(jobs).then(() => {
+      for (const g of gated) {
+        const s = document.createElement('script');
+        s.src = g.src;
+        s.async = false; // оруулсан дарааллаар ажиллана
+        g.replaceWith(s);
       }
-    } catch (e) {}
+    });
+  });
 
   const headers = () => {
     const s = session() || {};
@@ -72,7 +124,12 @@
       const j = await r.json().catch(() => ({}));
       return r.ok
         ? { ok: true, ...j }
-        : { ok: false, msg: j.error || 'Серверийн алдаа ' + r.status, status: j.status };
+        : {
+            ok: false,
+            msg: j.error || 'Серверийн алдаа ' + r.status,
+            status: j.status,
+            http: r.status,
+          };
     } catch (e) {
       return { ok: false, msg: 'Сервертэй холбогдож чадсангүй' };
     }
@@ -136,31 +193,22 @@
       if (online) return call('PATCH', '/accounts/' + encodeURIComponent(id), { status, note });
       return local((l) => Accounts.decide(l, s.cx, id, status, note, s.id), true);
     },
-    /** шинэ хүсэлт ирэхэд cb() — offline: өөр таб (storage event), online: 8 сек тутам */
+    /** шинэ хүсэлт ирэхэд cb() — offline: өөр таб (storage event), online: 8 сек тутам (таб нуугдсан үед биш) */
     watch(cb) {
       addEventListener('storage', (e) => e.key === ACCS && cb());
-      if (online) setInterval(cb, 8000);
+      if (!online) return;
+      setInterval(() => !document.hidden && cb(), 8000);
+      document.addEventListener('visibilitychange', () => !document.hidden && cb());
     },
   };
 
   // Server дээр бүртгэлтэй хотхонуудын id (нэвтрэх хуудсанд). offline → null (бүх демо хотхон)
-  let cxIds;
-  function serverComplexIds() {
-    if (!online) return null;
-    if (cxIds === undefined) {
-      cxIds = null;
-      try {
-        const x = new XMLHttpRequest();
-        x.open('GET', BASE + '/complexes', false);
-        x.send();
-        if (x.status === 200) cxIds = JSON.parse(x.responseText).map((c) => c.id);
-      } catch (e) {}
-    }
-    return cxIds;
-  }
+  const serverComplexIds = () => (online ? cxIds : null);
 
   window.Api = {
     online: () => online,
+    /** эхэнд татсан өгөгдөл: pre('boot') → { status, data } | undefined */
+    pre: (k) => pre[k],
     serverComplexIds,
     session,
     can,

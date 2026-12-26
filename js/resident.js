@@ -511,7 +511,12 @@
             <span class="num t24">${Wk.length}</span>
           </div>
         </div>
-        ${seg(D.MONTHS, m, 'repM')}
+        <div class="flex wrap ic g2">
+          ${seg(D.MONTHS, m, 'repM')}
+          <button class="btn s" data-act="repPdf" title="Хэвлэх цонхонд «PDF болгон хадгалах»-ыг сонгоно">
+            ${ic('file', 15)}PDF
+          </button>
+        </div>
       </section>
       <section class="card pad col g3">
         <div class="flex wrap jb ic g2">
@@ -664,7 +669,7 @@
           class="p4 col g2 rq-card"
           data-act="rqToggle"
           data-arg="${q.id}"
-          aria-expanded="${ReqUI.expanded(q.id)}"
+          aria-expanded="${String(!!(ReqUI.expanded(q.id)))}"
         >
           <div class="flex jb ic g2">
             <span class="faint t12">#${q.id} · ${q.cat}</span>
@@ -694,7 +699,7 @@
             ([k, l, n]) =>
               html`<button
                 role="tab"
-                aria-selected="${ui.rqTab === k}"
+                aria-selected="${String(ui.rqTab === k)}"
                 class="${cx(ui.rqTab === k && 'on')}"
                 data-act="rqTab"
                 data-arg="${k}"
@@ -743,11 +748,14 @@
         ${[
           ['Утас', ME.phone || '9911 2233'],
           ['Оршин суугч', (ME.fam || 4) + ' хүн'],
-          ['Автомашин', ME.plate || '—'],
         ].map(
           ([k, v]) =>
             html`<div class="flex jb t13 bt pt2"><span class="muted">${k}</span><b>${v}</b></div>`,
         )}
+        <button class="flex jb ic t13 bt pt2 w100" data-act="go" data-arg="cars">
+          <span class="muted">Автомашин</span>
+          <b class="flex ic g1">${ME.plate || 'Бүртгүүлэх'}${ic('chevron-right', 14)}</b>
+        </button>
         <div class="flex ic g3 bt pt3">
           <div class="grow">
             <span class="th">Харагдац</span
@@ -848,8 +856,18 @@
     });
   }
 
-  const req = { cat: 'Лифт', title: '', p: 'MED', desc: '', photo: false };
+  const req = { cat: 'Лифт', title: '', p: 'MED', desc: '', photo: false, dupMsg: '' };
+  /** Энэ айлд ижил ангиллаар нээлттэй (шийдэгдээгүй) хүсэлт байгаа эсэх */
+  const openDup = (cat) =>
+    st().reqs.find(
+      (q) => q.b === ME.b && q.u === ME.n && q.cat === cat && q.st < 4 && !q.closed,
+    );
   function reqSheet() {
+    const dup = openDup(req.cat);
+    const warn = dup
+      ? html`Танд энэ асуудлаар нээлттэй хүсэлт байна:
+          <b>#${dup.id} · ${dup.title}</b> (${REQ_STATUS[dup.st]})`
+      : req.dupMsg;
     return html`<div class="flex jb ic">
         <h2 class="t20 b">Хүсэлт илгээх</h2>
         <button data-act="__close" aria-label="Хаах">${ic('x', 22)}</button>
@@ -891,12 +909,24 @@
           ? 'Зураг хавсаргасан'
           : 'Зураг хавсаргах'}
       </button>
-      <button class="btn p lg" data-act="reqSend">Илгээх</button>`;
+      ${warn
+        ? html`<div class="rq-warn" role="alert">
+            ${ic('alert', 16)}<span
+              >${warn}. Шинэ хүсэлт илгээхийн оронд өмнөхөө хүлээнэ үү.</span
+            >
+          </div>
+          ${dup
+            ? html`<button class="btn" data-act="reqDupOpen" data-arg="${dup.id}">
+                ${ic('eye', 16)}Өмнөх хүсэлтээ харах
+              </button>`
+            : ''}
+          <button class="btn lg" data-act="reqSend" data-arg="force">Тэгсэн ч шинээр илгээх</button>`
+        : html`<button class="btn p lg" data-act="reqSend">Илгээх</button>`}`;
   }
   /** Гарчиг бичээгүй бол ангиллаас нь гарчиг гаргана */
   const reqTitleOf = (cat) => (CATS.find((c) => c[0] === cat) || [cat, cat + ' асуудал'])[1];
   function openReq(cat = 'Лифт', title = '') {
-    Object.assign(req, { cat, title, p: 'MED', desc: '', photo: false });
+    Object.assign(req, { cat, title, p: 'MED', desc: '', photo: false, dupMsg: '' });
     Nar.modal.open(reqSheet);
   }
 
@@ -1081,10 +1111,13 @@
       parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage, after: parkAfter },
       profile: { title: 'Профайл', topics: ['reqs', 'theme'], view: profile },
       requests: { title: 'Миний хүсэлт', topics: ['reqs'], view: reqPage },
+      cars: { title: 'Миний машин', topics: [], view: VehPage.resident },
     },
+    onRoute: VehPage.onRoute,
     extra: guide,
     extraTopics: ['ui', 'pay'],
     actions: {
+      ...VehPage.actions,
       pay: openPay,
       req: () => openReq(),
       rqOpen: (id) => ReqUI.open(id),
@@ -1092,6 +1125,7 @@
       rqTab: (k) => set({ rqTab: k === 'arc' ? 'arc' : 'open' }),
       go: (h) => Nar.router.go(h),
       repM: (m) => set({ repM: m }),
+      repPdf: () => ReportPDF.open(ui.repM),
       ut: (k) => set({ ut: k }),
       mtrSend: async () => {
         const v = {};
@@ -1135,7 +1169,12 @@
       },
       reqCat: (c) => {
         req.cat = c;
+        req.dupMsg = '';
         Nar.modal.refresh();
+      },
+      reqDupOpen: (id) => {
+        Nar.modal.close(true);
+        ReqUI.open(id);
       },
       reqP: (p) => {
         req.p = p;
@@ -1151,7 +1190,7 @@
           Nar.modal.refresh();
         });
       },
-      reqSend: () => {
+      reqSend: (arg) => {
         const title = req.title.trim() || reqTitleOf(req.cat);
         Promise.resolve(
           S.newRequest({
@@ -1159,9 +1198,15 @@
             cat: req.cat,
             p: req.p,
             desc: req.desc || title,
+            force: arg === 'force',
           }),
         ).then((id) => {
           if (!id) return;
+          // server давхардал илрүүлсэн (локал жагсаалт хоцорсон үед) → анхааруулгыг харуулна
+          if (id.dup) {
+            req.dupMsg = id.dup;
+            return Nar.modal.refresh();
+          }
           S.toast('Хүсэлт илгээгдлээ', 'Ажилтан хүлээн авмагц танд мэдэгдэнэ', 'acc');
           Nar.modal.close(true);
         });
@@ -1169,6 +1214,7 @@
       guide: guideAct,
     },
     inputs: {
+      ...VehPage.inputs,
       mtrIn: (v, el) => (mf[el.dataset.k] = v),
       reqTitle: (v) => {
         req.title = v;

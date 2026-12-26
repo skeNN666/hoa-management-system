@@ -96,7 +96,7 @@ body {
   font-weight: 700;
   font-size: 14px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border: 1px solid var(--accent-ring);
 }
 .ed-banner.ok {
@@ -152,7 +152,7 @@ body {
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .ed-tag.hit {
   background: var(--ok-soft);
@@ -305,7 +305,7 @@ body {
 .ed-msg.me {
   align-self: flex-end;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: transparent;
   border-radius: 12px 12px 4px 12px;
 }
