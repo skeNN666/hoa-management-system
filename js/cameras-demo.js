@@ -6,7 +6,8 @@
  * лифтний танхим, арын хашаа. Цаг, REC, дуу чимээ (noise), шөнийн IR горим (19:00–07:00).
  *
  * Бэлэн видео:
- *   • media/cams/cam1.mp4 … cam6.mp4 байвал canvas-ын оронд тэр бичлэгийг (давтаж) харуулна
+ *   • media/cams/cam1.mp4 … cam6.mp4 — доорх PRESET-д дугаарыг нь бичсэн бол canvas-ын оронд
+ *     тэр бичлэгийг (давтаж) харуулна
  *   • админ «Видео оруулах»-аар өөрийн компьютерээс бичлэг сонгож болно (зөвхөн энэ browser-т)
  * Видео дээр ч мөн цаг / REC / камерын дугаар давхарлаж зурна — шууд харж буй мэт.
  *
@@ -65,14 +66,22 @@
     });
     return o;
   }
-  // media/cams/camN.mp4 — байхгүй бол чимээгүй алгасна
-  items.forEach((c, i) => {
-    const o = mkVideo('media/cams/cam' + (i + 1) + '.mp4', 'preset');
+  // media/cams/camN.mp4 — зөвхөн PRESET-д бичсэн дугаартай камерт, тэр камер анх
+  // дэлгэц дээр зурагдах үед ачаална. (Урьд нь 6 файлыг хуудас нээгдэх бүрт шалгаж,
+  // байхгүй үед 6 ширхэг 404 + console алдаа гардаг байсан.)
+  // Бичлэг нэмбэл энд дугаарыг нь бич: жишээ нь [1, 3] → cam1.mp4, cam3.mp4
+  const PRESET = [];
+  const tried = {};
+  function preset(c) {
+    tried[c.id] = true;
+    const n = -c.id;
+    if (!PRESET.includes(n) || vids[c.id]) return;
+    const o = mkVideo('media/cams/cam' + n + '.mp4', 'preset');
     o.el.addEventListener('error', () => {
       if (vids[c.id] === o) delete vids[c.id];
     });
     vids[c.id] = o;
-  });
+  }
   function setVideo(id, file) {
     clearVideo(id);
     vids[id] = mkVideo(URL.createObjectURL(file), 'file');
@@ -661,6 +670,7 @@
       if (el.width !== W) (el.width = W), (el.height = H);
       const g = el.getContext('2d');
       g.save();
+      if (!tried[c.id]) preset(c);
       const v = vids[c.id];
       if (v && v.ok) {
         if (v.el.paused) v.el.play().catch(() => {});

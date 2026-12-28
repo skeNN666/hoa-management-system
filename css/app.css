@@ -2082,9 +2082,10 @@
   color: var(--muted);
 }
 /* Animations */
+/* 0 биш 0.15-аас (heroIn-тэй адил шалтгаан: хуудасны гол агуулга LCP-д эхний кадраас тооцогдоно) */
 @keyframes viewIn {
   from {
-    opacity: 0;
+    opacity: 0.15;
     transform: translateY(10px);
   }
   to {
@@ -3600,9 +3601,10 @@ html {
 .hero-num:hover .hero-n {
   transform: translateY(-4px);
 }
+/* 0 биш 0.15-аас: opacity 0 элементийг Chrome «зурсан» гэж тооцдоггүй тул LCP хойшилдог байсан */
 @keyframes heroIn {
   from {
-    opacity: 0;
+    opacity: 0.15;
     transform: translateY(14px);
   }
 }
@@ -3913,7 +3915,10 @@ html {
    дахин зурж, дээрх шил картын blur(22px)-ийг дахин тооцдог (сул CPU дээр TBT, LCP-г муутгана). */
 @media (max-width: 1023.98px) {
   .lg-scene *,
-  .lg-scenic .lg-card:not(.shake) {
+  .lg-scenic .lg-card:not(.shake),
+  .hero-land *,
+  .hero-sky *,
+  .sb-w.tw {
     animation: none !important;
   }
 }
