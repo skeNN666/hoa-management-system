@@ -1062,6 +1062,8 @@
     }
   } catch (e) {}
 
+  // Машин бүртгэлийн модуль: «Миний машин» хуудсыг анх нээхэд л ачаална
+  const vehP = Shell.lazyPage(['js/vehicles.js'], () => window.VehPage, (P) => P.resident);
   Shell.boot({
     role: 'resident',
     brand: 'СӨХ Platform',
@@ -1111,13 +1113,12 @@
       parking: { title: 'Зогсоол', topics: ['slots', 'park'], view: parkPage, after: parkAfter },
       profile: { title: 'Профайл', topics: ['reqs', 'theme'], view: profile },
       requests: { title: 'Миний хүсэлт', topics: ['reqs'], view: reqPage },
-      cars: { title: 'Миний машин', topics: [], view: VehPage.resident },
+      cars: { title: 'Миний машин', topics: [], view: vehP.view },
     },
-    onRoute: VehPage.onRoute,
+    onRoute: vehP.onRoute,
     extra: guide,
     extraTopics: ['ui', 'pay'],
     actions: {
-      ...VehPage.actions,
       pay: openPay,
       req: () => openReq(),
       rqOpen: (id) => ReqUI.open(id),
@@ -1125,7 +1126,7 @@
       rqTab: (k) => set({ rqTab: k === 'arc' ? 'arc' : 'open' }),
       go: (h) => Nar.router.go(h),
       repM: (m) => set({ repM: m }),
-      repPdf: () => ReportPDF.open(ui.repM),
+      repPdf: () => Shell.lazy(['js/report-pdf.js']).then(() => ReportPDF.open(ui.repM)),
       ut: (k) => set({ ut: k }),
       mtrSend: async () => {
         const v = {};
@@ -1214,7 +1215,6 @@
       guide: guideAct,
     },
     inputs: {
-      ...VehPage.inputs,
       mtrIn: (v, el) => (mf[el.dataset.k] = v),
       reqTitle: (v) => {
         req.title = v;

@@ -294,6 +294,8 @@
     </div>`;
   }
 
+  // Харуулын «Хаалга» хуудсанд л хэрэгтэй — анх нээхэд ачаална
+  const vehP = Shell.lazyPage(['js/vehicles.js'], () => window.VehPage, (P) => P.guard);
   Shell.boot({
     role: 'staff',
     brand: 'СӨХ Staff',
@@ -344,12 +346,10 @@
             })}
           </div>`,
       },
-      gate: { title: 'Хаалга · машин шалгах', topics: [], view: VehPage.guard },
+      gate: { title: 'Хаалга · машин шалгах', topics: [], view: vehP.view },
     },
-    onRoute: VehPage.onRoute,
-    inputs: { ...VehPage.inputs },
+    onRoute: vehP.onRoute,
     actions: {
-      ...VehPage.actions,
       open: (id) => {
         set({ open: id || null });
         if (id && Nar.router.path !== 'tasks') Nar.router.go('tasks');

@@ -3461,6 +3461,13 @@ ${y.text}</textarea
   };
 
   /* ------------------------------ boot ------------------------------ */
+  // Камер (~75 KB) ба машин бүртгэлийн модулийг тухайн хуудсыг анх нээхэд л ачаална
+  const camP = Shell.lazyPage(
+    ['js/qr.js', 'js/cam-rtc.js', 'js/cameras-demo.js', 'js/cameras-admin.js'],
+    () => window.CamPage,
+    (P) => P.view,
+  );
+  const vehP = Shell.lazyPage(['js/vehicles.js'], () => window.VehPage, (P) => P.admin);
   Shell.boot({
     role: 'admin',
     brand: 'СӨХ Platform',
@@ -3541,21 +3548,19 @@ ${y.text}</textarea
       },
       residents: { title: 'Байр ба оршин суугч', topics: ['pay'], view: residents },
       parking: { title: 'Зогсоол', topics: ['slots'], view: parking, after: parkAfter },
-      cameras: { title: 'Камер', topics: [], view: CamPage.view },
-      vehicles: { title: 'Машин бүртгэл', topics: [], view: VehPage.admin },
+      cameras: { title: 'Камер', topics: [], view: camP.view },
+      vehicles: { title: 'Машин бүртгэл', topics: [], view: vehP.view },
       layout: { title: 'Хотхоны бүтэц', view: layoutView, after: lyAfter },
       requests: { title: 'Хүсэлт', topics: ['reqs', 'tick'], view: requests },
       staff: { title: 'Ажилтан', topics: ['reqs'], view: staffView },
       accounts: { title: 'Бүртгэл', view: accountsView },
     },
     onRoute: (p) => {
-      CamPage.onRoute(p);
-      VehPage.onRoute(p);
+      camP.onRoute(p);
+      vehP.onRoute(p);
     },
     actions: {
       ...lyActions,
-      ...CamPage.actions,
-      ...VehPage.actions,
       simOn: () => simSwitch(true),
       simOff: () => simSwitch(false),
       // табын хооронд маягт, шинэ бүртгэлийн мэдээлэл холилдохгүй
@@ -3583,7 +3588,7 @@ ${y.text}</textarea
       task: (t) => S.toast('Даалгавар үүслээ', t),
       leakB: (n) => set({ leakB: n ? Number(n) : null }),
       urgAll: () => set({ urgAll: !ui.urgAll }),
-      repPdf: () => ReportPDF.open(ui.repM),
+      repPdf: () => Shell.lazy(['js/report-pdf.js']).then(() => ReportPDF.open(ui.repM)),
       demoLeak: () => {
         const bn = ui.leakB || BN[0];
         const B = BUILDINGS[bn - 1];
@@ -3676,8 +3681,6 @@ ${y.text}</textarea
     bannerTopics: ['fund', 'pay', 'payments', 'ledger', 'remind', 'ui'],
     inputs: {
       ...lyInputs,
-      ...CamPage.inputs,
-      ...VehPage.inputs,
       accF: (v, el) => (ui.acc.f[el.dataset.k] = v),
       mtrIn: (v, el) => (ui.mf[el.dataset.k] = v),
       impText: (v) => {

@@ -431,15 +431,20 @@
         },
         readAll: () => S.readAll(cfg.role),
         osNotif: askOS,
+        lzRetry: () => lzPages.forEach((p) => p.retry()),
       },
       Filter.actions,
       cfg.actions,
     );
+    const inputs = Object.assign({}, Filter.inputs, cfg.inputs);
+    // lazy модуль ачаалагдмагц өөрийн actions / inputs-ээ энд нэмнэ (Nar.app эдгээр объектыг
+    // даралт бүрт нэрээр нь хайдаг тул дараа нэмсэн нь шууд ажиллана)
+    live = { actions, inputs };
     const app = Nar.app({
       store: S,
       regions,
       actions,
-      inputs: Object.assign({}, Filter.inputs, cfg.inputs),
+      inputs,
       before: (T) => {
         if (T.has('theme') || T.has('all')) applyTheme();
       },
@@ -603,6 +608,93 @@
     ></sokh-seg>`;
   const prio = (p) => html`<sokh-prio p="${p}"></sokh-prio>`;
 
-  window.Shell = { boot, notifView, themeBtn, switchBtn, seg, prio, ic, refresh: () => {}, Filter };
+  /* ---------- хэрэгтэй үед ачаалах модуль ----------
+     Shell.lazy(['js/a.js', 'js/b.js']) → Promise; script-уудыг нэг л удаа, дарааллаар нь ачаална.
+     Shell.extend({ actions, inputs }) → ажиллаж буй апп-д үйлдэл нэмнэ.
+     Shell.lazyPage(srcs, () => window.X, (X) => X.view) → route-ийн { view, onRoute }:
+       эхний нээлтэд «Ачаалж байна…» харуулж, модуль ирмэгц жинхэнэ хуудсаа зурна. */
+  let live = null;
+  const loaded = {};
+  const lzPages = [];
+  const script = (src) =>
+    (loaded[src] =
+      loaded[src] ||
+      new Promise((ok, fail) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.async = false;
+        el.onload = ok;
+        el.onerror = () => {
+          delete loaded[src]; // дараагийн удаа дахин оролдоно
+          el.remove();
+          fail(new Error('Ачаалж чадсангүй: ' + src));
+        };
+        document.head.appendChild(el);
+      }));
+  const lazy = (srcs) => Promise.all(srcs.map(script));
+  function extend(P) {
+    if (!live || !P) return;
+    Object.assign(live.actions, P.actions);
+    Object.assign(live.inputs, P.inputs);
+  }
+  function lazyPage(srcs, get, pick) {
+    let state = 'idle'; // idle → loading → ready | fail
+    const ensure = () => {
+      if (state === 'loading' || state === 'ready') return;
+      state = 'loading';
+      lazy(srcs).then(
+        () => {
+          const P = get();
+          extend(P);
+          state = 'ready';
+          if (P.onRoute) P.onRoute(Nar.router.path);
+          Shell.refresh(['ui']);
+        },
+        () => {
+          state = 'fail';
+          Shell.refresh(['ui']);
+        },
+      );
+    };
+    const page = {
+      view: () => {
+        if (state === 'ready') return pick(get())();
+        ensure();
+        return Nar.html`<div class="card lz-wait" role="status">
+          ${state === 'fail'
+            ? Nar.html`Ачаалж чадсангүй. <button class="btn s" data-act="lzRetry">Дахин оролдох</button>`
+            : 'Ачаалж байна…'}
+        </div>`;
+      },
+      onRoute: (p) => {
+        if (state === 'ready') {
+          const P = get();
+          if (P.onRoute) P.onRoute(p);
+        }
+      },
+      ensure,
+      retry: () => {
+        if (state === 'fail') state = 'idle';
+        Shell.refresh(['ui']);
+      },
+    };
+    lzPages.push(page);
+    return page;
+  }
+
+  window.Shell = {
+    boot,
+    notifView,
+    themeBtn,
+    switchBtn,
+    seg,
+    prio,
+    ic,
+    refresh: () => {},
+    Filter,
+    lazy,
+    extend,
+    lazyPage,
+  };
   window.Filter = Filter;
 })();

@@ -200,6 +200,8 @@ scripts/build.js         ← зөвхөн browser-ийн файлыг dist/ ру
                            CSP/HSTS/COOP толгой (inline <script>-ийн hash-ыг автоматаар) — onclick="…" бүү бич!
 *.html script дараалал   ← api.js хүртэл `defer`; түүний дараах нь `type="text/x-sokh"` — api.js өгөгдлөө
                            (/api/layouts, /api/boot) async татаад дарааллаар нь ажиллуулна. Шинэ script-ийг ч ингэж нэм.
+                           Ганц хуудсанд л хэрэгтэй том модулийг HTML-д бүү нэм — Shell.lazyPage / Shell.lazy-аар
+                           (камер, машин бүртгэл, PDF тайлан ингэж ачаалагдана; js/admin.js-ийн boot-ийн дээрхийг үз).
 media/fonts/             ← Inter (variable woff2, OFL) — өөрийн сайтаас; @font-face нь css/nar.css-д
 sw.js                    ← service worker: hash-тай файл cache-first, бусад network-first (offline-д сүүлийн хуудас)
 wrangler.jsonc           ← Cloudflare: assets, D1, cron (өдөр бүр 09:00 УБ)

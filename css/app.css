@@ -3905,12 +3905,6 @@ html {
     animation: none !important;
   }
 }
-<<<<<<< HEAD
-/* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө (цагаар солигдоно) */
-.lg-scenic .cx-logo {
-  background: linear-gradient(135deg, #fff -30%, var(--lg-acc)) !important;
-  color: #1a140f;
-=======
 /* Утас, таблет: ландшафт хөдөлгөөнгүй. SVG-ийн анимац GPU дээр биш — кадр бүрт бүтэн зургийг
    дахин зурж, дээрх шил картын blur(22px)-ийг дахин тооцдог (сул CPU дээр TBT, LCP-г муутгана). */
 @media (max-width: 1023.98px) {
@@ -3922,11 +3916,10 @@ html {
     animation: none !important;
   }
 }
-/* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө */
+/* хотхоны тэмдэг: олон өнгийн оронд нэг гол өнгө (цагаар солигдоно) */
 .lg-scenic .cx-logo {
-  background: var(--accent) !important;
-  color: var(--on-accent);
->>>>>>> 1c22fd9159c398425279bb07c2fa406088f14ab8
+  background: linear-gradient(135deg, #fff -30%, var(--lg-acc)) !important;
+  color: #1a140f;
 }
 
 /* ---------- HERO: нэвтрэх хуудасны ландшафт (js/landscape.js) ---------- */
@@ -5794,7 +5787,6 @@ sokh-due {
   }
 }
 
-<<<<<<< HEAD
 /* ---------- sidebar хотхоны карт: компьютерийн цагаар өнгө солигдоно (nav-motion.js) ----------
    Дээд хэсэг нь тэнгэр, газрын шугамаас доош (≈68px) бараан «газар» — текст үргэлж уншигдана. */
 .sb[data-phase] {
@@ -6003,7 +5995,7 @@ sokh-due {
     width: 220px;
     height: 220px;
   }
-=======
+}
 /* ---------- Машин бүртгэл (js/vehicles.js) ---------- */
 .veh-grid {
   display: grid;
@@ -6146,5 +6138,14 @@ sokh-due {
 }
 .veh-hours .seg button {
   white-space: nowrap;
->>>>>>> 1c22fd9159c398425279bb07c2fa406088f14ab8
+}
+
+/* Shell.lazyPage — модуль ачаалагдах хүртэлх түр карт */
+.lz-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 120px;
+  justify-content: center;
+  color: var(--muted);
 }
