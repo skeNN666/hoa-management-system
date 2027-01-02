@@ -161,6 +161,8 @@
       if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
       return a;
     }
+    // data-keep="all": attribute-ийг ч хөндөхгүй (өөр script тухайн элементийг өөрөө удирддаг)
+    if (a.getAttribute('data-keep') === 'all' && b.getAttribute('data-keep') === 'all') return a;
     syncAttrs(a, b);
     if (a.hasAttribute('data-keep')) return a; // keep-alive: дотор нь хүрэхгүй
     // Web component: дотор талыг component өөрөө зурдаг → зөвхөн attribute-ийг шинэчилнэ,

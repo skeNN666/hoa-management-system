@@ -3938,6 +3938,16 @@ html {
   height: 100%;
   display: block;
 }
+/* ландшафтыг эхний зурагдалтын дараа оруулдаг (js/admin.js, nav-motion.js) — зөөлөн гарна */
+.hero-land > svg,
+.sb-scene > svg {
+  animation: landIn 0.5s ease both;
+}
+@keyframes landIn {
+  from {
+    opacity: 0;
+  }
+}
 /* текст уншигдахуйц: зүүн тал бараан */
 .hero.has-land::after {
   content: '';

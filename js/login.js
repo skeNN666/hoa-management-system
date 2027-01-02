@@ -336,6 +336,7 @@
       L = id ? Layout.get(id) : null;
     } catch (e) {}
     el.innerHTML = sceneSvg(L);
+    if (window.SokhCalm) window.SokhCalm(el);
     const c = C();
     document.querySelector('.lg-welcome').innerHTML =
       '<span class="lg-mark">СӨХ PLATFORM</span><span class="lg-hi">Тавтай<br><i>морил</i></span><span class="lg-sub">' +

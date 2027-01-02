@@ -535,4 +535,14 @@
   }
   window.SokhScene = sceneSvg;
   window.SokhPhase = phase;
+  // Утас, таблет, reduced-motion: SVG доторх SMIL (машины <animateMotion>)-ийг зогсооно.
+  // CSS-ийн animation:none түүнд хүрдэггүй — хуудас секунд бүр дахин зурагдаж, сул CPU-г
+  // ачаалдаг байсан (Lighthouse mobile: Rendering ~2 сек). SokhCalm(root) — root доторх svg-үүд.
+  const CALM = window.matchMedia
+    ? matchMedia('(max-width: 1023.98px), (prefers-reduced-motion: reduce)')
+    : { matches: false };
+  window.SokhCalm = (root) => {
+    if (!CALM.matches || !root) return;
+    root.querySelectorAll('svg').forEach((s) => s.pauseAnimations && s.pauseAnimations());
+  };
 })();

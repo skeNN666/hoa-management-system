@@ -252,6 +252,38 @@
     </section>`;
   }
 
+  // хянах самбарын ландшафт: цаг тус бүрд SVG мөрийг нэг л удаа үүсгэнэ
+  // Эхний зурагдалтын (LCP) дараа оруулна — чимэглэл тул гарчиг, тоонуудыг хойшлуулах ёсгүй.
+  const landSvg = {};
+  let landWait = false;
+  function landAfter() {
+    if (landWait || !window.SokhScene) return;
+    landWait = true;
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        landWait = false;
+        landFill();
+      }, 0),
+    );
+  }
+  function landFill() {
+    const box = document.querySelector('#view .hero-land:empty');
+    if (!box) return;
+    const ph = window.SokhPhase ? window.SokhPhase() : '';
+    box.innerHTML = landSvg[ph] =
+      landSvg[ph] ||
+      window.SokhScene(D.LAYOUT, {
+        phase: ph || undefined,
+        cityX: 1150,
+        orbX: 1430,
+        orbY: 470,
+        k: 0.75,
+        id: 'hero',
+        vb: '0 260 1600 600',
+        lite: true, // grain filter-гүй, цонх/машин цөөн — banner-т ялгаа бараг үл мэдэгдэнэ
+      });
+    if (window.SokhCalm) window.SokhCalm(box);
+  }
   function dashboard() {
     const s = st();
     const now = Date.now();
@@ -396,18 +428,11 @@
     // Ландшафт (js/landscape.js) байвал нэвтрэх хуудастай ижил уул, сар, нуур; үгүй бол gradient
     const LAND = typeof window !== 'undefined' && window.SokhScene;
     const SKY = !LAND && typeof window !== 'undefined' && window.SokhSkyline; // js/nav-motion.js
-    const land = LAND
-      ? Nar.raw(
-          LAND(D.LAYOUT, {
-            cityX: 1150,
-            orbX: 1430,
-            orbY: 470,
-            k: 0.75,
-            id: 'hero',
-            vb: '0 260 1600 600',
-          }),
-        )
-      : '';
+    // Ландшафтын SVG (~1–3 мянган элемент)-ийг HTML-д биш, after()-д нэг л удаа хийнэ: самбар
+    // хүсэлт, төлбөр, симуляц бүрт дахин зурагддаг тул SVG-г дахин parse/diff хийвэл
+    // render бүр ~100 ms болдог байсан. data-keep → morph дотор нь хүрэхгүй; цаг (өглөө → өдөр)
+    // солигдоход data-key өөрчлөгдөж шинээр үүснэ.
+    const landPh = LAND && window.SokhPhase ? window.SokhPhase() : '';
     const sky = SKY
       ? Nar.raw(SKY(D.LAYOUT, { w: 560, h: 170, cls: 'hero-sky', id: 'hero-clip', sky: false }))
       : '';
@@ -415,7 +440,7 @@
     return html`<div class="dash">
       <header class="${cx('hero', LAND && 'has-land')}">
         ${LAND
-          ? html`<div class="hero-land" aria-hidden="true">${land}</div>`
+          ? html`<div class="hero-land" aria-hidden="true" data-keep data-key="land-${landPh}"></div>`
           : html`<div class="hero-bg" aria-hidden="true">
                 <i class="hb1"></i><i class="hb2"></i><i class="hb3"></i>
               </div>
@@ -3530,6 +3555,7 @@ ${y.text}</textarea
         title: 'Хянах самбар',
         topics: ['reqs', 'leaks', 'lights', 'slots', 'remind', 'pay', 'payments', 'fund', 'ledger'],
         view: dashboard,
+        after: landAfter,
       },
       leak: { title: 'Ус алдалтын хяналт', topics: ['leaks'], view: leak },
       map: {

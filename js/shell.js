@@ -268,7 +268,7 @@
   function side() {
     const r = curRoute();
     return html`<nav class="side" aria-label="Үндсэн цэс">
-      <div class="side-brand">
+      <div class="side-brand" data-keep="all">
         <span class="logo">${ic('building', 21)}</span>
         <div class="col grow">
           <b class="t15">${cfg.brand}</b><span class="t11 side-mu trunc">${cfg.sub}</span>
@@ -401,11 +401,15 @@
         after: (el) => {
           const r = curRoute();
           if (lastView !== r) {
+            // эхний нээлтэд анимац өөрөө эхэлнэ — offsetWidth-ээр хүчээр layout хийлгэхгүй
+            // (бүтэн самбарын layout JS дундуур ~130 ms болдог байсан)
+            if (lastView !== null) {
+              el.classList.remove('view-in');
+              void el.offsetWidth;
+              document.getElementById('main').scrollTop = 0;
+            }
             lastView = r;
-            el.classList.remove('view-in');
-            void el.offsetWidth;
             el.classList.add('view-in');
-            document.getElementById('main').scrollTop = 0;
           }
           const R = cfg.routes[r];
           if (R.after) R.after(el);

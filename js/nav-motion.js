@@ -179,11 +179,8 @@
     if (!introDone) el.classList.add('intro');
     introDone = true;
     el.setAttribute('aria-label', L.n + ', СӨХ Platform');
-    const scene = window.SokhScene
-      ? '<div class="sb-scene" aria-hidden="true">' +
-        window.SokhScene(L, { id: 'sbsc', lite: true, vb: '300 230 1000 560' }) +
-        '</div>'
-      : '';
+    // хотын зургийг (~1300 элемент) эхний зурагдалтын дараа оруулна — хуудсыг хойшлуулахгүй
+    const scene = window.SokhScene ? '<div class="sb-scene" aria-hidden="true"></div>' : '';
     el.innerHTML =
       scene +
       skyline(L) +
@@ -195,6 +192,18 @@
       (units ? ' · ' + units.toLocaleString('en') + ' айл' : '') +
       '</span></div><span class="sb-mark">СӨХ</span></div>';
     keep.forEach((b) => el.appendChild(b));
+    if (el.querySelector('.sb-scene')) requestAnimationFrame(() => setTimeout(fillScenes, 0));
+  }
+  // Харагдаж буй хоосон .sb-scene-д л хотын зургийг хийнэ. Утсан дээр #side нуугдмал
+  // (drawer нээгдэхэд тусдаа side үүснэ) — тэнд ~1300 элементийг дэмий үүсгэхгүй.
+  function fillScenes() {
+    const L = window.D && window.D.LAYOUT;
+    if (!L || !window.SokhScene) return;
+    document.querySelectorAll('.sb-scene:empty').forEach((box) => {
+      if (!box.getClientRects().length) return;
+      box.innerHTML = window.SokhScene(L, { id: 'sbsc', lite: true, vb: '300 230 1000 560' });
+      if (window.SokhCalm) window.SokhCalm(box);
+    });
   }
 
   /* ---------- 2. Идэвхтэй цэсний гулсдаг pill ---------- */
@@ -282,6 +291,7 @@
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       brand();
+      fillScenes(); // дэлгэц томорвол (resize) нуугдмал байсан sidebar-т
       document.querySelectorAll('.side-nav').forEach((n) => {
         pops(n);
         place(n);
