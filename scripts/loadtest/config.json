@@ -1,0 +1,72 @@
+{
+  "_comment": "Ачааллын тестийн тохиргоо. Туршилтын бүртгэлүүд: id 'lt-…', created_by 'loadtest' — cleanup-users.js-ээр бүгдийг устгана.",
+
+  "users": {
+    "total": 10000,
+    "password": "LoadTest2026",
+    "adminPerBuilding": 1,
+    "staffPerShift": 10,
+    "shifts": ["Өдрийн ээлж", "Шөнийн ээлж"],
+    "positions": [
+      ["SAN", "Сантехникч", ["Сантехник", "Дулаан"]],
+      ["TSA", "Цахилгаанчин", ["Цахилгаан"]],
+      ["LIF", "Лифт техникч", ["Лифт", "Засвар"]],
+      ["ZAS", "Засварчин", ["Засвар", "Бусад"]],
+      ["KHA", "Харуул", ["Харуул"]],
+      ["TSE", "Цэвэрлэгээ", ["Цэвэрлэгээ"]],
+      ["NYA", "Нягтлан", ["Санхүү"]]
+    ],
+    "residentPhoneStart": 70000001
+  },
+
+  "d1": {
+    "database": "sokh-edge",
+    "chunkRows": 2000,
+    "rowsPerInsert": 100
+  },
+
+  "run": {
+    "_comment": "Ачааллын тест (run.js / panel.js). baseUrl-ийг --url-ээр сольж болно (жишээ нь локал http://localhost:8095).",
+    "baseUrl": "https://sokh-platform.sokh-nar.workers.dev",
+    "sessions": 2000,
+    "loginConcurrency": 20,
+    "rampSec": 30,
+    "holdSec": 60,
+    "thinkMs": [3000, 12000],
+    "timeoutMs": 15000,
+    "roleShare": { "resident": 0.9, "staff": 0.08, "admin": 0.02 },
+    "ws": { "enabled": true, "pingSec": 30, "reconnect": true },
+    "_browserSync": "true = бодит браузер шиг: WS «sync» дохио бүрт /api/sync, ver өөрчлөгдвөл /api/boot (бичилт бүр бүх холбогдсон хэрэглэгчид дахин уншилт үүсгэнэ). false = зөвхөн mix-ийн үйлдэл.",
+    "browserSync": true,
+
+    "_mix": "[үйлдэл, жин, бичилттэй эсэх]. Олон давтагддаг (sync, хүсэлт, төлбөр) — их; ховор (мэдэгдэл уншсан, төлөв солих) — бага.",
+    "mix": {
+      "resident": [
+        ["sync", 10, false],
+        ["boot", 18, false],
+        ["reqList", 20, false],
+        ["reqCreate", 20, true],
+        ["payStart", 24, true],
+        ["notifRead", 8, true]
+      ],
+      "staff": [
+        ["sync", 40, false],
+        ["boot", 20, false],
+        ["reqList", 22, false],
+        ["reqTake", 12, true],
+        ["reqStatus", 6, true]
+      ],
+      "admin": [
+        ["sync", 40, false],
+        ["boot", 25, false],
+        ["reqList", 15, false],
+        ["accounts", 20, false]
+      ]
+    },
+
+    "_budget": "Cloudflare Free: D1 100k rows_written, 5M rows_read, Worker 100k хүсэлт — өдөр бүр (UTC). usedToday-д seed-ийн зарцуулалт орно (.loadtest/budget.json). Хүрмэгц: бичилт → зөвхөн унших үйлдэл, хүсэлт → тест зогсоно.",
+    "budget": { "rowsWrittenPerDay": 90000, "rowsReadPerDay": 4500000, "requestsPerDay": 80000 },
+
+    "stop": { "errorRate": 0.3, "minSamples": 300, "windowSec": 10 }
+  }
+}

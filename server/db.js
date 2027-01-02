@@ -26,7 +26,25 @@
 const fs = require('fs');
 const path = require('path');
 
+const { AsyncLocalStorage } = require('node:async_hooks');
+
 const HERE = typeof __dirname === 'string' ? __dirname : '.';
+
+/* ---------- хэмжилт: хүсэлт бүрийн DB query-ийн тоо, хугацаа, D1-ийн rows_read/rows_written ----------
+   server/app.js нь хүсэлт бүрийг measure()-ээр ажиллуулж, lib/http.js send() нь Server-Timing header-т
+   бичнэ (ачааллын тест scripts/loadtest/ үүнийг уншиж backend/DB-ийн хугацааг сүлжээнээс ялгана). */
+const timing = new AsyncLocalStorage();
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+function note(t0, meta) {
+  const st = timing.getStore();
+  if (!st) return;
+  st.n++;
+  st.ms += now() - t0;
+  if (meta) {
+    st.rr += meta.rows_read || 0;
+    st.rw += meta.rows_written || 0;
+  }
+}
 const MIG = path.join(HERE, '..', 'migrations');
 const NOW_FMT = "'%Y-%m-%dT%H:%M:%fZ'";
 
@@ -84,10 +102,12 @@ function d1Impl(scope) {
   };
   const query = async (t, p) => {
     const s = translate(t);
+    const t0 = now();
     const r = await get()
       .prepare(s.sql)
       .bind(...params(p, s.n))
       .all();
+    note(t0, r.meta);
     const rows = (r.results || []).map(row);
     return { rows, rowCount: s.write ? (r.meta && r.meta.changes) || 0 : rows.length };
   };
@@ -111,13 +131,16 @@ function localImpl() {
 
   const run = (t, p) => {
     const s = translate(t);
+    const t0 = now();
     const st = db.prepare(s.sql);
     const args = params(p, s.n);
     if (s.write && !s.returns) {
       const r = st.run(...args);
+      note(t0, { rows_written: Number(r.changes) });
       return { rows: [], rowCount: Number(r.changes) };
     }
     const rows = st.all(...args).map(row);
+    note(t0, s.write ? { rows_written: rows.length } : null);
     return { rows, rowCount: rows.length };
   };
   // Нэг холболт тул бүх ажиллагааг дараалуулна (гүйлгээ дунд өөр хүсэлтийн query орохгүй)
@@ -189,6 +212,15 @@ function ready() {
 module.exports = {
   ready,
   translate,
+  /** fn-ийг хэмжилттэй ажиллуулна (server/app.js хүсэлт бүрт) */
+  measure: (fn) => timing.run({ t0: now(), n: 0, ms: 0, rr: 0, rw: 0 }, fn),
+  /** одоогийн хүсэлтийн хэмжилт → Server-Timing header-ийн утга | '' */
+  serverTiming() {
+    const st = timing.getStore();
+    if (!st) return '';
+    const f = (x) => Math.round(x * 10) / 10;
+    return `app;dur=${f(now() - st.t0)}, db;dur=${f(st.ms)};desc="${st.n}", rr;desc="${st.rr}", rw;desc="${st.rw}"`;
+  },
   async query(t, p) {
     return (await ready()).query(t, p);
   },

@@ -1057,6 +1057,32 @@ server.listen(0, async () => {
     assert.ok(s.ver > v0);
     assert.ok(s.notifs.length > 0);
   });
+  await test('delta sync: хамааралгүй хэрэглэгч юу ч татахгүй; хамаатайд зөвхөн өөрчлөгдсөн хэсэг', async () => {
+    const vs = async (c) => (await c.get('/api/sync')).j.ver;
+    const [va, vr, vl] = [await vs(admin), await vs(resident), await vs(lift)];
+    ok(await resident.post('/api/requests', { title: 'Шатны гэрэл асахгүй', cat: 'Цахилгаан', force: true }));
+    const sy = async (c, v) => (await c.get('/api/sync?since=999999999&ver=' + v)).j.parts;
+    assert.ok((await sy(admin, va)).includes('reqs'), 'админ');
+    assert.ok((await sy(resident, vr)).includes('reqs'), 'хүсэлт гаргасан айл');
+    assert.ok(!(await sy(lift, vl)).includes('reqs'), 'Лифт/Засварын ажилтанд хамааралгүй');
+    // ангилал нь таарвал ажилтанд хамаатай
+    const vl2 = await vs(lift);
+    ok(await resident.post('/api/requests', { title: 'Лифт чичирнэ', cat: 'Лифт', force: true }));
+    assert.ok((await sy(lift, vl2)).includes('reqs'));
+    // scope-гүй touch (жишээ нь ажил бүртгэх) → бүтнээр
+    const vr2 = await vs(resident);
+    ok(await admin.post('/api/works', { cat: 'Бусад', title: 'Цонх арчив' }));
+    assert.deepStrictEqual(await sy(resident, vr2), ['all']);
+    // хэт хуучин / дутуу бүртгэл → бүтнээр
+    assert.deepStrictEqual(await sy(resident, 1), ['all']);
+    // /api/boot?parts= зөвхөн тэр хэсгийг буцаана
+    const b = (await resident.get('/api/boot?parts=reqs')).j;
+    assert.deepStrictEqual(b.parts, ['reqs']);
+    assert.ok(Array.isArray(b.reqs) && b.reqs.length);
+    assert.ok(b.ledger === undefined && b.slots === undefined && b.notifs === undefined && b.me === undefined);
+    const f = (await resident.get('/api/boot?parts=bogus')).j;
+    assert.ok(f.parts === undefined && Array.isArray(f.ledger), 'танихгүй хэсэг → бүтнээр');
+  });
   await test('cron: нууц түлхүүргүй 401, түлхүүртэй бол бүх хотхонд ажиллана', async () => {
     assert.strictEqual((await new Client().get('/api/cron/daily')).status, 401);
     const r = await new Client().get('/api/cron/daily', { authorization: 'Bearer test-cron' });

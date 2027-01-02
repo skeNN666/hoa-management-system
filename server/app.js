@@ -102,7 +102,10 @@ function csrfOk(req) {
   require('./routes/boot'),
 ].forEach((m) => m(on));
 
-async function handle(req, res) {
+// хүсэлт бүрийг хэмжилттэй ажиллуулна (Server-Timing: app, db, rr, rw — lib/http.js send())
+const handle = (req, res) => db.measure(() => dispatch(req, res));
+
+async function dispatch(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   let route = null,

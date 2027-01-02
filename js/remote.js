@@ -66,51 +66,85 @@
   let units = [];
   let ver = B.ver;
 
-  /** boot-ын өгөгдлийг төлөвт буулгана */
+  const KEYS = [
+    'reqs',
+    'leaks',
+    'lights',
+    'payments',
+    'notifs',
+    'ledger',
+    'works',
+    'obligations',
+    'reportPub',
+    'fund',
+    'staff',
+    'invoice',
+    'invHist',
+    'sla',
+    'reminded',
+    'paid',
+    'wilt',
+    'bill',
+    'park',
+    'payProvider',
+  ];
+  /**
+   * boot-ын өгөгдлийг төлөвт буулгана. b.parts байвал хэсэгчилсэн (/api/boot?parts=…): зөвхөн
+   * ирсэн түлхүүрүүдийг солино, бусад нь хэвээр.
+   */
   function apply(b) {
     st = store.state;
-    const slots = b.slots.map((s) => ({
-      ...s,
-      color: s.st ? COLORS[Math.abs(hash(s.id + s.plate)) % COLORS.length] : undefined,
-    }));
-    Object.assign(st, {
-      sec: st.sec || 0,
-      reqs: b.reqs,
-      leaks: b.leaks,
-      lights: b.lights,
-      slots,
-      payments: b.payments || [],
-      notifs: b.notifs,
-      ledger: b.ledger,
-      works: b.works,
-      obligations: b.obligations,
-      reportPub: b.reportPub,
-      fund: b.fund,
-      staff: b.staff || [],
-      invoice: b.invoice || st.invoice || {},
-      invHist: b.invHist || [],
-      sla: b.sla || 30,
-      reminded: b.reminded || {},
-      paid: b.paid !== undefined ? b.paid : true,
-      wilt: b.wilt || 0,
-      bill: b.bill || null,
-      park: b.park || { stage: 'idle', slot: '', hold: 0, pos: 0 },
-      payProvider: b.payProvider || null,
-    });
-    units = b.units;
-    ver = b.ver;
+    const o = b.parts
+      ? {}
+      : {
+          sec: st.sec || 0,
+          payments: [],
+          staff: [],
+          invoice: st.invoice || {},
+          invHist: [],
+          sla: 30,
+          reminded: {},
+          paid: true,
+          wilt: 0,
+          bill: null,
+          park: { stage: 'idle', slot: '', hold: 0, pos: 0 },
+          payProvider: null,
+        };
+    for (const k of KEYS) if (b[k] !== undefined && b[k] !== null) o[k] = b[k];
+    if (b.bill === null && !b.parts) o.bill = null;
+    if (b.slots)
+      o.slots = b.slots.map((s) => ({
+        ...s,
+        color: s.st ? COLORS[Math.abs(hash(s.id + s.plate)) % COLORS.length] : undefined,
+      }));
+    Object.assign(st, o);
+    if (b.units) units = b.units;
+    if (b.parts) {
+      if (b.staff) D.STAFF = b.staff;
+      if (b.bill && b.role === 'resident') D.ME.bill = b.bill.total || b.bill.due;
+    } else ver = b.ver;
   }
   apply(B);
 
   let loading = null,
-    again = false;
-  /** boot-ыг дахин татаж бүх хуудсыг шинэчилнэ */
-  function refresh() {
+    again = null; // дараагийн татах: null — байхгүй, true — бүтнээр, { parts, upto } — хэсэгчилсэн
+  /**
+   * boot-ыг дахин татаж хуудсыг шинэчилнэ. parts өгвөл зөвхөн тэр хэсгүүд (бусдын өөрчлөлт —
+   * /api/sync хэлсэн), upto — тэр sync-ийн ver (дараагийн sync түүнээс хойшхийг л шалгана).
+   */
+  function refresh(parts, upto) {
+    const part = parts && parts.length && !parts.includes('all');
     if (loading) {
-      again = true;
+      if (!part || again === true) again = true;
+      else
+        again = {
+          parts: [...new Set([...((again && again.parts) || []), ...parts])],
+          upto: Math.max(upto, (again && again.upto) || 0),
+        };
       return loading;
     }
-    loading = fetch('api/boot', { headers: { Accept: 'application/json' } })
+    const url = part ? 'api/boot?parts=' + parts.join(',') : 'api/boot';
+    loading = fetch(url, { headers: { Accept: 'application/json' } })
       .then((r) => {
         if (r.status === 401) {
           Api.logout();
@@ -121,17 +155,18 @@
       })
       .then((b) => {
         if (!b) return;
-        applyD(b);
+        if (!b.parts) applyD(b);
         apply(b);
+        if (b.parts && upto > ver) ver = upto;
         store.emit(['all']);
       })
       .catch(() => {})
       .finally(() => {
         loading = null;
-        if (again) {
-          again = false;
-          refresh();
-        }
+        const a = again;
+        again = null;
+        if (a === true) refresh();
+        else if (a) refresh(a.parts, a.upto);
       });
     return loading;
   }
@@ -625,12 +660,17 @@
     if (Date.now() - lastPoll < gap || loading) return;
     lastPoll = Date.now();
     const top = ((st.notifs[B.role] || [])[0] || {}).id || 0;
-    fetch('api/sync?since=' + top)
+    fetch('api/sync?since=' + top + '&ver=' + ver)
       .then((r) =>
         r.status === 401 ? (Api.logout(), location.replace('index.html')) : r.ok ? r.json() : null,
       )
       .then((s) => {
-        if (s && (s.ver !== ver || s.notifs.length)) refresh();
+        if (!s) return;
+        // delta: энэ хэрэглэгчид хамаатай хэсгүүд л (parts); хуучин server parts-гүй → бүтнээр
+        const parts = s.parts ? s.parts.slice() : s.ver !== ver ? ['all'] : [];
+        if (s.notifs.length && !parts.includes('notifs')) parts.push('notifs');
+        if (parts.length) refresh(parts, s.ver);
+        else if (s.ver > ver) ver = s.ver; // өөр хүний, надад хамааралгүй өөрчлөлт → юу ч татахгүй
       })
       .catch(() => {});
   }, 1000);

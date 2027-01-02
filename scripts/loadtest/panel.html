@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>СӨХ · Ачааллын тест</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#262b36; --ink:#e9ecf2; --mu:#8b93a5; --acc:#c8cefe; --ok:#5fd39a; --warn:#f2c14e; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; display:grid; gap:16px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:20px; font-weight:600; }
+  .tag { padding:4px 10px; border-radius:99px; background:var(--card); border:1px solid var(--line); color:var(--mu); font-size:12px; }
+  .tag.prod { color:#1a1a1a; background:var(--warn); border-color:var(--warn); font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .steps { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button { font:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--line); background:#1f232c; color:var(--ink); padding:10px 18px; font-weight:600; }
+  button:hover:not(:disabled) { border-color:var(--acc); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.stop { background:var(--bad); border-color:var(--bad); color:#1a1a1a; margin-left:auto; }
+  button.go { background:var(--acc); color:#1a1a1a; border-color:var(--acc); }
+  .confirm { display:none; margin-top:12px; padding:12px; border-radius:10px; background:#2a2414; border:1px solid #5a4a1a; }
+  .confirm.on { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .tile { background:#12151b; border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .tile b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .tile span { color:var(--mu); font-size:12px; }
+  .bar { height:10px; border-radius:99px; background:#12151b; border:1px solid var(--line); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ok); width:0; transition:width .4s; }
+  .bar i.warn { background:var(--warn); } .bar i.bad { background:var(--bad); }
+  .row { display:flex; justify-content:space-between; gap:10px; color:var(--mu); font-size:12px; margin:6px 0 4px; }
+  canvas { width:100%; height:220px; display:block; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:13px; }
+  th, td { text-align:right; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--mu); font-weight:500; }
+  .mu { color:var(--mu); }
+  .bad { color:var(--bad); } .ok { color:var(--ok); } .warnc { color:var(--warn); }
+  pre { margin:0; max-height:220px; overflow:auto; font:12px/1.5 ui-monospace, Consolas, monospace; color:#c9cfdb; white-space:pre-wrap; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--mu); }
+  .legend i { display:inline-block; width:10px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }
+  a { color:var(--acc); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>СӨХ · Ачааллын тест</h1>
+    <span id="target" class="tag">…</span>
+  </header>
+
+  <section class="card">
+    <div class="row" style="margin-top:0"><span>Хэдэн хэрэглэгчээр турших вэ? (зэрэг идэвхтэй)</span><span id="state" class="mu">Бэлэн</span></div>
+    <div class="steps" id="steps"></div>
+    <div class="confirm" id="confirm">
+      <span id="confirmText"></span>
+      <button class="go" id="yes">Тийм, эхлүүл</button>
+      <button id="no">Болих</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="tiles">
+      <div class="tile"><b id="t-vus">0</b><span>Идэвхтэй хэрэглэгч</span></div>
+      <div class="tile"><b id="t-rps">0</b><span>Хүсэлт / сек</span></div>
+      <div class="tile"><b id="t-err">0%</b><span>Алдаа (сүүлийн 10 сек)</span></div>
+      <div class="tile"><b id="t-p95">–</b><span>Хариу P95 (ms)</span></div>
+      <div class="tile"><b id="t-p99">–</b><span>Хариу P99 (ms)</span></div>
+      <div class="tile"><b id="t-ws">0</b><span>WebSocket холболт</span></div>
+      <div class="tile"><b id="t-req">0</b><span>Энэ тестийн хүсэлт</span></div>
+      <div class="tile"><b id="t-gen">–</b><span>Энэ компьютер: CPU · RAM · лаг</span></div>
+    </div>
+    <div id="budget">
+      <div class="row"><span>D1 бичилт (өнөөдөр, UTC)</span><span id="b-rw">–</span></div>
+      <div class="bar"><i id="b-rw-bar"></i></div>
+      <div class="row"><span>D1 уншилт (өнөөдөр, UTC)</span><span id="b-rr">–</span></div>
+      <div class="bar"><i id="b-rr-bar"></i></div>
+      <div class="row"><span>Worker хүсэлт (өнөөдөр, UTC)</span><span id="b-req">–</span></div>
+      <div class="bar"><i id="b-req-bar"></i></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="margin-top:0">
+      <span>Цаг хугацаагаар</span>
+      <span class="legend"><span><i style="background:var(--acc)"></i>P95 (ms)</span><span><i style="background:var(--ok)"></i>хүсэлт/сек</span><span><i style="background:var(--warn)"></i>хэрэглэгч</span><span><i style="background:var(--bad)"></i>алдаа %</span></span>
+    </div>
+    <canvas id="chart"></canvas>
+  </section>
+
+  <section class="card">
+    <div class="row" style="margin-top:0"><span>Endpoint (сервер тал: DB P95 = өгөгдлийн санд зарцуулсан)</span><span></span></div>
+    <table>
+      <thead><tr><th>Endpoint</th><th>тоо</th><th>P50</th><th>P95</th><th>P99</th><th>DB P95</th><th>алдаа</th><th>D1 бичилт</th><th>HTTP код</th></tr></thead>
+      <tbody id="ep"><tr><td class="mu" colspan="9">Тест эхлээгүй</td></tr></tbody>
+    </table>
+  </section>
+
+  <div class="grid2">
+    <section class="card"><div class="row" style="margin-top:0"><span>Явц</span></div><pre id="log"></pre></section>
+    <section class="card">
+      <div class="row" style="margin-top:0"><span>Өмнөх тестүүд (тайлан)</span></div>
+      <table><thead><tr><th>Цаг</th><th>хэрэглэгч</th><th>хүсэлт</th><th>алдаа</th><th>P95</th><th>үр дүн</th></tr></thead><tbody id="hist"></tbody></table>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+  let S = { steps: [], history: [], running: false, remote: false, caps: {} };
+
+  function steps() {
+    $('steps').innerHTML = S.steps.map((n) => `<button data-n="${n}" ${S.running ? 'disabled' : ''}>${fmt(n)}</button>`).join('') +
+      `<button class="stop" id="stop" ${S.running ? '' : 'disabled'}>■ Зогсоох</button>`;
+    $('steps').querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => ask(Number(b.dataset.n))));
+    $('stop').onclick = () => fetch('/stop', { method: 'POST' });
+    $('state').textContent = S.running ? 'Тест явж байна…' : 'Бэлэн';
+  }
+  let pending = 0;
+  function ask(n) {
+    pending = n;
+    $('confirmText').textContent = (S.remote ? 'PRODUCTION (' + S.target + ') руу ' : S.target + ' руу ') + fmt(n) + ' хэрэглэгчээр тест эхлүүлэх үү? Өдрийн төсөв дуусвал өөрөө зогсоно.';
+    $('confirm').classList.add('on');
+  }
+  $('no').onclick = () => $('confirm').classList.remove('on');
+  $('yes').onclick = async () => {
+    $('confirm').classList.remove('on');
+    const r = await fetch('/start?vus=' + pending, { method: 'POST' });
+    if (!r.ok) log('✖ ' + (await r.text()));
+  };
+
+  function log(line) {
+    const el = $('log');
+    el.textContent += line + '\n';
+    el.scrollTop = el.scrollHeight;
+  }
+  function bar(el, used, cap) {
+    const p = cap ? Math.min(100, (used / cap) * 100) : 0;
+    el.style.width = p + '%';
+    el.className = p > 90 ? 'bad' : p > 70 ? 'warn' : '';
+  }
+  function budget(rw, req, rr) {
+    $('b-rr').textContent = fmt(rr || 0) + ' / ' + fmt(S.caps.rowsReadPerDay) + ' мөр';
+    bar($('b-rr-bar'), rr || 0, S.caps.rowsReadPerDay);
+    $('b-rw').textContent = fmt(rw) + ' / ' + fmt(S.caps.rowsWrittenPerDay) + ' мөр';
+    $('b-req').textContent = fmt(req) + ' / ' + fmt(S.caps.requestsPerDay);
+    bar($('b-rw-bar'), rw, S.caps.rowsWrittenPerDay);
+    bar($('b-req-bar'), req, S.caps.requestsPerDay);
+  }
+  function tiles(r) {
+    $('t-vus').textContent = fmt(r.vus);
+    $('t-rps').textContent = fmt(r.rps);
+    $('t-err').textContent = r.err + '%';
+    $('t-err').className = r.err > 5 ? 'bad' : r.err > 1 ? 'warnc' : '';
+    $('t-p95').textContent = fmt(r.p95);
+    $('t-p95').className = r.p95 > 1000 ? 'bad' : r.p95 > 500 ? 'warnc' : '';
+    $('t-p99').textContent = fmt(r.p99);
+    $('t-p99').className = r.p99 > 3000 ? 'bad' : r.p99 > 1000 ? 'warnc' : '';
+    $('t-ws').textContent = fmt(r.wsOpen);
+    $('t-req').textContent = fmt(r.req);
+    $('t-gen').textContent = r.genCpu + '% · ' + r.genRss + 'MB · ' + r.loopP99 + 'ms';
+    $('t-gen').className = r.loopP99 > 200 ? 'bad' : '';
+    if (S.remote) budget(r.budgetRw, r.budgetReq, r.budgetRr);
+  }
+  function chart() {
+    const c = $('chart'), dpr = devicePixelRatio || 1;
+    const W = (c.width = c.clientWidth * dpr), H = (c.height = c.clientHeight * dpr);
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    const h = S.history;
+    if (h.length < 2) return;
+    const x = (i) => (i / (h.length - 1)) * (W - 20 * dpr) + 10 * dpr;
+    const line = (key, color, max) => {
+      const m = max || Math.max(1, ...h.map((r) => r[key]));
+      g.strokeStyle = color; g.lineWidth = 2 * dpr; g.beginPath();
+      h.forEach((r, i) => { const y = H - 10 * dpr - (r[key] / m) * (H - 30 * dpr); i ? g.lineTo(x(i), y) : g.moveTo(x(i), y); });
+      g.stroke();
+    };
+    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v);
+    line('vus', css('--warn')); line('rps', css('--ok')); line('p95', css('--acc')); line('err', css('--bad'), 100);
+  }
+  function endpoints(rows) {
+    if (!rows || !rows.length) return;
+    $('ep').innerHTML = rows.map((e) => `<tr><td>${e.k}</td><td>${fmt(e.n)}</td><td>${e.p50}</td><td class="${e.p95 > 1000 ? 'bad' : e.p95 > 500 ? 'warnc' : ''}">${e.p95}</td><td>${e.p99}</td><td>${e.db95}</td><td class="${e.fail ? 'bad' : ''}">${e.fail}</td><td>${fmt(e.rw)}</td><td class="mu">${Object.entries(e.codes).map(([c, n]) => c + '×' + n).join(' ')}</td></tr>`).join('');
+  }
+  function hist(list) {
+    $('hist').innerHTML = (list || []).map((r) => `<tr><td><a href="/results/${r.name}" target="_blank">${r.at.slice(5, 16).replace('T', ' ')}</a></td><td>${fmt(r.vus)}</td><td>${fmt(r.req)}</td><td class="${r.fail ? 'bad' : ''}">${fmt(r.fail)}</td><td>${r.p95}</td><td class="mu">${r.result}</td></tr>`).join('') || '<tr><td class="mu" colspan="6">Одоогоор алга</td></tr>';
+  }
+
+  const es = new EventSource('/events');
+  es.onmessage = (m) => {
+    const ev = JSON.parse(m.data);
+    if (ev.type === 'hello') {
+      Object.assign(S, ev);
+      $('target').textContent = (ev.remote ? 'PRODUCTION · ' : 'локал · ') + ev.target;
+      $('target').className = 'tag' + (ev.remote ? ' prod' : '');
+      $('log').textContent = '';
+      (ev.logs || []).forEach(log);
+      if (ev.remote) budget(ev.budget.rw, ev.budget.req, ev.budget.rr); else $('budget').style.display = 'none';
+      if (ev.history.length) tiles(ev.history[ev.history.length - 1]);
+      endpoints(ev.endpoints); hist(ev.results); steps(); chart();
+    } else if (ev.type === 'start') {
+      S.running = true; S.history = []; steps(); $('log').textContent = '';
+    } else if (ev.type === 'tick') {
+      S.history.push(ev.row); tiles(ev.row); chart();
+    } else if (ev.type === 'log') log(ev.line);
+    else if (ev.type === 'endpoints') endpoints(ev.rows);
+    else if (ev.type === 'done') {
+      S.running = false; steps(); hist(ev.results);
+      log('Тайлан: /results/' + ev.file);
+    }
+  };
+  es.onerror = () => ($('state').textContent = 'Самбарын сервертэй холбоо тасарлаа (npm run loadtest ажиллаж байгаа эсэхийг шалга)');
+  addEventListener('resize', chart);
+</script>
+</body>
+</html>

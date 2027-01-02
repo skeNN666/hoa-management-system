@@ -90,7 +90,7 @@ async function create(q, cx, x) {
         link: 'pool',
       },
     );
-  await C.touch(q, cx);
+  await C.touch(q, cx, C.reqScope(r));
   return r;
 }
 
@@ -123,7 +123,7 @@ async function assign(q, req, staff, by) {
         link: 'tasks',
       },
     );
-  await C.touch(q, r.cx_id);
+  await C.touch(q, r.cx_id, C.reqScope(r, req));
   return r;
 }
 
@@ -177,8 +177,8 @@ async function setStatus(q, req, status, by, note) {
         body: r.code + ' · ' + who,
       },
     );
-  if (status === 4) await resolved(q, r, who);
-  await C.touch(q, r.cx_id);
+  const more = status === 4 ? await resolved(q, r, who) : [];
+  await C.touch(q, r.cx_id, [C.reqScope(r, req), ...more]);
   return r;
 }
 
@@ -228,6 +228,12 @@ async function resolved(q, r, who) {
         body: title + (location ? ' · ' + location : ''),
       },
     );
+  // touch()-д: хийгдсэн ажил (works) бүгдэд; гэрэл бүгдэд; ус алдалт — админ, ажилтан, тухайн айл
+  const more = [{ p: ['fin'] }];
+  if (kind === 'light') more.push({ p: ['lights'] });
+  if (kind === 'leak')
+    more.push({ p: ['leaks'], r: ['admin', 'staff'], u: [r.unit_id].filter(Boolean) });
+  return more;
 }
 
 /** SLA: хүлээн аваагүй хэвээр хугацаа хэтэрсэн хүсэлт → админд нэг удаа мэдэгдэнэ */
@@ -253,7 +259,7 @@ async function checkSla(q, cxRow) {
       },
     );
   }
-  if (rows.length) await C.touch(q, cxRow.id);
+  if (rows.length) await C.touch(q, cxRow.id, { p: ['reqs'], r: ['admin'] });
   return rows.length;
 }
 
@@ -281,7 +287,8 @@ async function close(q, req, by, kind, note) {
     throw forbid('Энэ хүсэлтийг хаах эрх танд алга');
   }
   const k = allowed === 'any' ? (kind === 'cancelled' ? 'cancelled' : 'completed') : allowed;
-  let r = req;
+  let r = req,
+    more = [];
   // админ шийдэгдээгүй хүсэлтийг «дууссан» гэж хаавал шийдэгдсэн болгож, үр дагаврыг (тайлан, гэрэл…) хийнэ
   if (k === 'completed' && req.status !== 4) {
     const ph = await q(
@@ -297,7 +304,7 @@ async function close(q, req, by, kind, note) {
     if (!rows[0]) throw conflict('Хүсэлтийн төлөв өөрчлөгдсөн байна — дахин ачаална уу');
     r = rows[0];
     await event(q, r.id, 4, by, 'Админ дууссан гэж батлав');
-    await resolved(q, r, r.assignee_name || by.name);
+    more = await resolved(q, r, r.assignee_name || by.name);
   }
   const { rows } = await q(
     `update requests set closed_at = now(), closed_by_id = $2, closed_by_name = $3, close_note = $4, close_kind = $5
@@ -354,7 +361,7 @@ async function close(q, req, by, kind, note) {
       { account: r.assignee_id },
       { kind: 'acc', title: label, body: r.code + ' · ' + r.title },
     );
-  await C.touch(q, r.cx_id);
+  await C.touch(q, r.cx_id, [C.reqScope(r, req), ...more]);
   return r;
 }
 
@@ -416,7 +423,7 @@ async function closeDups(q, req, by) {
           body: n + ' ижил хүсэлтийг ' + req.code + '-д нэгтгэв · ' + req.title,
         },
       );
-    await C.touch(q, req.cx_id);
+    await C.touch(q, req.cx_id, C.reqScope(req, ...dups));
   }
   return n;
 }
@@ -454,7 +461,7 @@ async function reopen(q, req, by, note) {
         link: 'tasks',
       },
     );
-  await C.touch(q, r.cx_id);
+  await C.touch(q, r.cx_id, C.reqScope(r, req));
   return r;
 }
 

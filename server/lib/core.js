@@ -49,11 +49,32 @@ async function getComplex(q, id) {
 /** Хотхоны map: засварласан эсвэл кодонд байгаа анхных */
 const layoutOf = (cx) => cx.layout || original(cx.id);
 
-/** Өөрчлөлт бүрийн дараа: client-ууд шинэчлэгдэх дохио */
-const touch = (q, cx) => {
+/**
+ * Өөрчлөлт бүрийн дараа: client-ууд шинэчлэгдэх дохио. scope — юу өөрчлөгдсөн, хэнд хамаатай
+ * (нэг эсвэл жагсаалт): { p: ['reqs', 'pay' …], r: ['admin'], u: [unit_id], c: [cat], a: [account_id] }.
+ * r/u/c/a байхгүй бол бүх хэрэглэгчид. scope өгөхгүй бол бүх хэсэг, бүх хэрэглэгч (бүтэн boot).
+ * /api/sync үүгээр хэрэглэгч бүрт хамаатай хэсгийг л хэлнэ (routes/notify.js → partsFor).
+ */
+const touch = async (q, cx, scope) => {
   E.changed(cx); // Cloudflare: хариуны дараа LiveHub (DO) → browser-ууд шууд шинэчлэгдэнэ
-  return q('update complexes set ver = ver + 1 where id = $1', [cx]);
+  // returning: D1-д гүйлгээ атомар биш — зэрэг бичилтэд select ver нь бусдын ver-ийг авч болно
+  const { rows } = await q('update complexes set ver = ver + 1 where id = $1 returning ver', [cx]);
+  if (!rows[0]) return;
+  const S = scope ? [].concat(scope).filter(Boolean) : null;
+  return q('insert or replace into changes (cx_id, ver, scope) values ($1, $2, $3)', [
+    cx,
+    rows[0].ver,
+    S ? JSON.stringify(S) : null,
+  ]);
 };
+/** Хүсэлттэй холбоотой өөрчлөлт: админ, тухайн айл, ангиллын ажилтнууд, гүйцэтгэгч(ид) */
+const reqScope = (...rs) => ({
+  p: ['reqs'],
+  r: ['admin'],
+  u: rs.map((r) => r.unit_id).filter(Boolean),
+  c: rs.map((r) => r.cat).filter(Boolean),
+  a: rs.map((r) => r.assignee_id).filter(Boolean),
+});
 
 /**
  * map-аас айл, зогсоол, гэрлийг DB-тэй тааруулна. Map-аас хасагдсан айл, зогсоолыг устгахгүй
@@ -80,10 +101,10 @@ async function syncLayout(q, cx, L, fee) {
      on conflict (cx_id, id) do update set zone = excluded.zone, active = true`,
     [cx, JSON.stringify(d.slots)],
   );
-  await q('update slots set active = false where cx_id = $1 and id not in (select value from json_each($2))', [
-    cx,
-    d.slots.map((s) => s.id),
-  ]);
+  await q(
+    'update slots set active = false where cx_id = $1 and id not in (select value from json_each($2))',
+    [cx, d.slots.map((s) => s.id)],
+  );
   await q(
     `insert into lights (cx_id, id, loc, x, z)
      select $1, l.value ->> 'id', l.value ->> 'loc', l.value ->> 'x', l.value ->> 'z'
@@ -117,11 +138,10 @@ async function audit(q, c, action, entity, entityId, data) {
 
 /** Айл (b, n) → units мөр */
 async function unitByBN(q, cx, b, n) {
-  const { rows } = await q('select * from units where cx_id = $1 and b = $2 and n = $3 and active', [
-    cx,
-    b,
-    n,
-  ]);
+  const { rows } = await q(
+    'select * from units where cx_id = $1 and b = $2 and n = $3 and active',
+    [cx, b, n],
+  );
   return rows[0] || null;
 }
 
@@ -152,9 +172,14 @@ async function logWork(q, cx, { cat, title, location, by, source = 'staff', requ
 /* ---------- файл ---------- */
 const MAX_FILE = 4 * 1024 * 1024;
 function sniff(buf) {
-  if (buf.length > 8 && buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG') return 'image/png';
+  if (buf.length > 8 && buf[0] === 0x89 && buf.toString('ascii', 1, 4) === 'PNG')
+    return 'image/png';
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
-  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP')
+  if (
+    buf.length > 12 &&
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  )
     return 'image/webp';
   return null;
 }
@@ -174,7 +199,10 @@ async function saveFile(q, cx, buf, by, isPublic) {
   let key = null;
   if (R2) {
     key = r2Key(cx, id);
-    await R2.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { cx, by: by || '' } });
+    await R2.put(key, buf, {
+      httpMetadata: { contentType: mime },
+      customMetadata: { cx, by: by || '' },
+    });
   }
   await q(
     'insert into files (id, cx_id, mime, size, data, r2_key, public, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8)',
@@ -222,6 +250,7 @@ module.exports = {
   getComplex,
   layoutOf,
   touch,
+  reqScope,
   syncLayout,
   audit,
   unitByBN,

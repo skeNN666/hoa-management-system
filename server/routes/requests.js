@@ -157,7 +157,7 @@ module.exports = (on) => {
             body: r.code + ' · ' + r.title,
           },
         );
-      await C.touch(q, me.cx_id);
+      await C.touch(q, me.cx_id, C.reqScope(r));
       return { ok: true, url: f.url, kind };
     });
   });

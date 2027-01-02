@@ -39,11 +39,15 @@ async function generate(q, cxRow, mon) {
       const m3 = (w.cold || 0) + (w.hot || 0);
       const amt = Math.round((w.cold || 0) * ut.tariffs.cold + (w.hot || 0) * ut.tariffs.hot);
       if (amt > 0)
-        items.push({ t: 'Ус · ' + monthLabel(wMon) + ' (' + (Math.round(m3 * 100) / 100) + ' м³)', amt });
+        items.push({
+          t: 'Ус · ' + monthLabel(wMon) + ' (' + Math.round(m3 * 100) / 100 + ' м³)',
+          amt,
+        });
     }
     const amount = items.reduce((a, x) => a + x.amt, 0);
     if (!amount) continue;
-    const code = 'INV-' + mon.slice(0, 4) + '-' + (await next(q, cx, 'inv-' + mon.slice(0, 4), 1001));
+    const code =
+      'INV-' + mon.slice(0, 4) + '-' + (await next(q, cx, 'inv-' + mon.slice(0, 4), 1001));
     const r = await q(
       `insert into invoices (cx_id, unit_id, code, month, amount, items, due_date)
        values ($1, $2, $3, $4, $5, $6, $7) on conflict (unit_id, month) do nothing returning id`,
@@ -51,20 +55,30 @@ async function generate(q, cxRow, mon) {
     );
     if (!r.rows.length) continue;
     n++;
-    await notify(q, cx, { unit: u.id }, {
-      kind: 'acc',
-      title: 'Шинэ нэхэмжлэл · ' + monthLabel(mon),
-      body: money(amount) + ' · ' + due.slice(5).replace('-', '/') + ' хүртэл',
-      link: 'pay',
-    });
+    await notify(
+      q,
+      cx,
+      { unit: u.id },
+      {
+        kind: 'acc',
+        title: 'Шинэ нэхэмжлэл · ' + monthLabel(mon),
+        body: money(amount) + ' · ' + due.slice(5).replace('-', '/') + ' хүртэл',
+        link: 'pay',
+      },
+    );
   }
   if (n) {
-    await notify(q, cx, { role: 'admin' }, {
-      kind: 'ok',
-      title: 'Нэхэмжлэл илгээгдлээ',
-      body: monthLabel(mon) + ' · ' + n + ' айл',
-      link: 'invoices',
-    });
+    await notify(
+      q,
+      cx,
+      { role: 'admin' },
+      {
+        kind: 'ok',
+        title: 'Нэхэмжлэл илгээгдлээ',
+        body: monthLabel(mon) + ' · ' + n + ' айл',
+        link: 'invoices',
+      },
+    );
     await C.touch(q, cx);
   }
   return n;
@@ -115,27 +129,44 @@ async function settle(id, data) {
         p.id,
         JSON.stringify({ credit: left }),
       ]);
-    const unit = p.unit_id ? (await q('select * from units where id = $1', [p.unit_id])).rows[0] : null;
+    const unit = p.unit_id
+      ? (await q('select * from units where id = $1', [p.unit_id])).rows[0]
+      : null;
     const where = unit ? C.unitLabel(unit.b, unit.n) : '';
     if (unit)
-      await notify(q, p.cx_id, { unit: unit.id }, {
+      await notify(
+        q,
+        p.cx_id,
+        { unit: unit.id },
+        {
+          kind: 'ok',
+          title: 'Төлбөр амжилттай',
+          body: money(p.amount) + ' · ' + p.channel,
+          link: 'pay',
+        },
+      );
+    await notify(
+      q,
+      p.cx_id,
+      { role: 'admin' },
+      {
         kind: 'ok',
-        title: 'Төлбөр амжилттай',
-        body: money(p.amount) + ' · ' + p.channel,
-        link: 'pay',
-      });
-    await notify(q, p.cx_id, { role: 'admin' }, {
-      kind: 'ok',
-      title: 'Төлбөр орлоо',
-      body: (where ? where + ' · ' : '') + money(p.amount),
-      link: 'payments',
-    });
-    await C.touch(q, p.cx_id);
+        title: 'Төлбөр орлоо',
+        body: (where ? where + ' · ' : '') + money(p.amount),
+        link: 'payments',
+      },
+    );
+    // төлбөр: админ (жагсаалт, сан) ба тухайн айл л шинэчилнэ; бусад айлын «байрын төлсөн тоо» дараагийн ачаалалд
+    await C.touch(q, p.cx_id, { p: ['pay', 'fund'], r: ['admin'], u: [p.unit_id].filter(Boolean) });
     return { p, unit };
   });
   if (!out) return null;
   const eb = await Pay.ebarimt(out.p, out.unit);
-  if (eb) await db.query('update payments set ebarimt = $2 where id = $1', [out.p.id, JSON.stringify(eb)]);
+  if (eb)
+    await db.query('update payments set ebarimt = $2 where id = $1', [
+      out.p.id,
+      JSON.stringify(eb),
+    ]);
   return { ...out.p, ebarimt: eb };
 }
 
@@ -158,9 +189,18 @@ async function remind(q, cxRow, units, kind, by) {
     if (!r.rows.length) continue;
     n++;
     const title =
-      kind === 'after' ? 'Төлбөрийн хугацаа хэтэрлээ' : kind === 'before' ? 'Төлбөрийн хугацаа дуусах гэж байна' : 'Төлбөрийн сануулга';
+      kind === 'after'
+        ? 'Төлбөрийн хугацаа хэтэрлээ'
+        : kind === 'before'
+          ? 'Төлбөрийн хугацаа дуусах гэж байна'
+          : 'Төлбөрийн сануулга';
     const body = C.unitLabel(u.b, u.n) + ' · ' + money(u.debt);
-    await notify(q, cx, { unit: u.id }, { kind: kind === 'after' ? 'bad' : 'warn', title, body, link: 'pay' });
+    await notify(
+      q,
+      cx,
+      { unit: u.id },
+      { kind: kind === 'after' ? 'bad' : 'warn', title, body, link: 'pay' },
+    );
     if (s.remSms) {
       // айлд холбогдсон бүртгэлийн утас + айлын бүртгэлийн утас
       const { rows } = await q(
@@ -168,7 +208,9 @@ async function remind(q, cxRow, units, kind, by) {
         [u.id],
       );
       const phones = rows.map((x) => x.phone).concat(u.phone ? [u.phone] : []);
-      smsIds.push(...(await sms(q, cx, phones, 'СӨХ: ' + title + '. ' + body + '. Апп-аар төлнө үү.')));
+      smsIds.push(
+        ...(await sms(q, cx, phones, 'СӨХ: ' + title + '. ' + body + '. Апп-аар төлнө үү.')),
+      );
     }
   }
   if (n) await C.touch(q, cx);
@@ -200,7 +242,12 @@ async function daily(cxRow, now = new Date()) {
     if (s.auto && (L.d > s.day || (L.d === s.day && L.hm >= s.time)))
       res.invoices = await generate(q, cxRow, L.month);
     if (s.remBefore) {
-      const r = await remind(q, cxRow, await debtors(q, cxRow.id, { dueOn: addDays(L.date, 3) }), 'before');
+      const r = await remind(
+        q,
+        cxRow,
+        await debtors(q, cxRow.id, { dueOn: addDays(L.date, 3) }),
+        'before',
+      );
       res.before = r.n;
       res.smsIds.push(...r.smsIds);
     }

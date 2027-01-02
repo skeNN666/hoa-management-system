@@ -184,8 +184,7 @@
         ${myLeak
           ? ''
           : html`<div class="flex ic jb g2 t12 muted">
-              <span class="flex ic g2">${ic('droplet', 14)}Ус мэдрэгч хэвийн</span
-              ><button class="txt-btn" data-act="demoLeak">Туршилт</button>
+              <span class="flex ic g2">${ic('droplet', 14)}Ус мэдрэгч хэвийн</span>
             </div>`}
       </aside>
     </div>`;
@@ -1138,7 +1137,6 @@
           document.querySelectorAll('[data-in="mtrIn"]').forEach((el) => (el.value = ''));
         }
       },
-      demoLeak: () => S.newLeak(ME.b, ME.n, ROOMS[0]),
       reserve: (id) => S.reserveSlot(id),
       parkNotify: () => S.parkNotify(),
       parkCancel: () => S.parkCancel(),

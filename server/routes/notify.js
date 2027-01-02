@@ -1,7 +1,9 @@
 /*
  * 11. Мэдэгдэл · realtime · cron
  *   POST /api/notifications/read             { ids? } (ids өгөхгүй бол бүгдийг)
- *   GET  /api/sync?since=<notif id>          { ver, notifs, unread } — client 5–8 сек тутам
+ *   GET  /api/sync?since=<notif id>&ver=<client ver>
+ *                                            { ver, notifs, unread, parts } — parts: энэ хэрэглэгчид хамаатай
+ *                                            өөрчлөгдсөн хэсгүүд (['all'] = бүтнээр) → GET /api/boot?parts=…
  *   GET  /api/cron/daily                     Cloudflare Cron Trigger (Authorization: Bearer CRON_SECRET):
  *                                            нэхэмжлэл, сануулга, SLA, зогсоол, SMS, цэвэрлэгээ
  */
@@ -23,6 +25,32 @@ async function housekeep(cx) {
   const row = await C.getComplex(db.query, cx);
   await R.checkSla(db.query, row);
   await db.tx((q) => P.expire(q, row));
+}
+
+/** scope (lib/core.js touch) энэ хэрэглэгчид хамаатай эсэх */
+const hits = (me, s) =>
+  !(s.r || s.u || s.c || s.a) ||
+  (s.r || []).includes(me.role) ||
+  (!!me.unit_id && (s.u || []).includes(me.unit_id)) ||
+  (me.role === 'staff' && (s.c || []).some((c) => (me.cats || []).includes(c))) ||
+  (s.a || []).includes(me.id);
+
+/** client-ийн ver-ээс хойшхи өөрчлөлтүүдээс энэ хэрэглэгчид хамаатай хэсгүүд */
+async function partsFor(me, from, to) {
+  if (!from || from >= to) return from > to ? ['all'] : [];
+  if (to - from > 300) return ['all'];
+  const { rows } = await db.query(
+    'select scope from changes where cx_id = $1 and ver > $2 and ver <= $3',
+    [me.cx_id, from, to],
+  );
+  if (rows.length < to - from) return ['all']; // бүртгэл дутуу (устгагдсан / migration-оос өмнөх)
+  const P = new Set();
+  for (const r of rows) {
+    if (r.scope == null) return ['all'];
+    for (const s of typeof r.scope === 'string' ? JSON.parse(r.scope) : r.scope)
+      if (hits(me, s)) for (const p of s.p || ['all']) P.add(p);
+  }
+  return P.has('all') ? ['all'] : [...P];
 }
 
 async function snapshot(me, since) {
@@ -52,7 +80,9 @@ module.exports = (on) => {
   on('GET', '/api/sync', async (c) => {
     const me = await c.need();
     await housekeep(me.cx_id);
-    return snapshot(me, int(c.query.since, 0) || 0);
+    const s = await snapshot(me, int(c.query.since, 0) || 0);
+    if (c.query.ver !== undefined) s.parts = await partsFor(me, int(c.query.ver, 0) || 0, s.ver);
+    return s;
   });
 
   on('GET', '/api/cron/daily', async (c) => {
@@ -88,6 +118,7 @@ module.exports = (on) => {
     await db.query('delete from rate_limits where reset_at < now()');
     await db.query("delete from otps where expires_at < now('-1 day')");
     await db.query("delete from notifications where not unread and created_at < now('-180 days')");
+    await db.query("delete from changes where at < now('-2 days')");
     return { ok: true, sms, files, cameras: cams, complexes: out };
   });
 };

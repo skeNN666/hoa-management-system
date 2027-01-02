@@ -613,8 +613,7 @@
           </p>
         </div>
         <div class="flex wrap g2">
-          <button class="d-btn" data-act="leakHist">${ic('history', 15)}Түүх</button
-          ><button class="d-btn" data-act="demoLeak">Туршилтын алдалт</button>
+          <button class="d-btn" data-act="leakHist">${ic('history', 15)}Түүх</button>
         </div>
       </header>
 
@@ -3630,11 +3629,6 @@ ${y.text}</textarea
       urgAll: () => set({ urgAll: !ui.urgAll }),
       lightsAll: () => set({ lightsAll: !ui.lightsAll }),
       repPdf: () => Shell.lazy(['js/report-pdf.js']).then(() => ReportPDF.open(ui.repM)),
-      demoLeak: () => {
-        const bn = ui.leakB || BN[0];
-        const B = BUILDINGS[bn - 1];
-        S.newLeak(bn, Math.min(B.units, B.per * 8 + 6), 'Угаалгын өрөө');
-      },
       leakHist: () => Nar.modal.open(leakHistory, { cls: 'wide' }),
       call: (k) =>
         S.toast('Айл руу залгаж байна…', String(k).replace('-', '-р байр, ') + ' тоот', 'acc'),

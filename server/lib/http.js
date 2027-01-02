@@ -23,6 +23,9 @@ function send(res, code, obj, headers) {
   res.statusCode = code;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  // app = серверийн нийт хугацаа, db = DB-д зарцуулсан (desc = query-ийн тоо), rr/rw = D1 rows read/written
+  const stv = require('../db').serverTiming();
+  if (stv) res.setHeader('Server-Timing', stv);
   for (const k in headers || {}) res.setHeader(k, headers[k]);
   res.end(JSON.stringify(obj));
 }
