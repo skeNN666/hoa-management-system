@@ -790,6 +790,11 @@
     const s = st();
     const L = s.lights.find((l) => l.id === ui.selL) || s.lights[0];
     const off = s.lights.filter((l) => l.st !== 'on');
+    // хамгийн сүүлд асуудал гарсан нь дээрээ (at: server-ийн updated_at / демо горимд эвдэрсэн цаг)
+    const offNew = off
+      .map((l, i) => [l, Date.parse(l.at) || 0, i])
+      .sort((a, b) => b[1] - a[1] || a[2] - b[2])
+      .map((x) => x[0]);
     const B = ui.selB != null ? BUILDINGS[ui.selB] : null;
     const BU = B ? S.units[B.n - 1] : [];
     const paid = BU.length ? BU.filter((u) => u.st === 0).length / BU.length : 0;
@@ -865,7 +870,7 @@
               >${s.lights.length - off.length}/${s.lights.length} ажиллаж байна</span
             >
           </div>
-          ${off.map(
+          ${(ui.lightsAll ? offNew : offNew.slice(0, 3)).map(
             (l) =>
               html`<button
                 class="${cx('trow flex ic g2 p2 t13', L.id === l.id && 'acc-soft')}"
@@ -878,6 +883,15 @@
                 ><span class="${'chip ' + LT[l.st][0]}">${LT[l.st][1]}</span>
               </button>`,
           )}
+          ${offNew.length > 3
+            ? html`<button
+                class="btn s self-start mt1"
+                data-act="lightsAll"
+                aria-expanded="${String(!!ui.lightsAll)}"
+              >
+                ${ui.lightsAll ? 'Хураах' : 'Бүгдийг харуулах (' + offNew.length + ')'}
+              </button>`
+            : ''}
         </section>
         <section class="card p4 col g3">
           <div class="flex jb ic">
@@ -3614,6 +3628,7 @@ ${y.text}</textarea
       task: (t) => S.toast('Даалгавар үүслээ', t),
       leakB: (n) => set({ leakB: n ? Number(n) : null }),
       urgAll: () => set({ urgAll: !ui.urgAll }),
+      lightsAll: () => set({ lightsAll: !ui.lightsAll }),
       repPdf: () => Shell.lazy(['js/report-pdf.js']).then(() => ReportPDF.open(ui.repM)),
       demoLeak: () => {
         const bn = ui.leakB || BN[0];

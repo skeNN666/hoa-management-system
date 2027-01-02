@@ -91,7 +91,7 @@ module.exports = (on) => {
        and (status <> 'fixed' or fixed_at > now('-7 days')) order by detected_at desc limit 50`,
       isRes ? [cx, me.unit_id || 0] : [cx],
     );
-    const lights = q('select id, loc, x, z, status from lights where cx_id = $1 order by id', [cx]);
+    const lights = q('select id, loc, x, z, status, updated_at from lights where cx_id = $1 order by id', [cx]);
     const slots = q(
       `select s.*, r.fee, r.unit_id as rent_unit, u.b as rent_b, u.n as rent_n, d.last_seen,
          (select account_id from slot_reservations x where x.cx_id = s.cx_id and x.slot_id = s.id and x.status in ('held', 'parked')) as res_acc
@@ -202,7 +202,7 @@ module.exports = (on) => {
       rights: A.RIGHTS[me.role],
       reqs: Rq.rows.map(mapReq),
       leaks: Lk.rows.map(mapLeak),
-      lights: Li.rows.map((l) => ({ id: l.id, x: l.x, z: l.z, loc: l.loc, st: l.status })),
+      lights: Li.rows.map((l) => ({ id: l.id, x: l.x, z: l.z, loc: l.loc, st: l.status, at: l.updated_at })),
       slots: Sl.rows.map((s) => {
         const stale = s.last_seen && Date.now() - new Date(s.last_seen).getTime() > 3600e3;
         const base = {

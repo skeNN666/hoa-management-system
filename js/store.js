@@ -587,7 +587,7 @@
       if (!auto) S.toast('Хавхлага хаагдлаа', 'Ус зогслоо · сантехникч дуудагдсан');
     },
     breakLight(id) {
-      st.lights.find((l) => l.id === id).st = 'off';
+      Object.assign(st.lights.find((l) => l.id === id), { st: 'off', at: new Date().toISOString() });
       emit(['lights']);
     },
     fixLight(id) {
